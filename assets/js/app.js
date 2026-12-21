@@ -50,6 +50,8 @@
   Object.assign(translations.en, { interval: "Range", arrow: "Arrow", bullet: "Bullet bars", startValue: "Start value", endValue: "End value / target", seriesLayout: "Data series", longSeries: "One value and a group column", wideSeries: "Multiple value columns", seriesColumns: "Value columns", comparisonLabels: "Values to show", bothValues: "Both values", changeValue: "Difference", percentChange: "Percent change", missingComparison: "Select two numeric value columns.", noComparison: "No row contains two valid values." });
   Object.assign(translations.de, { seats: "Sitzverteilung", invalidSeats: "Die Sitzverteilung benötigt nichtnegative ganze Sitzanzahlen mit insgesamt 1 bis 1.000 Sitzen." });
   Object.assign(translations.en, { seats: "Seat distribution", invalidSeats: "Seat counts must be non-negative integers with a total of 1 to 1,000 seats." });
+  Object.assign(translations.de, { multiples: "Kleine Vielfache", multipleColumns: "Spalten im Raster", multipleScale: "Skalierung", sharedScale: "Gemeinsame Skala", separateScale: "Eigene Skala je Diagramm", pieGroup: "Aufteilung nach", noNegativePie: "Kreisdiagramme benötigen nichtnegative Werte mit einer positiven Summe." });
+  Object.assign(translations.en, { multiples: "Small multiples", multipleColumns: "Grid columns", multipleScale: "Scaling", sharedScale: "Shared scale", separateScale: "Independent scales", pieGroup: "Split by", noNegativePie: "Pie charts require non-negative values with a positive total." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -324,6 +326,32 @@
     ]
   };
 
+  ["de", "en"].forEach((locale) => {
+    const de = locale === "de";
+    const add = (title, description, columns, rows, chart) => demos[locale].push({ meta: { title, description, source: de ? "Quelle: Fiktive Forschungsdaten" : "Source: Fictional research data", byline: de ? "Erstellt mit Dataflow" : "Created with Dataflow" }, data: { columns, rows }, chart });
+    const category = de ? "Gruppe" : "Group";
+    const first = de ? "Beginn" : "Start";
+    const second = de ? "Ende" : "End";
+    const names = de ? ["Region Nord", "Region Süd", "Region Ost", "Region West"] : ["North region", "South region", "East region", "West region"];
+    const pairs = [[12, 21], [18, 15], [6, 13], [22, 27]].map(([a, b], i) => ({ [category]: names[i], [first]: a, [second]: b }));
+    add(de ? "Konfidenzintervalle nach Region" : "Confidence intervals by region", de ? "Fiktive Unter- und Obergrenzen einer Schätzung." : "Fictional lower and upper confidence limits.", [category, first, second], pairs, { type: "interval", x: category, y: first, y2: second, showLabels: true });
+    add(de ? "Veränderung der Teilhabe" : "Change in participation", de ? "Fiktive Anteile vor und nach einer Maßnahme in Prozentpunkten." : "Fictional percentages before and after an intervention.", [category, first, second], pairs, { type: "arrow", x: category, y: first, y2: second, showLabels: true });
+    add(de ? "Messwerte und Zielwerte" : "Measurements and targets", de ? "Fiktiver Vergleich beobachteter Werte mit Zielwerten." : "Fictional observed values compared with targets.", [category, first, second], pairs, { type: "bullet", x: category, y: first, y2: second, showLabels: true });
+    const party = de ? "Fraktion" : "Party", seats = de ? "Sitze" : "Seats";
+    add(de ? "Sitzverteilung im Parlament" : "Parliamentary seat distribution", de ? "Fiktive Sitzverteilung mit 200 Sitzen." : "Fictional distribution of 200 parliamentary seats.", [party, seats], [72, 55, 34, 21, 12, 6].map((value, i) => ({ [party]: `${de ? "Liste" : "List"} ${String.fromCharCode(65 + i)}`, [seats]: value })), { type: "seats", x: party, y: seats, showLegend: true });
+    const year = de ? "Jahr" : "Year", population = de ? "Bevölkerung" : "Population", region = de ? "Region" : "Region";
+    const timeRows = names.flatMap((name, i) => [2019, 2020, 2021, 2022, 2023].map((value, j) => ({ [year]: String(value), [region]: name, [population]: 85 + i * 17 + j * (i + 2) })));
+    add(de ? "Bevölkerungsentwicklung nach Region" : "Population change by region", de ? "Fiktiver Index; jede Region wird separat dargestellt." : "Fictional index; each region is shown separately.", [year, region, population], timeRows, { type: "line", x: year, y: population, group: region, smallMultiples: true, multipleColumns: 2, multipleScale: "shared" });
+    add(de ? "Bevölkerungsindex im Vergleich" : "Population index comparison", de ? "Fiktiver Vergleich der Indexwerte über mehrere Jahre." : "Fictional comparison of index values over several years.", [year, region, population], timeRows, { type: "bar", x: year, y: population, group: region, smallMultiples: true, multipleColumns: 2 });
+    const response = de ? "Antwort" : "Response", percent = de ? "Anzahl" : "Count";
+    const responseRows = names.slice(0, 3).flatMap((name, i) => (de ? ["Ja", "Nein", "Unentschieden"] : ["Yes", "No", "Undecided"]).map((label, j) => ({ [region]: name, [response]: label, [percent]: [[52, 29, 19], [43, 41, 16], [61, 25, 14]][i][j] })));
+    add(de ? "Umfrageergebnisse nach Region" : "Survey responses by region", de ? "Fiktive Antworten je 100 Befragte." : "Fictional responses per 100 respondents.", [region, response, percent], responseRows, { type: "pie", x: response, y: percent, group: region, smallMultiples: true, multipleColumns: 3, donut: true, showLegend: true });
+    add(de ? "Umfrageergebnis" : "Survey responses", de ? "Fiktive Antwortverteilung einer Region." : "Fictional response distribution in one region.", [response, percent], responseRows.slice(0, 3), { type: "pie", x: response, y: percent, donut: false });
+    add(de ? "Bildung und Einkommen" : "Education and income", de ? "Fiktive Beobachtungen zu Bildungsjahren und Einkommen." : "Fictional observations of years of education and income.", [de ? "Bildungsjahre" : "Education years", de ? "Einkommen" : "Income"], [8, 10, 12, 14, 16, 18].map((value, i) => ({ [de ? "Bildungsjahre" : "Education years"]: value, [de ? "Einkommen" : "Income"]: [19, 24, 27, 38, 42, 51][i] })), { type: "scatter", x: de ? "Bildungsjahre" : "Education years", y: de ? "Einkommen" : "Income" });
+    add(de ? "Messwerte im Überblick" : "Measurements overview", de ? "Fiktive tabellarische Beobachtungen." : "Fictional tabular observations.", [category, first, second], pairs, { type: "table" });
+    add(de ? "Kennzahlen nach Region" : "Key figures by region", de ? "Fiktive Messwerte als Kennzahlen." : "Fictional measurements shown as metrics.", [category, first, second], pairs, { type: "cards", x: category, y: first });
+  });
+
   const defaults = {
     version: 1,
     language: detectLanguage(),
@@ -353,6 +381,9 @@
       y2: "",
       seriesLayout: "long",
       seriesColumns: [],
+      smallMultiples: false,
+      multipleColumns: 2,
+      multipleScale: "shared",
       comparisonLabels: "both",
       group: "Produkt",
       lat: "Lat",
@@ -964,7 +995,8 @@
     }
     if (type === "pie" || type === "cards" || type === "waterfall" || type === "seats") {
       const seatAggregation = `<label>${esc(t("aggregation"))}<select data-bind="chart.aggregate">${option("sum", t("sum"), state.chart.aggregate)}</select></label>`;
-      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${category}${value}</div><div class="field-row">${type === "seats" ? seatAggregation : aggregation}${sorting}</div></div>`;
+      const pieGroup = type === "pie" && state.chart.smallMultiples ? `<label>${esc(t("pieGroup"))}<select data-bind="chart.group"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.group, false)}</select></label>` : "";
+      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${category}${value}</div>${pieGroup}<div class="field-row">${type === "seats" ? seatAggregation : aggregation}${sorting}</div></div>`;
     }
     const supportsWide = ["bar", "barHorizontal", "line", "area", "dot", "heatmap"].includes(type);
     const seriesChoice = supportsWide ? `<label>${esc(t("seriesLayout"))}<select data-bind="chart.seriesLayout">${option("long", t("longSeries"), state.chart.seriesLayout)}${option("wide", t("wideSeries"), state.chart.seriesLayout)}</select></label>` : "";
@@ -1009,9 +1041,13 @@
 
   function renderVisualizeAppearance(type) {
     const controls = [];
-    if (type === "bar") controls.push(toggle("chart.horizontal", t("horizontalBars")));
-    if (["bar", "barHorizontal"].includes(type)) controls.push(toggle("chart.stacked", t("stackSeries")), toggle("chart.stackedPercent", t("stackPercent")));
-    if (["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type)) controls.push(toggle("chart.showLegend", t("showLegend")));
+    if (["bar", "line", "pie"].includes(type)) {
+      controls.push(toggle("chart.smallMultiples", t("multiples")));
+      if (state.chart.smallMultiples) controls.push(`<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="4" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label>${type !== "pie" ? `<label>${esc(t("multipleScale"))}<select data-bind="chart.multipleScale">${option("shared", t("sharedScale"), state.chart.multipleScale)}${option("independent", t("separateScale"), state.chart.multipleScale)}</select></label>` : ""}`);
+    }
+    if (type === "bar" && !state.chart.smallMultiples) controls.push(toggle("chart.horizontal", t("horizontalBars")));
+    if (["bar", "barHorizontal"].includes(type) && !(type === "bar" && state.chart.smallMultiples)) controls.push(toggle("chart.stacked", t("stackSeries")), toggle("chart.stackedPercent", t("stackPercent")));
+    if ((["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type) && !(state.chart.smallMultiples && ["bar", "line"].includes(type))) || (type === "pie" && state.chart.smallMultiples)) controls.push(toggle("chart.showLegend", t("showLegend")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showGrid", t("showGrid")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showLabels", t("showValues")));
     if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
@@ -1224,7 +1260,8 @@
           input.dataset.bind === "chart.xAxisLabelMode" ||
           input.dataset.bind === "chart.yAxisLabelMode" ||
           input.dataset.bind === "chart.mapMode" ||
-          input.dataset.bind === "chart.seriesLayout"
+          input.dataset.bind === "chart.seriesLayout" ||
+          input.dataset.bind === "chart.smallMultiples"
         );
       });
     });
@@ -1684,6 +1721,7 @@
     if (problem) return `<div class="empty-state">${esc(problem)}</div>`;
     if (state.chart.type === "table") return renderTableViz();
     if (state.chart.type === "cards") return renderCards();
+    if (["bar", "line", "pie"].includes(state.chart.type) && state.chart.smallMultiples) return renderSmallMultiples();
     if (state.chart.type === "pie") return renderPie();
     if (state.chart.type === "seats") return renderSeatChart();
     if (state.chart.type === "dual") return renderDualAxis();
@@ -1702,6 +1740,10 @@
     if (wide && !(state.chart.seriesColumns || []).some(isNumericColumn)) return t("chooseNumeric");
     if (!wide && numericYTypes.includes(state.chart.type) && !isNumericColumn(state.chart.y)) {
       return t("chooseNumeric");
+    }
+    if (state.chart.type === "pie") {
+      const values = state.data.rows.map((row) => row[state.chart.y]).filter((value) => String(value ?? "").trim() !== "").map(parseNumber);
+      if (values.some((value) => !Number.isFinite(value) || value < 0) || !values.some((value) => value > 0)) return t("noNegativePie");
     }
     if (state.chart.type === "seats") {
       const values = state.data.rows.map((row) => row[state.chart.y]);
@@ -2045,19 +2087,87 @@
     const radius = Math.min(width, height) * 0.32;
     const cx = width * 0.38;
     const cy = height * 0.5;
-    const total = Math.max(1, data.reduce((sum, d) => sum + Math.max(0, d.value), 0));
+    const total = data.reduce((sum, d) => sum + Math.max(0, d.value), 0) || 1;
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     let angle = -Math.PI / 2;
     const slices = data.map((d, index) => {
       const part = Math.max(0, d.value) / total;
       const next = angle + part * Math.PI * 2;
-      const path = arcPath(cx, cy, radius, angle, next, state.chart.donut ? radius * 0.58 : 0);
+      const path = arcPath(cx, cy, radius, angle, Math.min(next, angle + Math.PI * 2 - 0.00001), state.chart.donut ? radius * 0.58 : 0);
       angle = next;
       return `<path d="${path}" fill="${colors[index % colors.length]}"><title>${esc(d.x)}: ${format(d.value)}</title></path>`;
     }).join("");
     const labels = data.map((d, index) => `<rect x="${width * 0.68}" y="${height * 0.2 + index * 24}" width="12" height="12" rx="2" fill="${colors[index % colors.length]}"/><text x="${width * 0.68 + 18}" y="${height * 0.2 + index * 24 + 11}" font-size="13" fill="${fg}">${esc(shorten(d.x, 22))} ${format(d.value)}</text>`).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img">${slices}${labels}</svg>`;
+  }
+
+  function renderSmallMultiples() {
+    const data = state.chart.type === "pie" ? (() => {
+      const entries = aggregateRows();
+      const xValues = unique(entries.map((entry) => entry.x));
+      const groups = unique(entries.map((entry) => entry.group));
+      return { xValues, groups, matrix: groups.map((group) => xValues.map((x) => {
+        const found = entries.find((entry) => entry.x === x && entry.group === group);
+        return found ? found.value : null;
+      })) };
+    })() : groupedData();
+    const { xValues, groups, matrix } = data;
+    const width = Number(state.style.width) || 860;
+    const columnsCount = Math.max(1, Math.min(4, Math.floor(Number(state.chart.multipleColumns) || 2), groups.length || 1));
+    const rows = Math.ceil(groups.length / columnsCount);
+    const panelWidth = width / columnsCount;
+    const panelHeight = Math.max(190, (Number(state.style.height) || 440) / Math.max(1, rows));
+    const height = Math.max(Number(state.style.height) || 440, panelHeight * rows + (state.chart.type === "pie" ? 32 : 0)) + (state.chart.type !== "pie" && axisTitle("x") ? 24 : 0);
+    const colors = chartColors();
+    const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
+    const allValues = matrix.flat().filter((value) => value !== null && Number.isFinite(value));
+    const sharedMin = Math.min(0, ...allValues);
+    const sharedMax = Math.max(0, ...allValues) || 1;
+    const panels = groups.map((group, gi) => {
+      const ox = (gi % columnsCount) * panelWidth;
+      const oy = Math.floor(gi / columnsCount) * panelHeight;
+      const inner = { x: 43, y: 30, w: panelWidth - 60, h: panelHeight - 65 };
+      const values = matrix[gi];
+      const valid = values.filter((value) => value !== null && Number.isFinite(value));
+      const min = state.chart.multipleScale === "independent" ? Math.min(0, ...valid) : sharedMin;
+      const max = state.chart.multipleScale === "independent" ? Math.max(0, ...valid) || 1 : sharedMax;
+      let marks = "";
+      if (state.chart.type === "pie") {
+        const total = valid.reduce((sum, value) => sum + value, 0);
+        let angle = -Math.PI / 2;
+        const radius = Math.max(5, Math.min(inner.w, inner.h) * 0.38);
+        const cx = panelWidth / 2;
+        const cy = inner.y + inner.h / 2;
+        marks = values.map((value, index) => {
+          if (value === null || value <= 0 || !total) return "";
+          const end = angle + value / total * Math.PI * 2;
+          const path = arcPath(cx, cy, radius, angle, Math.min(end, angle + Math.PI * 2 - 0.00001), state.chart.donut ? radius * 0.55 : 0);
+          angle = end;
+          return `<path d="${path}" fill="${colors[index % colors.length]}"><title>${esc(xValues[index])}: ${format(value)}</title></path>`;
+        }).join("");
+      } else {
+        const step = inner.w / Math.max(1, xValues.length);
+        const zero = inner.y + inner.h - scaleRange(0, min, max, inner.h);
+        const points = values.map((value, index) => value === null ? null : [inner.x + (index + 0.5) * step, inner.y + inner.h - scaleRange(value, min, max, inner.h), value]);
+        if (state.chart.type === "bar") marks = points.map((point, index) => point ? `<rect x="${point[0] - step * 0.3}" y="${Math.min(zero, point[1])}" width="${Math.max(1, step * 0.6)}" height="${Math.abs(zero - point[1])}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></rect>` : "").join("");
+        else {
+          const segments = [[]];
+          points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
+          const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
+          marks = `<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="2"/>${points.map((point, index) => point && state.chart.showSymbols ? `<circle cx="${point[0]}" cy="${point[1]}" r="3" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
+        }
+        if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg);
+        const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
+        const ticks = xValues.map((value, index) => index % stride ? "" : `<text x="${inner.x + (index + 0.5) * step}" y="${inner.y + inner.h + 16}" text-anchor="middle" font-size="10" fill="${fg}">${esc(shorten(value, 8))}</text>`).join("");
+        marks = `${state.chart.showGrid ? gridLinesRange(inner, min, max, fg, "y") : ""}<line x1="${inner.x}" x2="${inner.x + inner.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.3"/>${marks}${ticks}`;
+      }
+      return `<g transform="translate(${ox} ${oy})"><text x="${panelWidth / 2}" y="17" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(8, Math.floor(panelWidth / 8))))}</text>${marks}</g>`;
+    }).join("");
+    const pieLegend = state.chart.type === "pie" ? legend(xValues, colors, width, height, fg) : "";
+    const xTitle = state.chart.type !== "pie" && axisTitle("x") ? `<text x="${width / 2}" y="${height - 6}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(axisTitle("x"))}</text>` : "";
+    const yTitle = state.chart.type !== "pie" && axisTitle("y") ? `<text x="11" y="${panelHeight * rows / 2}" transform="rotate(-90 11 ${panelHeight * rows / 2})" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(axisTitle("y"))}</text>` : "";
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${panels}${pieLegend}${xTitle}${yTitle}</svg>`;
   }
 
   function renderSeatChart() {
@@ -2074,21 +2184,26 @@
     const height = Number(state.style.height) || 440;
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
-    const columnsPerRow = Math.max(1, Math.floor((width - 100) / 24));
-    const radius = Math.max(2, Math.min(7, (height - 110) / (Math.ceil(total / columnsPerRow) * 2.8)));
-    const gap = radius * 2.8;
-    const perRow = Math.max(1, Math.floor((width - 80) / gap));
-    const rows = Math.ceil(total / perRow);
-    const gridHeight = rows * gap;
-    const top = Math.max(30, (height - 85 - gridHeight) / 2);
+    const outer = Math.max(20, Math.min((width - 56) / 2, height - 90));
+    const inner = outer * 0.4;
+    const ringCount = Math.max(1, Math.min(30, Math.ceil(Math.sqrt(total / 4))));
+    const spacing = ringCount > 1 ? (outer - inner) / (ringCount - 1) : 0;
+    const radii = Array.from({ length: ringCount }, (_, index) => ringCount === 1 ? outer * 0.72 : inner + index * spacing);
+    const radiusSum = radii.reduce((sum, value) => sum + value, 0);
+    const counts = radii.map((value) => Math.floor(total * value / radiusSum));
+    let remaining = total - counts.reduce((sum, value) => sum + value, 0);
+    const remainders = radii.map((value, index) => ({ index, fraction: total * value / radiusSum - counts[index] })).sort((a, b) => b.fraction - a.fraction);
+    remainders.forEach(({ index }) => { if (remaining > 0) { counts[index] += 1; remaining -= 1; } });
+    const points = radii.flatMap((ringRadius, ring) => Array.from({ length: counts[ring] }, (_, index) => {
+      const angle = Math.PI - (index + 0.5) * Math.PI / counts[ring];
+      return { x: width / 2 + ringRadius * Math.cos(angle), y: height - 62 - ringRadius * Math.sin(angle), angle };
+    })).sort((a, b) => b.angle - a.angle);
+    const angularSpacing = Math.min(...radii.map((value, index) => counts[index] ? Math.PI * value / counts[index] : Infinity));
+    const radius = Math.max(0.7, Math.min(7, angularSpacing * 0.37, ringCount > 1 ? spacing * 0.37 : 7));
     let position = 0;
     const dots = data.map((item, index) => Array.from({ length: item.value }, () => {
-      const current = position++;
-      const row = Math.floor(current / perRow);
-      const rowCount = Math.min(perRow, total - row * perRow);
-      const x = width / 2 - (rowCount - 1) * gap / 2 + (current % perRow) * gap;
-      const y = top + row * gap;
-      return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${colors[index % colors.length]}"><title>${esc(item.x)}</title></circle>`;
+      const point = points[position++];
+      return `<circle cx="${point.x}" cy="${point.y}" r="${radius}" fill="${colors[index % colors.length]}"><title>${esc(item.x)}</title></circle>`;
     }).join("")).join("");
     const legendItems = data.map((item) => `${item.x}: ${format(item.value)}`);
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${dots}${legend(legendItems, colors, width, height, fg)}</svg>`;
