@@ -50,7 +50,9 @@ legends, grids, values, and a second Y-axis.
 Scatter plots can color points by a group and optionally represent a
 non-negative numeric variable by bubble size. Rows without both coordinates
 are omitted, rather than being plotted as zero. A missing bubble-size value
-uses the standard point size.
+uses the standard point size. X and Y can independently use linear or
+logarithmic scales and optional bounds; logarithmic axes require positive
+coordinates.
 
 For columns, bars, lines, areas, dot plots, and heatmaps, data can be supplied
 either as one numeric value plus a group column or as multiple numeric series

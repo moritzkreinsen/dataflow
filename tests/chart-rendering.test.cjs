@@ -187,6 +187,17 @@ state.data.rows[0].Size = 25;
 state.chart.scatterGroup = "";
 const ungroupedScatter = renderChart();
 assert.equal(new Set([...ungroupedScatter.matchAll(/<circle[^>]* fill="([^"]+)"/g)].map((match) => match[1])).size, 1);
+state.chart.scatterXScale = "log";
+assert.match(renderChart(), /empty-state/, "zero cannot be shown on a logarithmic axis");
+state.data.rows[0].X = 1;
+Object.assign(state.chart, { scatterYScale: "log", scatterXMin: "1", scatterXMax: "100", scatterYMin: "1", scatterYMax: "100" });
+const logarithmicScatter = renderChart();
+assert.equal((logarithmicScatter.match(/<circle /g) || []).length, 3);
+assert.doesNotMatch(logarithmicScatter, /NaN|Infinity|empty-state/);
+assert.match(logarithmicScatter, />10<\/text>/);
+state.chart.scatterXMin = "2";
+assert.match(renderChart(), /empty-state/, "bounds must include the data");
+Object.assign(state.chart, { scatterXScale: "linear", scatterYScale: "linear", scatterXMin: "", scatterXMax: "", scatterYMin: "", scatterYMax: "" });
 state.data.columns = ["Place", "Country", "Trend", "Category", "Photo"];
 state.data.rows = [
   { Place: "North", Country: "DE", Trend: "1;3;2;8", Category: "A", Photo: "https://example.org/a.png" },

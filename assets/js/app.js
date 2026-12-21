@@ -73,6 +73,8 @@
   Object.assign(translations.en, { paletteContrast: "High contrast (24 colors)", paletteShades: "Shades", paletteBase: "Base color", paletteHint: "With many categories, colors alone are not always easy to distinguish." });
   Object.assign(translations.de, { scatterGroup: "Farbe nach Gruppe", scatterSize: "Blasengröße nach Wert", scatterNoPoints: "Keine Zeile mit zwei gültigen Zahlen gefunden.", scatterInvalidSize: "Blasengrößen müssen nichtnegative Zahlen sein." });
   Object.assign(translations.en, { scatterGroup: "Color by group", scatterSize: "Bubble size by value", scatterNoPoints: "No row contains two valid numbers.", scatterInvalidSize: "Bubble sizes must be non-negative numbers." });
+  Object.assign(translations.de, { scatterXScale: "Skala X-Achse", scatterYScale: "Skala Y-Achse", scatterXMin: "X-Minimum", scatterXMax: "X-Maximum", scatterYMin: "Y-Minimum", scatterYMax: "Y-Maximum" });
+  Object.assign(translations.en, { scatterXScale: "X-axis scale", scatterYScale: "Y-axis scale", scatterXMin: "X minimum", scatterXMax: "X maximum", scatterYMin: "Y minimum", scatterYMax: "Y maximum" });
   Object.assign(translations.de, { downloadTikz: "TikZ herunterladen", copyTikz: "TikZ kopieren", tikzCaption: "Caption und Label als Platzhalter einfügen", tikzHint: "Benötigt die LaTeX-Pakete tikz und graphicx. Nicht unterstützte Schriftzeichen erscheinen als Unicode-Code. Externe Bilder benötigen eine CORS-Freigabe und werden vereinfacht dargestellt.", tikzError: "TikZ-Export nicht möglich: " });
   Object.assign(translations.en, { downloadTikz: "Download TikZ", copyTikz: "Copy TikZ", tikzCaption: "Include placeholder caption and label", tikzHint: "Requires the LaTeX packages tikz and graphicx. Unsupported characters are shown as Unicode codes. External images require CORS permission and are simplified.", tikzError: "TikZ export failed: " });
 
@@ -417,6 +419,12 @@
       seriesColumns: [],
       scatterGroup: "",
       scatterSize: "",
+      scatterXScale: "linear",
+      scatterYScale: "linear",
+      scatterXMin: "",
+      scatterXMax: "",
+      scatterYMin: "",
+      scatterYMax: "",
       smallMultiples: false,
       multipleColumns: 2,
       multipleScale: "shared",
@@ -1122,7 +1130,8 @@
     const range = ["bar", "barHorizontal", "line", "area"].includes(type) ? `<div class="field-row"><label>${esc(t("axisMin"))}<input type="number" step="any" data-bind="chart.axisMin" value="${esc(state.chart.axisMin)}"></label><label>${esc(t("axisMax"))}<input type="number" step="any" data-bind="chart.axisMax" value="${esc(state.chart.axisMax)}"></label></div><div class="hint">${esc(t("axisRangeHint"))}</div>` : "";
     const units = type === "dual" ? "" : `<div class="field-row"><label>${esc(t("valuePrefix"))}<input data-bind="chart.valuePrefix" value="${esc(state.chart.valuePrefix)}"></label><label>${esc(t("valueSuffix"))}<input data-bind="chart.valueSuffix" value="${esc(state.chart.valueSuffix)}"></label></div>`;
     const scale = type === "line" && !state.chart.smallMultiples ? `<label>${esc(t("axisScale"))}<select data-bind="chart.axisScale">${option("linear", t("linearScale"), state.chart.axisScale)}${option("log", t("logScale"), state.chart.axisScale)}</select></label>` : "";
-    return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${units}${scale}${range}</div>`;
+    const scatterAxes = type === "scatter" ? ["X", "Y"].map((axis) => `<label>${esc(t(`scatter${axis}Scale`))}<select data-bind="chart.scatter${axis}Scale">${option("linear", t("linearScale"), state.chart[`scatter${axis}Scale`])}${option("log", t("logScale"), state.chart[`scatter${axis}Scale`])}</select></label><div class="field-row">${["Min", "Max"].map((bound) => `<label>${esc(t(`scatter${axis}${bound}`))}<input type="number" step="any" data-bind="chart.scatter${axis}${bound}" value="${esc(state.chart[`scatter${axis}${bound}`])}"></label>`).join("")}</div>`).join("") + `<div class="hint">${esc(t("axisRangeHint"))}</div>` : "";
+    return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${units}${scale}${range}${scatterAxes}</div>`;
   }
 
   function renderMapDesignControls() {
@@ -1390,7 +1399,7 @@
       const event = input.type === "checkbox" || input.tagName === "SELECT" || input.type === "color" ? "change" : "input";
       input.addEventListener(event, () => {
         let value = input.type === "checkbox" ? input.checked : input.value;
-        if (input.type === "number" && !["chart.axisMin", "chart.axisMax"].includes(input.dataset.bind)) value = Number(value);
+        if (input.type === "number" && !["chart.axisMin", "chart.axisMax", "chart.scatterXMin", "chart.scatterXMax", "chart.scatterYMin", "chart.scatterYMax"].includes(input.dataset.bind)) value = Number(value);
         set(input.dataset.bind, value);
         if (input.dataset.bind === "style.dark") {
           state.style.textColor = value ? "#f7f7f1" : "#151515";
@@ -2034,6 +2043,7 @@
       const points = scatterRows();
       if (!points.length) return t("scatterNoPoints");
       if (points.some((point) => point.size !== null && point.size < 0)) return t("scatterInvalidSize");
+      if (!scatterAxisRange(points.map((point) => point.x), "X") || !scatterAxisRange(points.map((point) => point.y), "Y")) return state.chart.scatterXScale === "log" || state.chart.scatterYScale === "log" ? t("invalidLog") : t("invalidRange");
     }
     if (["interval", "arrow", "bullet"].includes(state.chart.type)) {
       if (!isNumericColumn(state.chart.y) || !isNumericColumn(state.chart.y2)) return t("missingComparison");
@@ -2870,16 +2880,56 @@
     }).filter(Boolean);
   }
 
+  function scatterAxisRange(values, axis) {
+    const logarithmic = state.chart[`scatter${axis}Scale`] === "log";
+    if (!values.length || values.some((value) => !Number.isFinite(value) || (logarithmic && value <= 0))) return null;
+    const actualMin = Math.min(...values), actualMax = Math.max(...values);
+    const transform = logarithmic ? Math.log10 : (value) => value;
+    const inverse = logarithmic ? (value) => 10 ** value : (value) => value;
+    const low = transform(actualMin), high = transform(actualMax);
+    const padding = low === high ? (logarithmic ? 0.5 : Math.abs(low) * 0.05 || 1) : (high - low) * (axis === "X" ? 0.05 : 0.08);
+    const rawMin = String(state.chart[`scatter${axis}Min`] ?? "").trim();
+    const rawMax = String(state.chart[`scatter${axis}Max`] ?? "").trim();
+    const min = rawMin === "" ? inverse(low - padding) : parseNumber(rawMin);
+    const max = rawMax === "" ? inverse(high + padding) : parseNumber(rawMax);
+    return Number.isFinite(min) && Number.isFinite(max) && min < max && min <= actualMin && max >= actualMax && (!logarithmic || min > 0) ? [min, max] : null;
+  }
+
+  function scatterTick(value) {
+    const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
+    if (value !== 0 && Math.abs(value) < 0.5 * (10 ** -digits)) {
+      const clean = (text) => String(text ?? "").replace(/[<>&"']/g, "").slice(0, 24);
+      return `${clean(state.chart.valuePrefix)}${value.toExponential(2)}${clean(state.chart.valueSuffix)}`;
+    }
+    return format(value);
+  }
+
+  function scatterTicks(min, max, logarithmic) {
+    const low = logarithmic ? Math.log10(min) : min, high = logarithmic ? Math.log10(max) : max;
+    if (logarithmic) {
+      const first = Math.ceil(low), last = Math.floor(high);
+      if (last > first) {
+        const step = Math.max(1, Math.ceil((last - first) / 5));
+        const exponents = [];
+        for (let exponent = first; exponent <= last; exponent += step) exponents.push(exponent);
+        if (exponents[exponents.length - 1] !== last) exponents.push(last);
+        return exponents.map((exponent) => ({ value: 10 ** exponent, ratio: (exponent - low) / (high - low) }));
+      }
+    }
+    return Array.from({ length: 5 }, (_, i) => {
+      const ratio = i / 4, transformed = low + ratio * (high - low);
+      return { ratio, value: logarithmic ? 10 ** transformed : transformed };
+    });
+  }
+
   function renderScatter() {
     const width = Number(state.style.width) || 860;
     const height = Number(state.style.height) || 440;
     const rows = scatterRows();
-    let minX = Math.min(...rows.map((row) => row.x)), maxX = Math.max(...rows.map((row) => row.x));
-    let minY = Math.min(...rows.map((row) => row.y)), maxY = Math.max(...rows.map((row) => row.y));
-    if (minX === maxX) { const delta = Math.abs(minX) * 0.05 || 1; minX -= delta; maxX += delta; }
-    else { const delta = (maxX - minX) * 0.05; minX -= delta; maxX += delta; }
-    if (minY === maxY) { const delta = Math.abs(minY) * 0.05 || 1; minY -= delta; maxY += delta; }
-    else { const delta = (maxY - minY) * 0.08; minY -= delta; maxY += delta; }
+    const [minX, maxX] = scatterAxisRange(rows.map((row) => row.x), "X");
+    const [minY, maxY] = scatterAxisRange(rows.map((row) => row.y), "Y");
+    const logX = state.chart.scatterXScale === "log", logY = state.chart.scatterYScale === "log";
+    const tx = logX ? Math.log10 : (value) => value, ty = logY ? Math.log10 : (value) => value;
     const groups = unique(rows.map((row) => row.group));
     const showLegend = Boolean(state.chart.scatterGroup && state.chart.showLegend && groups.length > 1);
     const plot = { x: 82, y: 26, w: width - 122, h: height - 108 - (showLegend ? 34 : 0) };
@@ -2890,19 +2940,23 @@
     const yAxisTitle = axisTitle("y");
     const labels = [];
     const points = rows.map((row) => {
-      const x = plot.x + scaleRange(row.x, minX, maxX, plot.w);
-      const y = plot.y + plot.h - scaleRange(row.y, minY, maxY, plot.h);
+      const x = plot.x + scaleRange(tx(row.x), tx(minX), tx(maxX), plot.w);
+      const y = plot.y + plot.h - scaleRange(ty(row.y), ty(minY), ty(maxY), plot.h);
       const radius = row.size === null || !state.chart.scatterSize ? 5 : Math.max(2, maxSize ? Math.sqrt(row.size / maxSize) * 18 : 0);
       if (state.chart.showLabels) labels.push({ x: x + 12, y: y - radius - 4, text: format(row.y), offsets: [[0, 0], [-24, 0], [0, 15], [0, -15], [20, 12]] });
       const description = `${row.label ? `${row.label}: ` : ""}${format(row.x)} / ${format(row.y)}${row.group ? ` (${row.group})` : ""}${row.size !== null ? `, ${format(row.size)}` : ""}`;
       return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${colors[groups.indexOf(row.group) % colors.length]}" opacity="0.78"><title>${esc(description)}</title></circle>`;
     }).join("");
-    const ticks = Array.from({ length: 5 }, (_, i) => {
-      const ratio = i / 4, x = plot.x + ratio * plot.w, y = plot.y + plot.h * (1 - ratio);
-      return `${state.chart.showGrid ? `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/><line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="11" fill="${fg}">${esc(format(minX + ratio * (maxX - minX)))}</text><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}">${esc(format(minY + ratio * (maxY - minY)))}</text>`;
+    const xTicks = scatterTicks(minX, maxX, logX).map(({ ratio, value }) => {
+      const x = plot.x + ratio * plot.w;
+      return `${state.chart.showGrid ? `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="11" fill="${fg}">${esc(scatterTick(value))}</text>`;
+    }).join("");
+    const yTicks = scatterTicks(minY, maxY, logY).map(({ ratio, value }) => {
+      const y = plot.y + plot.h * (1 - ratio);
+      return `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}">${esc(scatterTick(value))}</text>`;
     }).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img">
-      ${ticks}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
+      ${xTicks}${yTicks}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       <line x1="${plot.x}" y1="${plot.y}" x2="${plot.x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       ${xAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 42}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
       ${yAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>` : ""}
