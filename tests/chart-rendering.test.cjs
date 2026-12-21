@@ -4,10 +4,21 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}) }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
-const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults } = context.chartTest;
+const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
+
+state.style.palette = "Contrast";
+assert.equal(chartColors().length, 24);
+assert.equal(new Set(chartColors()).size, 24);
+state.style.palette = "Shades";
+state.style.paletteBaseColor = "#397ac5";
+assert.equal(shadePalette("#397ac5")[4], "#397ac5");
+assert.equal(new Set(chartColors()).size, 9);
+assert.equal(shadePalette("invalid")[4], "#1b73e8");
+assert.equal(mergeDefaults({ style: { palette: "Editorial" } }).style.palette, "Editorial");
+state.style.palette = "Dataflow";
 
 state.data.columns = ["Category", "Actual", "Target", "Previous"];
 state.data.rows = [
