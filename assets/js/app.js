@@ -60,6 +60,8 @@
   Object.assign(translations.en, { leftUnit: "Left axis unit", rightUnit: "Right axis unit" });
   Object.assign(translations.de, { extraSeries: "Weitere Reihen", addSeries: "Reihe hinzufügen", removeSeries: "Reihe entfernen", seriesColumn: "Wertespalte", seriesType: "Darstellung", seriesAxis: "Achse", axisLeft: "Links", axisRight: "Rechts", noMoreSeries: "Keine weitere numerische Spalte verfügbar." });
   Object.assign(translations.en, { extraSeries: "Additional series", addSeries: "Add series", removeSeries: "Remove series", seriesColumn: "Value column", seriesType: "Display", seriesAxis: "Axis", axisLeft: "Left", axisRight: "Right", noMoreSeries: "No additional numeric column is available." });
+  Object.assign(translations.de, { axisScale: "Wertachse", linearScale: "Linear", logScale: "Logarithmisch", invalidLog: "Eine logarithmische Achse benötigt ausschließlich positive Werte und positive Achsengrenzen." });
+  Object.assign(translations.en, { axisScale: "Value axis", linearScale: "Linear", logScale: "Logarithmic", invalidLog: "A logarithmic axis requires positive values and positive axis limits." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -402,6 +404,7 @@
       valueSuffix: "",
       axisMin: "",
       axisMax: "",
+      axisScale: "linear",
       comparisonLabels: "both",
       group: "Produkt",
       lat: "Lat",
@@ -1072,7 +1075,8 @@
   function renderNumberControls(type) {
     const range = ["bar", "barHorizontal", "line", "area"].includes(type) ? `<div class="field-row"><label>${esc(t("axisMin"))}<input type="number" step="any" data-bind="chart.axisMin" value="${esc(state.chart.axisMin)}"></label><label>${esc(t("axisMax"))}<input type="number" step="any" data-bind="chart.axisMax" value="${esc(state.chart.axisMax)}"></label></div><div class="hint">${esc(t("axisRangeHint"))}</div>` : "";
     const units = type === "dual" ? "" : `<div class="field-row"><label>${esc(t("valuePrefix"))}<input data-bind="chart.valuePrefix" value="${esc(state.chart.valuePrefix)}"></label><label>${esc(t("valueSuffix"))}<input data-bind="chart.valueSuffix" value="${esc(state.chart.valueSuffix)}"></label></div>`;
-    return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${units}${range}</div>`;
+    const scale = type === "line" && !state.chart.smallMultiples ? `<label>${esc(t("axisScale"))}<select data-bind="chart.axisScale">${option("linear", t("linearScale"), state.chart.axisScale)}${option("log", t("logScale"), state.chart.axisScale)}</select></label>` : "";
+    return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${units}${scale}${range}</div>`;
   }
 
   function renderMapDesignControls() {
@@ -1307,7 +1311,8 @@
           input.dataset.bind === "chart.yAxisLabelMode" ||
           input.dataset.bind === "chart.mapMode" ||
           input.dataset.bind === "chart.seriesLayout" ||
-          input.dataset.bind === "chart.smallMultiples"
+          input.dataset.bind === "chart.smallMultiples" ||
+          input.dataset.bind === "chart.axisScale"
         );
       });
     });
@@ -1824,6 +1829,7 @@
     const problem = chartDataProblem();
     if (problem) return `<div class="empty-state">${esc(problem)}</div>`;
     if (state.chart.type === "table") return renderTableViz();
+    if (state.chart.type === "line" && !state.chart.smallMultiples && state.chart.axisScale === "log") return renderLogLine();
     if (state.chart.type === "cards") return renderCards();
     if (["bar", "barHorizontal", "line", "area", "pie"].includes(state.chart.type) && state.chart.smallMultiples) return renderSmallMultiples();
     if (state.chart.type === "pie") return renderPie();
@@ -1992,6 +1998,82 @@
       ${body}
       ${legend(groups, colors, width, height, fg)}
     </svg>`;
+  }
+
+  function logSeriesData() {
+    if (state.chart.seriesLayout === "wide") return groupedData();
+    const categories = unique(state.data.rows.map((row, index) => row[state.chart.x] ?? `${t("row")} ${index + 1}`));
+    const groups = unique(state.data.rows.map((row) => state.chart.group ? row[state.chart.group] || t("noGroup") : t("value")));
+    const cells = new Map();
+    state.data.rows.forEach((row, index) => {
+      const raw = row[state.chart.y];
+      if (String(raw ?? "").trim() === "") return;
+      const value = parseNumber(raw);
+      if (!Number.isFinite(value)) return;
+      const category = String(row[state.chart.x] ?? `${t("row")} ${index + 1}`);
+      const group = String(state.chart.group ? row[state.chart.group] || t("noGroup") : t("value"));
+      const key = JSON.stringify([category, group]);
+      const cell = cells.get(key) || { sum: 0, count: 0 };
+      cell.sum += state.chart.aggregate === "count" ? 1 : value;
+      cell.count += 1;
+      cells.set(key, cell);
+    });
+    const matrix = groups.map((group) => categories.map((category) => {
+      const cell = cells.get(JSON.stringify([category, group]));
+      return !cell ? null : state.chart.aggregate === "avg" ? cell.sum / cell.count : cell.sum;
+    }));
+    if (state.chart.sort !== "none" && groups.length) {
+      const order = categories.map((_, index) => index).sort((a, b) => {
+        const left = matrix[0][a], right = matrix[0][b];
+        if (left === null) return right === null ? 0 : 1;
+        if (right === null) return -1;
+        return state.chart.sort === "asc" ? left - right : right - left;
+      });
+      return { xValues: order.map((index) => categories[index]), groups, matrix: matrix.map((row) => order.map((index) => row[index])) };
+    }
+    return { xValues: categories, groups, matrix };
+  }
+
+  function renderLogLine() {
+    const { xValues, groups, matrix } = logSeriesData();
+    const values = matrix.flat().filter((value) => value !== null);
+    if (!values.length || values.some((value) => !Number.isFinite(value) || value <= 0)) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
+    const actualMin = Math.min(...values);
+    const actualMax = Math.max(...values);
+    const rawMin = String(state.chart.axisMin ?? "").trim();
+    const rawMax = String(state.chart.axisMax ?? "").trim();
+    const min = rawMin === "" ? 10 ** Math.floor(Math.log10(actualMin)) : parseNumber(rawMin);
+    let max = rawMax === "" ? 10 ** Math.ceil(Math.log10(actualMax)) : parseNumber(rawMax);
+    if (max === min && rawMax === "") max *= 10;
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || min >= max || min > actualMin || max < actualMax) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
+    const width = Number(state.style.width) || 860;
+    const height = Number(state.style.height) || 440;
+    const pad = Number(state.style.chartPadding) || 34;
+    const xTitle = axisTitle("x"), yTitle = axisTitle("y");
+    const plot = { x: pad + 38 + (yTitle ? 28 : 0), y: 20, w: width - pad * 2 - 38 - (yTitle ? 28 : 0), h: height - pad - 46 - (xTitle ? 24 : 0) - (state.chart.showLegend && groups.length > 1 ? 34 : 0) };
+    const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
+    const muted = state.style.dark ? "#8d949b" : "#6b7077";
+    const colors = chartColors();
+    const logMin = Math.log10(min), logMax = Math.log10(max);
+    const grid = state.chart.showGrid ? Array.from({ length: 5 }, (_, i) => {
+      const ratio = i / 4;
+      const y = plot.y + plot.h * (1 - ratio);
+      const value = 10 ** (logMin + (logMax - logMin) * ratio);
+      return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.62">${format(value)}</text>`;
+    }).join("") : "";
+    const transformed = matrix.map((row) => row.map((value) => value === null ? null : Math.log10(value) - logMin));
+    const labels = [];
+    const step = plot.w / Math.max(1, xValues.length);
+    const body = groups.map((group, gi) => {
+      const points = transformed[gi].map((value, xi) => value === null ? null : [plot.x + (xi + 0.5) * step, plot.y + plot.h - value / (logMax - logMin) * plot.h, matrix[gi][xi]]);
+      const segments = [[]];
+      points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
+      const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
+      if (state.chart.showLabels) points.forEach((point, i) => { if (point) labels.push(lineLabelCandidate(point, i, points.length, gi, groups.length)); });
+      const markers = state.chart.showSymbols ? points.map((point, index) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="4" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(point[2])}</title></circle>` : "").join("") : "";
+      return `<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="3"/>${markers}`;
+    }).join("");
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg)}</svg>`;
   }
 
   function configuredAxisRange(min, max) {
