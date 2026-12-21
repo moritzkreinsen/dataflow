@@ -117,4 +117,19 @@ for (const primaryType of ["bar", "line", "area", "points"]) {
     assert.match(svg, /mm/);
   }
 }
+state.data.columns.push("Humidity", "Wind");
+state.data.rows[0].Humidity = 85;
+state.data.rows[1].Humidity = 72;
+state.data.rows[2].Humidity = 90;
+state.data.rows[3].Humidity = 65;
+state.data.rows[0].Wind = 5;
+state.data.rows[1].Wind = 10;
+state.data.rows[2].Wind = 15;
+state.data.rows[3].Wind = 20;
+state.chart.dualExtraSeries = [{ column: "Humidity", type: "area", axis: "right" }, { column: "Wind", type: "bar", axis: "left" }];
+const multiSvg = renderChart();
+assert.equal((multiSvg.match(/<title>/g) || []).length, 14);
+assert.match(multiSvg, /Humidity/);
+assert.match(multiSvg, /Wind/);
+assert.doesNotMatch(multiSvg, /(?:NaN|Infinity|undefined)/);
 console.log("Chart rendering regression tests passed.");

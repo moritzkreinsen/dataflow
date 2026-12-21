@@ -58,6 +58,8 @@
   Object.assign(translations.en, { primaryType: "Left axis display", secondaryType: "Right axis display", seriesPoints: "Points", dualExplain: "Each series uses its own Y axis." });
   Object.assign(translations.de, { leftUnit: "Einheit linke Achse", rightUnit: "Einheit rechte Achse" });
   Object.assign(translations.en, { leftUnit: "Left axis unit", rightUnit: "Right axis unit" });
+  Object.assign(translations.de, { extraSeries: "Weitere Reihen", addSeries: "Reihe hinzufügen", removeSeries: "Reihe entfernen", seriesColumn: "Wertespalte", seriesType: "Darstellung", seriesAxis: "Achse", axisLeft: "Links", axisRight: "Rechts", noMoreSeries: "Keine weitere numerische Spalte verfügbar." });
+  Object.assign(translations.en, { extraSeries: "Additional series", addSeries: "Add series", removeSeries: "Remove series", seriesColumn: "Value column", seriesType: "Display", seriesAxis: "Axis", axisLeft: "Left", axisRight: "Right", noMoreSeries: "No additional numeric column is available." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -425,6 +427,7 @@
       dualSecondaryType: "",
       dualPrimaryUnit: "",
       dualSecondaryUnit: "",
+      dualExtraSeries: [],
       curve: false,
       donut: true,
       tableLimit: 100,
@@ -1017,6 +1020,9 @@
         <div class="field-row"><label>${esc(t("leftUnit"))}<input data-bind="chart.dualPrimaryUnit" value="${esc(state.chart.dualPrimaryUnit || "")}"></label><label>${esc(t("rightUnit"))}<input data-bind="chart.dualSecondaryUnit" value="${esc(state.chart.dualSecondaryUnit || "")}"></label></div>
         <div class="hint">${esc(t("dualExplain"))}</div>
         <label>${esc(t("secondaryAxisLabel"))}<input data-bind="chart.y2AxisLabel" value="${esc(state.chart.y2AxisLabel || "")}" placeholder="${esc(state.chart.y2 || "")}"></label>
+        <h3 class="panel-title">${esc(t("extraSeries"))}</h3>
+        ${(state.chart.dualExtraSeries || []).map((series, index) => `<div class="extra-series"><label>${esc(t("seriesColumn"))}<select data-extra-series="${index}" data-extra-field="column">${columnOptions(series.column, true)}</select></label><div class="field-row"><label>${esc(t("seriesType"))}<select data-extra-series="${index}" data-extra-field="type">${dualTypeOptions(series.type)}</select></label><label>${esc(t("seriesAxis"))}<select data-extra-series="${index}" data-extra-field="axis">${option("left", t("axisLeft"), series.axis)}${option("right", t("axisRight"), series.axis)}</select></label></div><button type="button" data-remove-series="${index}">${esc(t("removeSeries"))}</button></div>`).join("")}
+        <button type="button" data-add-series>${esc(t("addSeries"))}</button>
       </div>`;
     }
     if (type === "pie" || type === "cards" || type === "waterfall" || type === "seats") {
@@ -1311,6 +1317,28 @@
         state.chart.seriesColumns = Array.from(document.querySelectorAll("[data-series-column]:checked")).map((entry) => entry.dataset.seriesColumn);
         updateAndSave(true);
       });
+    });
+
+    document.querySelectorAll("[data-extra-series]").forEach((input) => {
+      input.addEventListener("change", () => {
+        const index = Number(input.dataset.extraSeries);
+        if (state.chart.dualExtraSeries[index]) state.chart.dualExtraSeries[index][input.dataset.extraField] = input.value;
+        updateAndSave(false);
+      });
+    });
+    document.querySelectorAll("[data-remove-series]").forEach((button) => {
+      button.addEventListener("click", () => {
+        state.chart.dualExtraSeries.splice(Number(button.dataset.removeSeries), 1);
+        updateAndSave(true);
+      });
+    });
+    const addSeries = document.querySelector("[data-add-series]");
+    if (addSeries) addSeries.addEventListener("click", () => {
+      const selected = [state.chart.y, state.chart.y2, ...(state.chart.dualExtraSeries || []).map((entry) => entry.column)];
+      const column = columns().find((name) => isNumericColumn(name) && name !== state.chart.x && !selected.includes(name));
+      if (!column) { alert(t("noMoreSeries")); return; }
+      state.chart.dualExtraSeries.push({ column, type: "line", axis: "left" });
+      updateAndSave(true);
     });
 
     document.querySelectorAll("[data-custom-color]").forEach((input) => {
@@ -2335,6 +2363,8 @@
   function renderDualAxis() {
     const primary = aggregateColumnByCategory(state.chart.y);
     const secondaryByCategory = new Map(aggregateColumnByCategory(state.chart.y2).map((row) => [row.x, row.value]));
+    const types = dualSeriesTypes();
+    const additional = (state.chart.dualExtraSeries || []).filter((entry) => entry && columns().includes(entry.column) && isNumericColumn(entry.column)).map((entry) => ({ column: entry.column, type: ["bar", "line", "area", "points"].includes(entry.type) ? entry.type : "line", axis: entry.axis === "right" ? "right" : "left", values: new Map(aggregateColumnByCategory(entry.column).map((row) => [row.x, row.value])) }));
     const width = Number(state.style.width) || 860;
     const height = Number(state.style.height) || 440;
     const xTitle = axisTitle("x");
@@ -2343,10 +2373,13 @@
     const plot = { x: 76 + (yTitle ? 20 : 0), y: 20, w: width - 152 - (yTitle ? 20 : 0) - (y2Title ? 20 : 0), h: height - 78 - (xTitle ? 22 : 0) };
     const primaryValues = primary.map((row) => row.value);
     const secondaryValues = primary.map((row) => secondaryByCategory.get(row.x) ?? null);
-    const minPrimary = Math.min(0, ...primaryValues.filter((value) => value !== null));
-    const maxPrimary = Math.max(0, ...primaryValues.filter((value) => value !== null)) || (minPrimary === 0 ? 1 : 0);
-    const minSecondary = Math.min(0, ...secondaryValues.filter((value) => value !== null));
-    const maxSecondary = Math.max(0, ...secondaryValues.filter((value) => value !== null)) || (minSecondary === 0 ? 1 : 0);
+    const seriesConfig = [{ column: state.chart.y, type: types[0], axis: "left", values: primaryValues }, { column: state.chart.y2, type: types[1], axis: "right", values: secondaryValues }, ...additional.map((entry) => ({ ...entry, values: primary.map((row) => entry.values.get(row.x) ?? null) }))];
+    const leftValues = seriesConfig.filter((entry) => entry.axis === "left").flatMap((entry) => entry.values).filter((value) => value !== null);
+    const rightValues = seriesConfig.filter((entry) => entry.axis === "right").flatMap((entry) => entry.values).filter((value) => value !== null);
+    const minPrimary = Math.min(0, ...leftValues);
+    const maxPrimary = Math.max(0, ...leftValues) || (minPrimary === 0 ? 1 : 0);
+    const minSecondary = Math.min(0, ...rightValues);
+    const maxSecondary = Math.max(0, ...rightValues) || (minSecondary === 0 ? 1 : 0);
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
@@ -2359,21 +2392,23 @@
       const secondaryValue = minSecondary + (maxSecondary - minSecondary) * ratio;
       return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${muted}">${formatDual(primaryValue, 0)}</text><text x="${plot.x + plot.w + 8}" y="${y + 4}" font-size="11" fill="${muted}">${formatDual(secondaryValue, 1)}</text>`;
     }).join("") : "";
-    const types = dualSeriesTypes();
     const labels = [];
-    const layers = [primaryValues, secondaryValues].map((values, series) => {
-      const type = types[series];
-      const min = series === 0 ? minPrimary : minSecondary;
-      const max = series === 0 ? maxPrimary : maxSecondary;
+    const barSeries = seriesConfig.filter((entry) => entry.type === "bar");
+    const layers = seriesConfig.map((entry, series) => {
+      const { values, type } = entry;
+      const axis = entry.axis === "left" ? 0 : 1;
+      const min = axis === 0 ? minPrimary : minSecondary;
+      const max = axis === 0 ? maxPrimary : maxSecondary;
       const color = colors[series % colors.length];
-      const name = series === 0 ? state.chart.y : state.chart.y2;
+      const name = entry.column;
       const zeroY = plot.y + plot.h - scaleRange(0, min, max, plot.h);
-      const offset = types[0] === "bar" && types[1] === "bar" ? (series ? 0.16 : -0.16) * step : 0;
+      const barIndex = barSeries.indexOf(entry);
+      const barWidth = step * 0.65 / Math.max(1, barSeries.length);
+      const offset = type === "bar" ? (barIndex - (barSeries.length - 1) / 2) * barWidth : 0;
       const points = values.map((value, index) => value === null ? null : [plot.x + (index + 0.5) * step + offset, plot.y + plot.h - scaleRange(value, min, max, plot.h), value, index]);
-      if (state.chart.showLabels) points.forEach((point) => { if (point) labels.push({ x: point[0], y: point[1] - 8, text: formatDual(point[2], series), offsets: [[0, 0], [0, -13], [0, 13]] }); });
+      if (state.chart.showLabels) points.forEach((point) => { if (point) labels.push({ x: point[0], y: point[1] - 8, text: formatDual(point[2], axis), offsets: [[0, 0], [0, -13], [0, 13]] }); });
       if (type === "bar") {
-        const barWidth = step * (types[0] === "bar" && types[1] === "bar" ? 0.3 : 0.56);
-        return points.map((point) => point ? `<rect x="${point[0] - barWidth / 2}" y="${Math.min(zeroY, point[1])}" width="${barWidth}" height="${Math.abs(point[1] - zeroY)}" rx="${state.style.rounded}" fill="${color}" opacity="0.85"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], series)}</title></rect>` : "").join("");
+        return points.map((point) => point ? `<rect x="${point[0] - barWidth / 2}" y="${Math.min(zeroY, point[1])}" width="${barWidth}" height="${Math.abs(point[1] - zeroY)}" rx="${state.style.rounded}" fill="${color}" opacity="0.85"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], axis)}</title></rect>` : "").join("");
       }
       const segments = [[]];
       points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
@@ -2381,7 +2416,7 @@
       const path = validSegments.map((segment) => segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
       const area = type === "area" ? validSegments.map((segment) => `<path d="${segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")} L${segment[segment.length - 1][0]},${zeroY} L${segment[0][0]},${zeroY} Z" fill="${color}" opacity="0.18"/>`).join("") : "";
       const line = type === "points" ? "" : `<path d="${path}" fill="none" stroke="${color}" stroke-width="3"/>`;
-      const markers = points.map((point) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="4" fill="${color}"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], series)}</title></circle>` : "").join("");
+      const markers = points.map((point) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="4" fill="${color}"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], axis)}</title></circle>` : "").join("");
       return area + line + markers;
     });
     const categoryLabels = primary.map((row, index) => `<text x="${plot.x + index * step + step / 2}" y="${plot.y + plot.h + 21}" text-anchor="middle" font-size="11" fill="${muted}">${esc(shorten(row.x, 12))}</text>`).join("");
@@ -2389,7 +2424,7 @@
     const xLabel = xTitle ? `<text x="${plot.x + plot.w / 2}" y="${height - 8}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xTitle)}</text>` : "";
     const leftLabel = yTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
     const rightLabel = y2Title ? `<text x="${width - 16}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(90 ${width - 16} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend([state.chart.y, state.chart.y2], colors, width, height, fg)}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg)}</svg>`;
   }
 
   function dualLine(points, color, fg, label, showValues) {

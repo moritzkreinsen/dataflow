@@ -62,9 +62,10 @@ donut charts can also be split by a group column. Seat distributions use a
 semicircular arrangement. The start-page demos include fictional examples for
 each chart type in German and English.
 
-Dual-axis charts combine two numeric columns with separate vertical scales.
-Each series can independently use columns, lines, areas or points, and the two
-axes can have separate unit suffixes. Missing observations are omitted rather
+Dual-axis charts combine two or more numeric columns across two vertical scales.
+Each series can independently use columns, lines, areas or points and can be
+assigned to the left or right axis. The axes can have separate unit suffixes;
+series sharing an axis should use compatible units. Missing observations are omitted rather
 than treated as zero. Other numerical charts offer precision, prefix and suffix
 settings; columns, bars, lines and areas also support explicit axis limits that
 must include all displayed values. Chart marks with data descriptions can be
