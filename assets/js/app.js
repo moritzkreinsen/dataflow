@@ -1745,23 +1745,28 @@
       w: width - pad * 2 - 38 - yAxisTitleSpace,
       h: height - pad - 46 - xAxisTitleSpace - legendHeight
     };
-    const totals = xValues.map((_, index) => matrix.reduce((sum, row) => sum + Math.max(0, row[index]), 0));
+    const totals = xValues.map((_, index) => matrix.reduce((sum, row) => sum + Math.abs(row[index]), 0));
     const percentStacked = state.chart.stackedPercent && !state.chart.horizontal && type === "bar";
     const displayMatrix = percentStacked ? matrix.map((row) => row.map((value, index) => totals[index] ? value / totals[index] * 100 : 0)) : matrix;
-    const max = percentStacked ? 100 : Math.max(1, ...(isStackedSeries() ? totals : displayMatrix.flat()).map(Math.abs));
+    const stacked = type === "bar" && isStackedSeries();
+    const positive = xValues.map((_, index) => displayMatrix.reduce((sum, row) => sum + Math.max(0, row[index]), 0));
+    const negative = xValues.map((_, index) => displayMatrix.reduce((sum, row) => sum + Math.min(0, row[index]), 0));
+    const min = Math.min(0, ...(stacked ? negative : displayMatrix.flat()));
+    const max = Math.max(0, ...(stacked ? positive : displayMatrix.flat())) || (min === 0 ? 1 : 0);
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
-    const grid = state.chart.showGrid ? gridLines(plot, max, fg, percentStacked) : "";
+    const horizontal = type === "barHorizontal" || (type === "bar" && state.chart.horizontal);
+    const grid = state.chart.showGrid ? gridLinesRange(plot, min, max, fg, horizontal ? "x" : "y") : "";
 
     let body = "";
-    if (type === "bar") body = state.chart.horizontal ? horizontalBars(xValues, groups, matrix, plot, max, colors, fg) : verticalBars(xValues, groups, displayMatrix, plot, max, colors, fg, percentStacked);
-    if (type === "barHorizontal") body = horizontalBars(xValues, groups, matrix, plot, max, colors, fg);
-    if (type === "line" || type === "area") body = lineChart(type, xValues, groups, matrix, plot, max, colors, fg);
+    if (type === "bar") body = state.chart.horizontal ? horizontalBars(xValues, groups, matrix, plot, min, max, colors, fg) : verticalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked);
+    if (type === "barHorizontal") body = horizontalBars(xValues, groups, matrix, plot, min, max, colors, fg);
+    if (type === "line" || type === "area") body = lineChart(type, xValues, groups, matrix, plot, min, max, colors, fg);
 
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
       ${grid}
-      ${axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle)}
+      ${horizontal ? horizontalAxisTitles(plot, fg, xAxisTitle, yAxisTitle) : axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle)}
       ${body}
       ${legend(groups, colors, width, height, fg)}
     </svg>`;
@@ -1787,6 +1792,12 @@
     if (mode === "column") return String(state.chart[axis] || "");
     if (mode === "custom") return String(state.chart[`${axis}AxisLabel`] || "").trim();
     return "";
+  }
+
+  function horizontalAxisTitles(plot, fg, xAxisTitle, yAxisTitle) {
+    const categoryTitle = xAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(xAxisTitle)}</text>` : "";
+    const valueTitle = yAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 44}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(yAxisTitle)}</text>` : "";
+    return categoryTitle + valueTitle;
   }
 
   function axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle) {
@@ -1831,21 +1842,26 @@
     }).join("");
   }
 
-  function verticalBars(xValues, groups, matrix, plot, max, colors, fg, percent) {
+  function verticalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent) {
     const step = plot.w / Math.max(1, xValues.length);
     const gap = Math.min(18, step * 0.22);
     let out = "";
     const labels = [];
     xValues.forEach((_, xi) => {
-      let stackedY = plot.y + plot.h;
+      let positive = 0;
+      let negative = 0;
       groups.forEach((group, gi) => {
         const value = matrix[gi][xi];
-        const h = Math.abs(value) / max * plot.h;
         const stacked = isStackedSeries();
+        const start = stacked ? (value >= 0 ? positive : negative) : 0;
+        const end = start + value;
+        if (value >= 0) positive = end; else negative = end;
+        const startY = plot.y + plot.h - scaleRange(start, min, max, plot.h);
+        const endY = plot.y + plot.h - scaleRange(end, min, max, plot.h);
+        const h = Math.abs(endY - startY);
         const barW = stacked ? step - gap : (step - gap) / groups.length;
         const x = plot.x + step * xi + gap / 2 + (stacked ? 0 : gi * barW);
-        const y = stacked ? stackedY - h : plot.y + plot.h - h;
-        stackedY = y;
+        const y = Math.min(startY, endY);
         out += `<rect x="${x}" y="${y}" width="${Math.max(1, barW - 2)}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(value)}</title></rect>`;
         if (state.chart.showLabels) {
           const inside = h >= 22;
@@ -1857,32 +1873,36 @@
     return out + labelLayer(labels, plot, fg);
   }
 
-  function horizontalBars(xValues, groups, matrix, plot, max, colors, fg) {
-    const rows = aggregateRows().slice(0, 28);
-    const step = plot.h / Math.max(1, rows.length);
+  function horizontalBars(xValues, groups, matrix, plot, min, max, colors, fg) {
+    const step = plot.h / Math.max(1, xValues.length);
     const labels = [];
-    const bars = rows.map((row, index) => {
-      const w = Math.abs(row.value) / max * plot.w;
-      const y = plot.y + index * step + 3;
-      if (state.chart.showLabels) labels.push({ x: w > 44 ? plot.x + w - 18 : plot.x + w + 18, y: y + step / 2 + 4, text: format(row.value), offsets: [[0, 0], [0, -12], [0, 12]] });
-      return `<text x="${plot.x - 8}" y="${y + step / 2 + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.72">${esc(shorten(row.x, 14))}</text>
-        <rect x="${plot.x}" y="${y}" width="${w}" height="${Math.max(2, step - 7)}" rx="${state.style.rounded}" fill="${colors[index % colors.length]}"><title>${esc(row.x)}: ${format(row.value)}</title></rect>
-        `;
+    const bars = xValues.map((category, index) => {
+      const groupHeight = Math.max(1, (step - 6) / Math.max(1, groups.length));
+      const categoryLabel = `<text x="${plot.x - 8}" y="${plot.y + index * step + step / 2 + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.72">${esc(shorten(category, 14))}</text>`;
+      return categoryLabel + groups.map((group, gi) => {
+        const value = matrix[gi][index];
+        const zero = plot.x + scaleRange(0, min, max, plot.w);
+        const end = plot.x + scaleRange(value, min, max, plot.w);
+        const y = plot.y + index * step + 3 + gi * groupHeight;
+        if (state.chart.showLabels) labels.push({ x: end + (value < 0 ? -18 : 18), y: y + groupHeight / 2 + 4, text: format(value), offsets: [[0, 0], [0, -12], [0, 12]] });
+        return `<rect x="${Math.min(zero, end)}" y="${y}" width="${Math.abs(end - zero)}" height="${Math.max(1, groupHeight - 2)}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${esc(category)} / ${esc(group)}: ${format(value)}</title></rect>`;
+      }).join("");
     }).join("");
     return bars + labelLayer(labels, plot, fg);
   }
 
-  function lineChart(type, xValues, groups, matrix, plot, max, colors, fg) {
-    const step = plot.w / Math.max(1, xValues.length - 1 || 1);
+  function lineChart(type, xValues, groups, matrix, plot, min, max, colors, fg) {
+    const step = plot.w / Math.max(1, xValues.length);
     const labels = [];
     const lines = groups.map((group, gi) => {
       const points = matrix[gi].map((value, xi) => {
-        const x = plot.x + step * xi;
-        const y = plot.y + plot.h - Math.abs(value) / max * plot.h;
+        const x = plot.x + step * (xi + 0.5);
+        const y = plot.y + plot.h - scaleRange(value, min, max, plot.h);
         return [x, y, value];
       });
       const d = state.chart.curve ? smoothLinePath(points) : points.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join(" ");
-      const area = type === "area" ? `<path d="${d} L${points[points.length - 1][0]},${plot.y + plot.h} L${points[0][0]},${plot.y + plot.h} Z" fill="${colors[gi % colors.length]}" opacity="0.16"/>` : "";
+      const zeroY = plot.y + plot.h - scaleRange(0, min, max, plot.h);
+      const area = type === "area" ? `<path d="${d} L${points[points.length - 1][0]},${zeroY} L${points[0][0]},${zeroY} Z" fill="${colors[gi % colors.length]}" opacity="0.16"/>` : "";
       const dots = state.chart.showSymbols ? points.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(p[2])}</title></circle>`).join("") : "";
       if (state.chart.showLabels) points.forEach((point, index) => labels.push(lineLabelCandidate(point, index, points.length, gi, groups.length)));
       return `${area}<path d="${d}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
@@ -1904,11 +1924,10 @@
 
   function lineLabelCandidate(point, index, pointCount, groupIndex, groupCount) {
     const verticalOffset = -9 + (groupIndex - (groupCount - 1) / 2) * 14;
-    const y = Math.max(plot.y + 12, Math.min(plot.y + plot.h - 8, point[1] + verticalOffset));
+    const y = point[1] + verticalOffset;
     const atStart = index === 0;
     const atEnd = index === pointCount - 1;
     const x = atStart ? point[0] + 6 : atEnd ? point[0] - 6 : point[0];
-    const anchor = atStart ? "start" : atEnd ? "end" : "middle";
     return { x, y, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13], [12, 0], [-12, 0]] };
   }
 
