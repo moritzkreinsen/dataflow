@@ -56,11 +56,19 @@ both values, their difference, or the percentage change. Duplicate categories
 can be summed or averaged. Seat distributions require non-negative integer
 counts and support up to 1,000 seats.
 
-Columns and lines can be split into small multiples by series, with one to four
+Columns, horizontal bars, lines and areas can be split into small multiples by series, with one to four
 panels per row and either a shared or an independent value scale. Pie and
 donut charts can also be split by a group column. Seat distributions use a
 semicircular arrangement. The start-page demos include fictional examples for
 each chart type in German and English.
+
+Dual-axis charts combine two numeric columns with separate vertical scales.
+Each series can independently use columns, lines, areas or points, and the two
+axes can have separate unit suffixes. Missing observations are omitted rather
+than treated as zero. Other numerical charts offer precision, prefix and suffix
+settings; columns, bars, lines and areas also support explicit axis limits that
+must include all displayed values. Chart marks with data descriptions can be
+focused by keyboard or hovered to show their values.
 
 Axis titles can be taken from the source columns or written freely. Category
 labels are thinned and rotated automatically where required. Value labels use a
