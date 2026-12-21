@@ -193,3 +193,7 @@ recoverable from the application interface if it is lost.
 
 The project uses plain PHP, JavaScript, CSS, and browser WebCrypto. There is no
 database, package manager, compilation step, or external API dependency.
+
+## TikZ export
+
+The publishing panel can download or copy the currently visible preview as a `.tex` figure, with optional placeholder caption and label. Add `\usepackage{tikz,graphicx}` to the document preamble and include the downloaded file with `\input{...}`. The output uses ASCII LaTeX commands for common accented letters, Greek symbols and punctuation so it can also be used with PDFLaTeX. Characters outside the supported set are shown as `[U+...]` codes rather than being silently lost. The export follows the current viewport and table page. Images are approximated with colored rectangles at up to 64 by 64 pixels; external image servers must permit CORS access. Flag emoji are represented by their ISO country code. SVG curves are approximated by line segments, and fonts may differ from the browser preview.

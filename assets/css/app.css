@@ -643,11 +643,23 @@ label {
 
 .type-button {
   min-height: 74px;
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: center;
   gap: 6px;
   padding: 8px;
+}
+
+.type-button span {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  text-align: center;
+  line-height: 1.2;
 }
 
 .type-button.active {

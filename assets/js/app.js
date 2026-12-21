@@ -8,7 +8,8 @@
     Alpine: ["#006d77", "#83c5be", "#ffddd2", "#e29578", "#264653", "#f4a261"],
     Signal: ["#004e98", "#ff6700", "#c0c0c0", "#3a6ea5", "#ebebeb", "#0f7173"],
     Print: ["#111111", "#555555", "#888888", "#bbbbbb", "#dddddd", "#f2f2f2"],
-    Bloom: ["#b71f5c", "#e16462", "#f2bd45", "#2a9d8f", "#2878b5", "#6d5dfc"]
+    Bloom: ["#b71f5c", "#e16462", "#f2bd45", "#2a9d8f", "#2878b5", "#6d5dfc"],
+    Contrast: ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#a87800", "#f032e6", "#469990", "#800000", "#808000", "#000075", "#bfef45", "#9a6324", "#dcbeff", "#fabed4", "#ffd8b1", "#aaffc3", "#a9a9a9", "#000000", "#0097a7", "#ffca28", "#7b5544", "#ba68c8"]
   };
 
   const translations = {
@@ -68,6 +69,10 @@
   Object.assign(translations.en, { tableColumnDesign: "Column design", inheritStyle: "Table default", cellText: "Text", cellCategory: "Category color", cellLine: "Mini line", cellColumns: "Mini columns", cellImage: "Image from URL", cellFlag: "Country flag (ISO 2)", cellColorBy: "Color by column", cellSelf: "Cell value", cellSortable: "Sortable", mobileCards: "Mobile row layout", sparklineHint: "Mini charts: separate numbers in each cell with semicolons or use a JSON array.", imagePrivacy: "Image URLs are loaded directly by the viewer's browser." });
   Object.assign(translations.de, { columnColors: "Eigene Spaltenfarben", rowHighlight: "Zeilen hervorheben", rowMatchColumn: "Spalte für Bedingung", rowMatchValue: "Wert entspricht", rowHighlightColor: "Zeilenfarbe", noHighlight: "Keine Hervorhebung" });
   Object.assign(translations.en, { columnColors: "Custom column colors", rowHighlight: "Highlight rows", rowMatchColumn: "Condition column", rowMatchValue: "Value equals", rowHighlightColor: "Row color", noHighlight: "No highlighting" });
+  Object.assign(translations.de, { paletteContrast: "Kontrastreich (24 Farben)", paletteShades: "Abstufungen", paletteBase: "Basisfarbe", paletteHint: "Bei vielen Kategorien sind Farben allein nicht immer eindeutig unterscheidbar." });
+  Object.assign(translations.en, { paletteContrast: "High contrast (24 colors)", paletteShades: "Shades", paletteBase: "Base color", paletteHint: "With many categories, colors alone are not always easy to distinguish." });
+  Object.assign(translations.de, { downloadTikz: "TikZ herunterladen", copyTikz: "TikZ kopieren", tikzCaption: "Caption und Label als Platzhalter einfügen", tikzHint: "Benötigt die LaTeX-Pakete tikz und graphicx. Nicht unterstützte Schriftzeichen erscheinen als Unicode-Code. Externe Bilder benötigen eine CORS-Freigabe und werden vereinfacht dargestellt.", tikzError: "TikZ-Export nicht möglich: " });
+  Object.assign(translations.en, { downloadTikz: "Download TikZ", copyTikz: "Copy TikZ", tikzCaption: "Include placeholder caption and label", tikzHint: "Requires the LaTeX packages tikz and graphicx. Unsupported characters are shown as Unicode codes. External images require CORS permission and are simplified.", tikzError: "TikZ export failed: " });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -482,6 +487,7 @@
     style: {
       palette: "Dataflow",
       customColors: ["#1b73e8", "#e34f4f", "#f2b84b", "#3b9564", "#7b61ff", "#2aa6a1"],
+      paletteBaseColor: "#1b73e8",
       background: "#ffffff",
       dark: false,
       textColor: "#151515",
@@ -593,7 +599,18 @@
 
   function chartColors() {
     if (state.style.palette === "Eigenes") return state.style.customColors || defaults.style.customColors;
+    if (state.style.palette === "Shades") return shadePalette(state.style.paletteBaseColor);
     return palettes[state.style.palette] || palettes.Dataflow;
+  }
+
+  function shadePalette(base) {
+    const hex = /^#[0-9a-f]{6}$/i.test(base || "") ? base : defaults.style.paletteBaseColor;
+    const rgb = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
+    return Array.from({ length: 9 }, (_, index) => {
+      const factor = Math.abs(index - 4) / 5;
+      const target = index < 4 ? 0 : 255;
+      return "#" + rgb.map((channel) => Math.round(channel * (1 - factor) + target * factor).toString(16).padStart(2, "0")).join("");
+    });
   }
 
   function fontStack() {
@@ -1136,7 +1153,7 @@
   }
 
   function renderAnnotate() {
-    const paletteEntries = Object.entries(palettes);
+    const paletteEntries = [...Object.entries(palettes), ["Shades", shadePalette(state.style.paletteBaseColor)]];
     return `
       <div class="panel">
         <h2 class="panel-title">${esc(t("text"))}</h2>
@@ -1151,9 +1168,11 @@
       <div class="panel">
         <h2 class="panel-title">${esc(t("theme"))}</h2>
         <div class="swatches">
-          ${paletteEntries.map(([name, colors]) => `<button title="${esc(name)}" class="swatch ${state.style.palette === name ? "active" : ""}" data-palette="${esc(name)}" style="background: linear-gradient(90deg, ${colors.join(", ")})"></button>`).join("")}
-          <button title="${esc(t("custom"))}" class="swatch swatch-custom ${state.style.palette === "Eigenes" ? "active" : ""}" data-palette="Eigenes"><span>${esc(t("custom"))}</span></button>
+          ${paletteEntries.map(([name, colors]) => { const label = name === "Contrast" ? t("paletteContrast") : name === "Shades" ? t("paletteShades") : name; return `<button type="button" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${state.style.palette === name}" class="swatch ${state.style.palette === name ? "active" : ""}" data-palette="${esc(name)}" style="background: linear-gradient(90deg, ${colors.join(", ")})"></button>`; }).join("")}
+          <button type="button" title="${esc(t("custom"))}" aria-pressed="${state.style.palette === "Eigenes"}" class="swatch swatch-custom ${state.style.palette === "Eigenes" ? "active" : ""}" data-palette="Eigenes"><span>${esc(t("custom"))}</span></button>
         </div>
+        ${state.style.palette === "Contrast" ? `<p class="hint">${esc(t("paletteHint"))}</p>` : ""}
+        ${state.style.palette === "Shades" ? `<label>${esc(t("paletteBase"))}<input type="color" data-bind="style.paletteBaseColor" value="${esc(state.style.paletteBaseColor || defaults.style.paletteBaseColor)}"></label>` : ""}
         ${state.style.palette === "Eigenes" ? `<div class="custom-colors">
           ${(state.style.customColors || defaults.style.customColors).map((color, index) => `<label>${esc(t("color"))} ${index + 1}<input type="color" data-custom-color="${index}" value="${esc(color)}"></label>`).join("")}
         </div>` : ""}
@@ -1222,7 +1241,12 @@
         <div class="small-actions">
           <button data-copy="embed">${esc(t("copyEmbed"))}</button>
           ${!["table", "cards"].includes(state.chart.type) ? `<button data-download-svg>${esc(t("downloadSvg"))}</button><button data-download-png>${esc(t("downloadPng"))}</button>` : ""}
+          <button data-download-tikz>${esc(t("downloadTikz"))}</button>
+          <button data-copy-tikz>${esc(t("copyTikz"))}</button>
         </div>
+        <textarea readonly data-tikz-result hidden aria-label="${esc(t("copyTikz"))}"></textarea>
+        <label class="check-option"><input type="checkbox" data-tikz-caption checked><span>${esc(t("tikzCaption"))}</span></label>
+        <p class="hint">${esc(t("tikzHint"))}</p>
       </div>
       <div class="panel">
         <h2 class="panel-title">${esc(t("privacy"))}</h2>
@@ -1376,6 +1400,7 @@
         updateAndSave(
           input.dataset.bind === "style.fontMode" ||
           input.dataset.bind === "style.googleFontUrl" ||
+          input.dataset.bind === "style.paletteBaseColor" ||
           input.dataset.bind === "chart.xAxisLabelMode" ||
           input.dataset.bind === "chart.yAxisLabelMode" ||
           input.dataset.bind === "chart.mapMode" ||
@@ -1480,7 +1505,7 @@
       button.addEventListener("click", () => {
         state.style.palette = button.dataset.palette;
         if (state.style.palette !== "Eigenes") {
-          state.style.customColors = clone(palettes[state.style.palette] || defaults.style.customColors);
+          state.style.customColors = clone(state.style.palette === "Shades" ? shadePalette(state.style.paletteBaseColor) : (palettes[state.style.palette] || defaults.style.customColors));
         }
         updateAndSave(true);
       });
@@ -1604,6 +1629,12 @@
 
     const pngButton = document.querySelector("[data-download-png]");
     if (pngButton) pngButton.addEventListener("click", downloadPng);
+
+    const tikzButton = document.querySelector("[data-download-tikz]");
+    if (tikzButton) tikzButton.addEventListener("click", () => downloadTikz());
+
+    const copyTikzButton = document.querySelector("[data-copy-tikz]");
+    if (copyTikzButton) copyTikzButton.addEventListener("click", () => downloadTikz(true));
 
     const fontInput = document.querySelector("[data-font-file]");
     if (fontInput) {
@@ -3135,6 +3166,24 @@
     if (!svg) return;
     const blob = new Blob([svg.outerHTML], { type: "image/svg+xml" });
     downloadBlob(blob, safeName("dataflow") + ".svg");
+  }
+
+  async function downloadTikz(copy = false) {
+    const stage = document.querySelector(".viz-stage");
+    try {
+      if (!stage || !stage.querySelector(".chart-host") || stage.querySelector(".empty-state")) throw new Error(t("previewAfterUpload"));
+      const source = await window.figureTikzExport(stage, document.querySelector("[data-tikz-caption]").checked);
+      if (copy) {
+        const output = document.querySelector("[data-tikz-result]");
+        output.value = source;
+        output.hidden = false;
+        await navigator.clipboard.writeText(source);
+        setStatus(t("copied"));
+      }
+      else downloadBlob(new Blob([source], { type: "application/x-tex;charset=utf-8" }), safeName("figure") + ".tex");
+    } catch (error) {
+      window.alert(t("tikzError") + error.message);
+    }
   }
 
   async function downloadPng() {
