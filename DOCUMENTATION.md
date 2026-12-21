@@ -71,6 +71,10 @@ settings; columns, bars, lines and areas also support explicit axis limits that
 must include all displayed values. Chart marks with data descriptions can be
 focused by keyboard or hovered to show their values.
 
+Single-panel line charts can use a logarithmic value axis. Only strictly
+positive observed values and positive bounds are valid; missing observations
+remain gaps. Logarithmic scaling is not applied to small multiples.
+
 Axis titles can be taken from the source columns or written freely. Category
 labels are thinned and rotated automatically where required. Value labels use a
 collision-aware layout: the default avoids collisions, while the optional
