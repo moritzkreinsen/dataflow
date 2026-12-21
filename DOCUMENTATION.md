@@ -42,10 +42,19 @@ The Visualize tab only presents options that fit the selected visualisation.
 ### Charts
 
 Available chart types are columns, horizontal bars, lines, areas, dot plots,
-scatter plots, pie/donut charts, dual-axis charts, waterfalls, heatmaps, and
-metric cards. Depending on the chart type, Dataflow supports aggregation,
+scatter plots, pie/donut charts, dual-axis charts, waterfalls, interval charts,
+arrows, bullet bars, seat distributions, heatmaps, and metric cards. Depending on the chart type, Dataflow supports aggregation,
 sorting, grouping, stacked and 100% stacked series, smoothed lines, markers,
 legends, grids, values, and a second Y-axis.
+
+For columns, bars, lines, areas, dot plots, and heatmaps, data can be supplied
+either as one numeric value plus a group column or as multiple numeric series
+in separate columns. In wide-format data, duplicate categories are aggregated;
+missing cells remain missing. Sorting uses the first selected series.
+Intervals, arrows, and bullet bars compare two numeric columns and can display
+both values, their difference, or the percentage change. Duplicate categories
+can be summed or averaged. Seat distributions require non-negative integer
+counts and support up to 1,000 seats.
 
 Axis titles can be taken from the source columns or written freely. Category
 labels are thinned and rotated automatically where required. Value labels use a
