@@ -1114,7 +1114,7 @@
   function renderNumberControls(type) {
     const range = ["bar", "barHorizontal", "line", "area"].includes(type) ? `<div class="field-row"><label>${esc(t("axisMin"))}<input type="number" step="any" data-bind="chart.axisMin" value="${esc(state.chart.axisMin)}"></label><label>${esc(t("axisMax"))}<input type="number" step="any" data-bind="chart.axisMax" value="${esc(state.chart.axisMax)}"></label></div><div class="hint">${esc(t("axisRangeHint"))}</div>` : "";
     const units = type === "dual" ? "" : `<div class="field-row"><label>${esc(t("valuePrefix"))}<input data-bind="chart.valuePrefix" value="${esc(state.chart.valuePrefix)}"></label><label>${esc(t("valueSuffix"))}<input data-bind="chart.valueSuffix" value="${esc(state.chart.valueSuffix)}"></label></div>`;
-    const scale = type === "line" && !state.chart.smallMultiples ? `<label>${esc(t("axisScale"))}<select data-bind="chart.axisScale">${option("linear", t("linearScale"), state.chart.axisScale)}${option("log", t("logScale"), state.chart.axisScale)}</select></label>` : "";
+    const scale = type === "line" ? `<label>${esc(t("axisScale"))}<select data-bind="chart.axisScale">${option("linear", t("linearScale"), state.chart.axisScale)}${option("log", t("logScale"), state.chart.axisScale)}</select></label>` : "";
     return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${units}${scale}${range}</div>`;
   }
 
@@ -2192,10 +2192,8 @@
     return { xValues: categories, groups, matrix };
   }
 
-  function renderLogLine() {
-    const { xValues, groups, matrix } = logSeriesData();
-    const values = matrix.flat().filter((value) => value !== null);
-    if (!values.length || values.some((value) => !Number.isFinite(value) || value <= 0)) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
+  function logAxisRange(values) {
+    if (!values.length || values.some((value) => !Number.isFinite(value) || value <= 0)) return null;
     const actualMin = Math.min(...values);
     const actualMax = Math.max(...values);
     const rawMin = String(state.chart.axisMin ?? "").trim();
@@ -2203,7 +2201,16 @@
     const min = rawMin === "" ? 10 ** Math.floor(Math.log10(actualMin)) : parseNumber(rawMin);
     let max = rawMax === "" ? 10 ** Math.ceil(Math.log10(actualMax)) : parseNumber(rawMax);
     if (max === min && rawMax === "") max *= 10;
-    if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || min >= max || min > actualMin || max < actualMax) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || min >= max || min > actualMin || max < actualMax) return null;
+    return [min, max];
+  }
+
+  function renderLogLine() {
+    const { xValues, groups, matrix } = logSeriesData();
+    const values = matrix.flat().filter((value) => value !== null);
+    const range = logAxisRange(values);
+    if (!range) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
+    const [min, max] = range;
     const width = Number(state.style.width) || 860;
     const height = Number(state.style.height) || 440;
     const pad = Number(state.style.chartPadding) || 34;
@@ -2459,6 +2466,7 @@
   }
 
   function renderSmallMultiples() {
+    const logarithmic = state.chart.type === "line" && state.chart.axisScale === "log";
     const data = state.chart.type === "pie" ? (() => {
       const entries = aggregateRows();
       const xValues = unique(entries.map((entry) => entry.x));
@@ -2467,7 +2475,7 @@
         const found = entries.find((entry) => entry.x === x && entry.group === group);
         return found ? found.value : null;
       })) };
-    })() : groupedData();
+    })() : logarithmic ? logSeriesData() : groupedData();
     const { xValues, groups, matrix } = data;
     const width = Number(state.style.width) || 860;
     const columnsCount = Math.max(1, Math.min(4, Math.floor(Number(state.chart.multipleColumns) || 2), groups.length || 1));
@@ -2478,9 +2486,16 @@
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const allValues = matrix.flat().filter((value) => value !== null && Number.isFinite(value));
+    const sharedLogRange = logarithmic ? logAxisRange(allValues) : null;
+    if (logarithmic && (!sharedLogRange || matrix.flat().some((value) => value !== null && (!Number.isFinite(value) || value <= 0)))) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
+    const panelLogRanges = logarithmic ? matrix.map((series) => {
+      const observed = series.filter((value) => value !== null);
+      return state.chart.multipleScale === "independent" && observed.length ? logAxisRange(observed) : sharedLogRange;
+    }) : [];
+    if (logarithmic && panelLogRanges.some((range) => !range)) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
     const sharedMin = Math.min(0, ...allValues);
     const sharedMax = Math.max(0, ...allValues) || 1;
-    if (state.chart.type !== "pie" && !configuredAxisRange(sharedMin, sharedMax)) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    if (!logarithmic && state.chart.type !== "pie" && !configuredAxisRange(sharedMin, sharedMax)) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
     const panels = groups.map((group, gi) => {
       const ox = (gi % columnsCount) * panelWidth;
       const oy = Math.floor(gi / columnsCount) * panelHeight;
@@ -2489,7 +2504,7 @@
       const valid = values.filter((value) => value !== null && Number.isFinite(value));
       const autoMin = state.chart.multipleScale === "independent" ? Math.min(0, ...valid) : sharedMin;
       const autoMax = state.chart.multipleScale === "independent" ? Math.max(0, ...valid) || 1 : sharedMax;
-      const [min, max] = state.chart.type === "pie" ? [autoMin, autoMax] : configuredAxisRange(autoMin, autoMax);
+      const [min, max] = logarithmic ? panelLogRanges[gi] : state.chart.type === "pie" ? [autoMin, autoMax] : configuredAxisRange(autoMin, autoMax);
       let marks = "";
       if (state.chart.type === "pie") {
         const total = valid.reduce((sum, value) => sum + value, 0);
@@ -2517,8 +2532,8 @@
         marks = `${state.chart.showGrid ? gridLinesRange(inner, min, max, fg, "x") : ""}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
       } else {
         const step = inner.w / Math.max(1, xValues.length);
-        const zero = inner.y + inner.h - scaleRange(0, min, max, inner.h);
-        const points = values.map((value, index) => value === null ? null : [inner.x + (index + 0.5) * step, inner.y + inner.h - scaleRange(value, min, max, inner.h), value]);
+        const zero = logarithmic ? inner.y + inner.h : inner.y + inner.h - scaleRange(0, min, max, inner.h);
+        const points = values.map((value, index) => value === null ? null : [inner.x + (index + 0.5) * step, inner.y + inner.h - (logarithmic ? scaleRange(Math.log10(value), Math.log10(min), Math.log10(max), inner.h) : scaleRange(value, min, max, inner.h)), value]);
         if (state.chart.type === "bar") marks = points.map((point, index) => point ? `<rect x="${point[0] - step * 0.3}" y="${Math.min(zero, point[1])}" width="${Math.max(1, step * 0.6)}" height="${Math.abs(zero - point[1])}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></rect>` : "").join("");
         else {
           const segments = [[]];
@@ -2530,7 +2545,12 @@
         if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg);
         const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
         const ticks = xValues.map((value, index) => index % stride ? "" : `<text x="${inner.x + (index + 0.5) * step}" y="${inner.y + inner.h + 16}" text-anchor="middle" font-size="10" fill="${fg}">${esc(shorten(value, 8))}</text>`).join("");
-        marks = `${state.chart.showGrid ? gridLinesRange(inner, min, max, fg, "y") : ""}<line x1="${inner.x}" x2="${inner.x + inner.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.3"/>${marks}${ticks}`;
+        const grid = logarithmic ? Array.from({ length: 5 }, (_, i) => {
+          const ratio = i / 4, y = inner.y + inner.h * (1 - ratio);
+          const value = 10 ** (Math.log10(min) + (Math.log10(max) - Math.log10(min)) * ratio);
+          return `<line x1="${inner.x}" y1="${y}" x2="${inner.x + inner.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${inner.x - 8}" y="${y + 4}" text-anchor="end" font-size="9" fill="${fg}" opacity="0.62">${format(value)}</text>`;
+        }).join("") : gridLinesRange(inner, min, max, fg, "y");
+        marks = `${state.chart.showGrid ? grid : ""}<line x1="${inner.x}" x2="${inner.x + inner.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.3"/>${marks}${ticks}`;
       }
       return `<g transform="translate(${ox} ${oy})"><text x="${panelWidth / 2}" y="17" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(8, Math.floor(panelWidth / 8))))}</text>${marks}</g>`;
     }).join("");
