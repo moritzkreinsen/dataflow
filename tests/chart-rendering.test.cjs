@@ -4,10 +4,10 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}) }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
-const { state, groupedData, comparisonRows, renderChart } = context.chartTest;
+const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults } = context.chartTest;
 
 state.data.columns = ["Category", "Actual", "Target", "Previous"];
 state.data.rows = [
@@ -55,6 +55,34 @@ state.chart.stackedPercent = false;
 state.data.rows = [{ Category: "A", Actual: 7 }, { Category: "B", Actual: 5 }, { Category: "A", Actual: 2 }];
 state.chart.type = "seats";
 assert.equal((renderChart().match(/<circle /g) || []).length, 14);
+for (const count of [1, 25, 200, 1000]) {
+  state.data.rows = [{ Category: "A", Actual: count }];
+  const svg = renderChart();
+  assert.equal((svg.match(/<circle /g) || []).length, count);
+  assert.doesNotMatch(svg, /(?:NaN|Infinity|undefined)/);
+}
 state.data.rows[0].Actual = -1;
 assert.doesNotMatch(renderChart(), /<svg/);
+const expectedTypes = ["bar", "barHorizontal", "line", "area", "dot", "scatter", "pie", "dual", "waterfall", "interval", "arrow", "bullet", "seats", "table", "cards", "heatmap", "map"];
+for (const language of ["de", "en"]) {
+  const found = new Set(demos[language].map((demo) => demo.chart.type));
+  expectedTypes.forEach((type) => assert.ok(found.has(type), `Missing ${language} demo for ${type}`));
+  for (const demo of demos[language]) {
+    Object.assign(state, mergeDefaults(demo), { language });
+    if (["map", "table"].includes(demo.chart.type)) continue;
+    const result = renderChart();
+    assert.doesNotMatch(result, /(?:NaN|Infinity|undefined)/, `${language} ${demo.chart.type} demo contains invalid geometry`);
+    assert.doesNotMatch(result, /class="empty-state"/, `${language} ${demo.chart.type} demo did not render`);
+  }
+}
+Object.assign(state, mergeDefaults(demos.en.find((demo) => demo.chart.type === "line" && demo.chart.smallMultiples)), { language: "en" });
+for (const type of ["line", "bar"]) {
+  state.chart.type = type;
+  for (const scale of ["shared", "independent"]) {
+    state.chart.multipleScale = scale;
+    const svg = renderChart();
+    assert.match(svg, /<svg/);
+    assert.doesNotMatch(svg, /(?:NaN|Infinity|undefined)/);
+  }
+}
 console.log("Chart rendering regression tests passed.");
