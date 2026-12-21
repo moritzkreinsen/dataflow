@@ -76,13 +76,45 @@ for (const language of ["de", "en"]) {
   }
 }
 Object.assign(state, mergeDefaults(demos.en.find((demo) => demo.chart.type === "line" && demo.chart.smallMultiples)), { language: "en" });
-for (const type of ["line", "bar"]) {
+for (const type of ["line", "area", "bar", "barHorizontal"]) {
   state.chart.type = type;
   for (const scale of ["shared", "independent"]) {
     state.chart.multipleScale = scale;
     const svg = renderChart();
     assert.match(svg, /<svg/);
     assert.doesNotMatch(svg, /(?:NaN|Infinity|undefined)/);
+  }
+}
+state.chart.type = "barHorizontal";
+state.chart.axisMin = "-50";
+state.chart.axisMax = "500";
+state.chart.valuePrefix = "<svg onload=bad>";
+state.chart.valueSuffix = " kg";
+state.chart.decimalPlaces = 1;
+assert.match(renderChart(), / kg/);
+assert.doesNotMatch(renderChart(), /<svg onload=bad>/);
+state.chart.axisMax = "1";
+assert.match(renderChart(), /empty-state/);
+state.data.columns = ["Year", "Temperature", "Precipitation"];
+state.data.rows = [
+  { Year: "2020", Temperature: -2.5, Precipitation: 400 },
+  { Year: "2021", Temperature: 1.2, Precipitation: 650 },
+  { Year: "2022", Temperature: "", Precipitation: 300 },
+  { Year: "2023", Temperature: 4.1, Precipitation: "" }
+];
+Object.assign(state.chart, { type: "dual", x: "Year", y: "Temperature", y2: "Precipitation", sort: "none", aggregate: "sum", valuePrefix: "", valueSuffix: "", axisMin: "", axisMax: "", showLabels: true });
+state.chart.dualPrimaryUnit = "°C";
+state.chart.dualSecondaryUnit = "mm";
+for (const primaryType of ["bar", "line", "area", "points"]) {
+  for (const secondaryType of ["bar", "line", "area", "points"]) {
+    state.chart.dualPrimaryType = primaryType;
+    state.chart.dualSecondaryType = secondaryType;
+    const svg = renderChart();
+    assert.match(svg, /<svg/);
+    assert.doesNotMatch(svg, /(?:NaN|Infinity|undefined)/, `${primaryType}/${secondaryType}`);
+    assert.equal((svg.match(/<title>/g) || []).length, 6, `${primaryType}/${secondaryType} must preserve missing values`);
+    assert.match(svg, /°C/);
+    assert.match(svg, /mm/);
   }
 }
 console.log("Chart rendering regression tests passed.");

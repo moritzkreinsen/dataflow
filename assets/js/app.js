@@ -52,6 +52,12 @@
   Object.assign(translations.en, { seats: "Seat distribution", invalidSeats: "Seat counts must be non-negative integers with a total of 1 to 1,000 seats." });
   Object.assign(translations.de, { multiples: "Kleine Vielfache", multipleColumns: "Spalten im Raster", multipleScale: "Skalierung", sharedScale: "Gemeinsame Skala", separateScale: "Eigene Skala je Diagramm", pieGroup: "Aufteilung nach", noNegativePie: "Kreisdiagramme benötigen nichtnegative Werte mit einer positiven Summe." });
   Object.assign(translations.en, { multiples: "Small multiples", multipleColumns: "Grid columns", multipleScale: "Scaling", sharedScale: "Shared scale", separateScale: "Independent scales", pieGroup: "Split by", noNegativePie: "Pie charts require non-negative values with a positive total." });
+  Object.assign(translations.de, { numberFormat: "Zahlenformat", decimalPlaces: "Nachkommastellen", valuePrefix: "Präfix", valueSuffix: "Suffix / Einheit", customRange: "Eigener Achsenbereich", axisMin: "Minimum", axisMax: "Maximum", axisRangeHint: "Leer lassen für automatische Grenzen.", invalidRange: "Der Achsenbereich muss gültig sein und alle dargestellten Werte einschließen." });
+  Object.assign(translations.en, { numberFormat: "Number format", decimalPlaces: "Decimal places", valuePrefix: "Prefix", valueSuffix: "Suffix / unit", customRange: "Custom axis range", axisMin: "Minimum", axisMax: "Maximum", axisRangeHint: "Leave blank for automatic limits.", invalidRange: "The axis range must be valid and include all displayed values." });
+  Object.assign(translations.de, { primaryType: "Darstellung linke Achse", secondaryType: "Darstellung rechte Achse", seriesPoints: "Punkte", dualExplain: "Die beiden Reihen verwenden jeweils ihre eigene Y-Achse." });
+  Object.assign(translations.en, { primaryType: "Left axis display", secondaryType: "Right axis display", seriesPoints: "Points", dualExplain: "Each series uses its own Y axis." });
+  Object.assign(translations.de, { leftUnit: "Einheit linke Achse", rightUnit: "Einheit rechte Achse" });
+  Object.assign(translations.en, { leftUnit: "Left axis unit", rightUnit: "Right axis unit" });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -350,6 +356,11 @@
     add(de ? "Bildung und Einkommen" : "Education and income", de ? "Fiktive Beobachtungen zu Bildungsjahren und Einkommen." : "Fictional observations of years of education and income.", [de ? "Bildungsjahre" : "Education years", de ? "Einkommen" : "Income"], [8, 10, 12, 14, 16, 18].map((value, i) => ({ [de ? "Bildungsjahre" : "Education years"]: value, [de ? "Einkommen" : "Income"]: [19, 24, 27, 38, 42, 51][i] })), { type: "scatter", x: de ? "Bildungsjahre" : "Education years", y: de ? "Einkommen" : "Income" });
     add(de ? "Messwerte im Überblick" : "Measurements overview", de ? "Fiktive tabellarische Beobachtungen." : "Fictional tabular observations.", [category, first, second], pairs, { type: "table" });
     add(de ? "Kennzahlen nach Region" : "Key figures by region", de ? "Fiktive Messwerte als Kennzahlen." : "Fictional measurements shown as metrics.", [category, first, second], pairs, { type: "cards", x: category, y: first });
+    const month = de ? "Monat" : "Month", rainfall = de ? "Niederschlag" : "Precipitation", temperature = de ? "Temperatur" : "Temperature";
+    const months = de ? ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"] : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const rainValues = [78, 64, 52, 49, 71, 83, 92, 76, 63, 59, 81, 85];
+    const tempValues = [-2.5, -0.8, 4.4, 9.2, 14.7, 18.6, 21.1, 20.3, 15.7, 10.1, 4.3, 0.2];
+    add(de ? "Temperatur und Niederschlag" : "Temperature and precipitation", de ? "Fiktive monatliche Klimamessungen mit zwei Einheiten." : "Fictional monthly climate measurements with separate units.", [month, rainfall, temperature], months.map((name, i) => ({ [month]: name, [rainfall]: rainValues[i], [temperature]: tempValues[i] })), { type: "dual", x: month, y: rainfall, y2: temperature, dualPrimaryType: "bar", dualSecondaryType: "line", dualPrimaryUnit: "mm", dualSecondaryUnit: "°C", yAxisLabelMode: "column", y2AxisLabel: temperature });
   });
 
   const defaults = {
@@ -384,6 +395,11 @@
       smallMultiples: false,
       multipleColumns: 2,
       multipleScale: "shared",
+      decimalPlaces: 2,
+      valuePrefix: "",
+      valueSuffix: "",
+      axisMin: "",
+      axisMax: "",
       comparisonLabels: "both",
       group: "Produkt",
       lat: "Lat",
@@ -405,6 +421,10 @@
       yAxisLabel: "",
       y2AxisLabel: "",
       dualMode: "columns-line",
+      dualPrimaryType: "",
+      dualSecondaryType: "",
+      dualPrimaryUnit: "",
+      dualSecondaryUnit: "",
       curve: false,
       donut: true,
       tableLimit: 100,
@@ -752,6 +772,7 @@
     `;
 
     bindEvents();
+    bindChartInteraction();
   }
 
   function renderHome() {
@@ -823,6 +844,8 @@
         </div>
       </main>
     `;
+    bindTablePreviewEvents();
+    bindChartInteraction();
   }
 
   function tabButton(id, step, label) {
@@ -932,6 +955,7 @@
       ${renderVisualizeColumns(type)}
       ${type === "map" ? renderMapDesignControls() : ""}
       ${axisTypes.includes(type) ? renderAxisControls() : ""}
+      ${["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet", "pie", "heatmap", "cards"].includes(type) ? renderNumberControls(type) : ""}
       ${renderVisualizeAppearance(type)}
     `;
   }
@@ -989,7 +1013,9 @@
         <label>${esc(t("category"))}<select data-bind="chart.x">${columnOptions(state.chart.x, false)}</select></label>
         <div class="field-row"><label>${esc(t("primaryAxis"))}<select data-bind="chart.y">${columnOptions(state.chart.y, true)}</select></label>${secondaryValue}</div>
         <div class="field-row">${aggregation}${sorting}</div>
-        <label>${esc(t("appearance"))}<select data-bind="chart.dualMode">${option("columns-line", t("columnsAndLine"), state.chart.dualMode)}${option("lines", t("twoLines"), state.chart.dualMode)}</select></label>
+        <div class="field-row"><label>${esc(t("primaryType"))}<select data-bind="chart.dualPrimaryType">${dualTypeOptions(dualSeriesTypes()[0])}</select></label><label>${esc(t("secondaryType"))}<select data-bind="chart.dualSecondaryType">${dualTypeOptions(dualSeriesTypes()[1])}</select></label></div>
+        <div class="field-row"><label>${esc(t("leftUnit"))}<input data-bind="chart.dualPrimaryUnit" value="${esc(state.chart.dualPrimaryUnit || "")}"></label><label>${esc(t("rightUnit"))}<input data-bind="chart.dualSecondaryUnit" value="${esc(state.chart.dualSecondaryUnit || "")}"></label></div>
+        <div class="hint">${esc(t("dualExplain"))}</div>
         <label>${esc(t("secondaryAxisLabel"))}<input data-bind="chart.y2AxisLabel" value="${esc(state.chart.y2AxisLabel || "")}" placeholder="${esc(state.chart.y2 || "")}"></label>
       </div>`;
     }
@@ -1007,6 +1033,14 @@
       ${category}${seriesChoice}${seriesFields}
       <div class="field-row">${aggregation}${sorting}</div>
     </div>`;
+  }
+
+  function dualSeriesTypes() {
+    return [state.chart.dualPrimaryType || (state.chart.dualMode === "lines" ? "line" : "bar"), state.chart.dualSecondaryType || "line"];
+  }
+
+  function dualTypeOptions(selected) {
+    return option("bar", t("bar"), selected) + option("line", t("line"), selected) + option("area", t("area"), selected) + option("points", t("seriesPoints"), selected);
   }
 
   function renderAxisControls() {
@@ -1029,6 +1063,12 @@
     </div>`;
   }
 
+  function renderNumberControls(type) {
+    const range = ["bar", "barHorizontal", "line", "area"].includes(type) ? `<div class="field-row"><label>${esc(t("axisMin"))}<input type="number" step="any" data-bind="chart.axisMin" value="${esc(state.chart.axisMin)}"></label><label>${esc(t("axisMax"))}<input type="number" step="any" data-bind="chart.axisMax" value="${esc(state.chart.axisMax)}"></label></div><div class="hint">${esc(t("axisRangeHint"))}</div>` : "";
+    const units = type === "dual" ? "" : `<div class="field-row"><label>${esc(t("valuePrefix"))}<input data-bind="chart.valuePrefix" value="${esc(state.chart.valuePrefix)}"></label><label>${esc(t("valueSuffix"))}<input data-bind="chart.valueSuffix" value="${esc(state.chart.valueSuffix)}"></label></div>`;
+    return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${units}${range}</div>`;
+  }
+
   function renderMapDesignControls() {
     return `<div class="panel"><h2 class="panel-title">${esc(t("mapDesign"))}</h2>
       <label>${esc(t("mapStyle"))}<select data-bind="chart.mapStyle">${option("light", t("mapLight"), state.chart.mapStyle)}${option("muted", t("mapMuted"), state.chart.mapStyle)}${option("dark", t("mapDark"), state.chart.mapStyle)}</select></label>
@@ -1041,13 +1081,13 @@
 
   function renderVisualizeAppearance(type) {
     const controls = [];
-    if (["bar", "line", "pie"].includes(type)) {
+    if (["bar", "barHorizontal", "line", "area", "pie"].includes(type)) {
       controls.push(toggle("chart.smallMultiples", t("multiples")));
       if (state.chart.smallMultiples) controls.push(`<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="4" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label>${type !== "pie" ? `<label>${esc(t("multipleScale"))}<select data-bind="chart.multipleScale">${option("shared", t("sharedScale"), state.chart.multipleScale)}${option("independent", t("separateScale"), state.chart.multipleScale)}</select></label>` : ""}`);
     }
     if (type === "bar" && !state.chart.smallMultiples) controls.push(toggle("chart.horizontal", t("horizontalBars")));
-    if (["bar", "barHorizontal"].includes(type) && !(type === "bar" && state.chart.smallMultiples)) controls.push(toggle("chart.stacked", t("stackSeries")), toggle("chart.stackedPercent", t("stackPercent")));
-    if ((["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type) && !(state.chart.smallMultiples && ["bar", "line"].includes(type))) || (type === "pie" && state.chart.smallMultiples)) controls.push(toggle("chart.showLegend", t("showLegend")));
+    if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples) controls.push(toggle("chart.stacked", t("stackSeries")), toggle("chart.stackedPercent", t("stackPercent")));
+    if ((["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type) && !(state.chart.smallMultiples && ["bar", "barHorizontal", "line", "area"].includes(type))) || (type === "pie" && state.chart.smallMultiples)) controls.push(toggle("chart.showLegend", t("showLegend")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showGrid", t("showGrid")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showLabels", t("showValues")));
     if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
@@ -1240,7 +1280,7 @@
       const event = input.type === "checkbox" || input.tagName === "SELECT" || input.type === "color" ? "change" : "input";
       input.addEventListener(event, () => {
         let value = input.type === "checkbox" ? input.checked : input.value;
-        if (input.type === "number") value = Number(value);
+        if (input.type === "number" && !["chart.axisMin", "chart.axisMax"].includes(input.dataset.bind)) value = Number(value);
         set(input.dataset.bind, value);
         if (input.dataset.bind === "style.dark") {
           state.style.textColor = value ? "#f7f7f1" : "#151515";
@@ -1473,8 +1513,44 @@
     else {
       const frame = document.querySelector(".preview-frame");
       if (frame) frame.innerHTML = renderVisualization();
+      bindTablePreviewEvents();
+      bindChartInteraction();
     }
     queueSave();
+  }
+
+  function bindChartInteraction() {
+    const host = document.querySelector(".chart-host");
+    if (!host) return;
+    const marks = host.querySelectorAll("svg title");
+    if (!marks.length) return;
+    const tooltip = document.createElement("div");
+    tooltip.className = "chart-tooltip";
+    tooltip.setAttribute("role", "tooltip");
+    tooltip.hidden = true;
+    host.appendChild(tooltip);
+    marks.forEach((title) => {
+      const mark = title.parentElement;
+      if (!mark || !["circle", "rect", "path", "g"].includes(mark.tagName.toLowerCase())) return;
+      const label = title.textContent.trim();
+      if (!label) return;
+      mark.setAttribute("tabindex", "0");
+      mark.setAttribute("aria-label", label);
+      const show = () => {
+        tooltip.textContent = label;
+        tooltip.hidden = false;
+        const bounds = mark.getBoundingClientRect();
+        const parent = host.getBoundingClientRect();
+        tooltip.style.left = `${Math.max(0, Math.min(parent.width - tooltip.offsetWidth, bounds.left - parent.left + bounds.width / 2 - tooltip.offsetWidth / 2))}px`;
+        tooltip.style.top = `${Math.max(0, bounds.top - parent.top - tooltip.offsetHeight - 8)}px`;
+      };
+      const hide = () => { tooltip.hidden = true; };
+      mark.addEventListener("pointerenter", show);
+      mark.addEventListener("pointerleave", hide);
+      mark.addEventListener("focus", show);
+      mark.addEventListener("blur", hide);
+      mark.addEventListener("keydown", (event) => { if (event.key === "Escape") hide(); });
+    });
   }
 
   function queueSave() {
@@ -1721,7 +1797,7 @@
     if (problem) return `<div class="empty-state">${esc(problem)}</div>`;
     if (state.chart.type === "table") return renderTableViz();
     if (state.chart.type === "cards") return renderCards();
-    if (["bar", "line", "pie"].includes(state.chart.type) && state.chart.smallMultiples) return renderSmallMultiples();
+    if (["bar", "barHorizontal", "line", "area", "pie"].includes(state.chart.type) && state.chart.smallMultiples) return renderSmallMultiples();
     if (state.chart.type === "pie") return renderPie();
     if (state.chart.type === "seats") return renderSeatChart();
     if (state.chart.type === "dual") return renderDualAxis();
@@ -1866,8 +1942,11 @@
     const stacked = ["bar", "barHorizontal"].includes(type) && isStackedSeries();
     const positive = xValues.map((_, index) => displayMatrix.reduce((sum, row) => sum + Math.max(0, row[index]), 0));
     const negative = xValues.map((_, index) => displayMatrix.reduce((sum, row) => sum + Math.min(0, row[index]), 0));
-    const min = Math.min(0, ...(stacked ? negative : displayMatrix.flat()));
-    const max = Math.max(0, ...(stacked ? positive : displayMatrix.flat())) || (min === 0 ? 1 : 0);
+    let min = Math.min(0, ...(stacked ? negative : displayMatrix.flat()));
+    let max = Math.max(0, ...(stacked ? positive : displayMatrix.flat())) || (min === 0 ? 1 : 0);
+    const range = configuredAxisRange(min, max);
+    if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    [min, max] = range;
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
@@ -1885,6 +1964,15 @@
       ${body}
       ${legend(groups, colors, width, height, fg)}
     </svg>`;
+  }
+
+  function configuredAxisRange(min, max) {
+    const rawMin = String(state.chart.axisMin ?? "").trim();
+    const rawMax = String(state.chart.axisMax ?? "").trim();
+    const nextMin = rawMin === "" ? min : parseNumber(rawMin);
+    const nextMax = rawMax === "" ? max : parseNumber(rawMax);
+    if (!Number.isFinite(nextMin) || !Number.isFinite(nextMax) || nextMin >= nextMax || nextMin > min || nextMax < max) return null;
+    return [nextMin, nextMax];
   }
 
   function gridLines(plot, max, fg, percent) {
@@ -2124,14 +2212,16 @@
     const allValues = matrix.flat().filter((value) => value !== null && Number.isFinite(value));
     const sharedMin = Math.min(0, ...allValues);
     const sharedMax = Math.max(0, ...allValues) || 1;
+    if (state.chart.type !== "pie" && !configuredAxisRange(sharedMin, sharedMax)) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
     const panels = groups.map((group, gi) => {
       const ox = (gi % columnsCount) * panelWidth;
       const oy = Math.floor(gi / columnsCount) * panelHeight;
       const inner = { x: 43, y: 30, w: panelWidth - 60, h: panelHeight - 65 };
       const values = matrix[gi];
       const valid = values.filter((value) => value !== null && Number.isFinite(value));
-      const min = state.chart.multipleScale === "independent" ? Math.min(0, ...valid) : sharedMin;
-      const max = state.chart.multipleScale === "independent" ? Math.max(0, ...valid) || 1 : sharedMax;
+      const autoMin = state.chart.multipleScale === "independent" ? Math.min(0, ...valid) : sharedMin;
+      const autoMax = state.chart.multipleScale === "independent" ? Math.max(0, ...valid) || 1 : sharedMax;
+      const [min, max] = state.chart.type === "pie" ? [autoMin, autoMax] : configuredAxisRange(autoMin, autoMax);
       let marks = "";
       if (state.chart.type === "pie") {
         const total = valid.reduce((sum, value) => sum + value, 0);
@@ -2146,6 +2236,17 @@
           angle = end;
           return `<path d="${path}" fill="${colors[index % colors.length]}"><title>${esc(xValues[index])}: ${format(value)}</title></path>`;
         }).join("");
+      } else if (state.chart.type === "barHorizontal") {
+        const step = inner.h / Math.max(1, xValues.length);
+        const zero = inner.x + scaleRange(0, min, max, inner.w);
+        marks = values.map((value, index) => {
+          if (value === null) return "";
+          const end = inner.x + scaleRange(value, min, max, inner.w);
+          const y = inner.y + (index + 0.5) * step;
+          return `<text x="${inner.x - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="${fg}">${esc(shorten(xValues[index], 5))}</text><rect x="${Math.min(zero, end)}" y="${y - step * 0.3}" width="${Math.abs(end - zero)}" height="${Math.max(1, step * 0.6)}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(value)}</title></rect>`;
+        }).join("");
+        if (state.chart.showLabels) marks += labelLayer(values.map((value, index) => value === null ? null : ({ x: inner.x + scaleRange(value, min, max, inner.w), y: inner.y + (index + 0.5) * step, text: format(value), offsets: [[0, 0], [0, -13], [0, 13]] })).filter(Boolean), inner, fg);
+        marks = `${state.chart.showGrid ? gridLinesRange(inner, min, max, fg, "x") : ""}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
       } else {
         const step = inner.w / Math.max(1, xValues.length);
         const zero = inner.y + inner.h - scaleRange(0, min, max, inner.h);
@@ -2155,7 +2256,8 @@
           const segments = [[]];
           points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
           const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
-          marks = `<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="2"/>${points.map((point, index) => point && state.chart.showSymbols ? `<circle cx="${point[0]}" cy="${point[1]}" r="3" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
+          const area = state.chart.type === "area" ? segments.filter((segment) => segment.length).map((segment) => { const line = state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" "); return `<path d="${line} L${segment[segment.length - 1][0]},${zero} L${segment[0][0]},${zero} Z" fill="${colors[gi % colors.length]}" opacity="0.18"/>`; }).join("") : "";
+          marks = `${area}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="2"/>${points.map((point, index) => point && state.chart.showSymbols ? `<circle cx="${point[0]}" cy="${point[1]}" r="3" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
         }
         if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg);
         const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
@@ -2214,13 +2316,16 @@
     state.data.rows.forEach((row, index) => {
       const category = String(row[state.chart.x] ?? `${t("row")} ${index + 1}`);
       const entry = values.get(category) || { x: category, sum: 0, count: 0 };
-      entry.sum += state.chart.aggregate === "count" ? 1 : num(row[column]);
-      entry.count += 1;
+      const raw = row[column];
+      if (String(raw ?? "").trim() !== "" && Number.isFinite(parseNumber(raw))) {
+        entry.sum += state.chart.aggregate === "count" ? 1 : parseNumber(raw);
+        entry.count += 1;
+      }
       values.set(category, entry);
     });
     const rows = Array.from(values.values()).map((entry) => ({
       x: entry.x,
-      value: state.chart.aggregate === "avg" ? entry.sum / Math.max(1, entry.count) : entry.sum
+      value: entry.count === 0 ? null : state.chart.aggregate === "avg" ? entry.sum / entry.count : entry.sum
     }));
     if (state.chart.sort === "asc") rows.sort((left, right) => left.value - right.value);
     if (state.chart.sort === "desc") rows.sort((left, right) => right.value - left.value);
@@ -2237,11 +2342,11 @@
     const y2Title = String(state.chart.y2AxisLabel || state.chart.y2 || "");
     const plot = { x: 76 + (yTitle ? 20 : 0), y: 20, w: width - 152 - (yTitle ? 20 : 0) - (y2Title ? 20 : 0), h: height - 78 - (xTitle ? 22 : 0) };
     const primaryValues = primary.map((row) => row.value);
-    const secondaryValues = primary.map((row) => secondaryByCategory.get(row.x) || 0);
-    const minPrimary = Math.min(0, ...primaryValues);
-    const maxPrimary = Math.max(1, ...primaryValues);
-    const minSecondary = Math.min(0, ...secondaryValues);
-    const maxSecondary = Math.max(1, ...secondaryValues);
+    const secondaryValues = primary.map((row) => secondaryByCategory.get(row.x) ?? null);
+    const minPrimary = Math.min(0, ...primaryValues.filter((value) => value !== null));
+    const maxPrimary = Math.max(0, ...primaryValues.filter((value) => value !== null)) || (minPrimary === 0 ? 1 : 0);
+    const minSecondary = Math.min(0, ...secondaryValues.filter((value) => value !== null));
+    const maxSecondary = Math.max(0, ...secondaryValues.filter((value) => value !== null)) || (minSecondary === 0 ? 1 : 0);
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
@@ -2252,32 +2357,39 @@
       const y = plot.y + plot.h - plot.h * ratio;
       const primaryValue = minPrimary + (maxPrimary - minPrimary) * ratio;
       const secondaryValue = minSecondary + (maxSecondary - minSecondary) * ratio;
-      return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${muted}">${format(primaryValue)}</text><text x="${plot.x + plot.w + 8}" y="${y + 4}" font-size="11" fill="${muted}">${format(secondaryValue)}</text>`;
+      return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${muted}">${formatDual(primaryValue, 0)}</text><text x="${plot.x + plot.w + 8}" y="${y + 4}" font-size="11" fill="${muted}">${formatDual(secondaryValue, 1)}</text>`;
     }).join("") : "";
-    const columns = state.chart.dualMode === "columns-line" ? primary.map((row, index) => {
-      const value = row.value;
-      const zeroY = plot.y + plot.h - scaleRange(0, minPrimary, maxPrimary, plot.h);
-      const valueY = plot.y + plot.h - scaleRange(value, minPrimary, maxPrimary, plot.h);
-      const x = plot.x + index * step + step * 0.22;
-      const barWidth = step * 0.56;
-      const y = Math.min(zeroY, valueY);
-      const barHeight = Math.max(1, Math.abs(valueY - zeroY));
-      const label = state.chart.showLabels ? `<text x="${x + barWidth / 2}" y="${value >= 0 ? y - 5 : y + barHeight + 13}" text-anchor="middle" font-size="11" font-weight="650" fill="${fg}">${format(value)}</text>` : "";
-      return `<rect x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" rx="${state.style.rounded}" fill="${colors[0]}"><title>${esc(state.chart.y)}: ${format(value)}</title></rect>${label}`;
-    }).join("") : "";
-    const linePoints = primary.map((row, index) => {
-      const value = secondaryByCategory.get(row.x) || 0;
-      return [plot.x + index * step + step / 2, plot.y + plot.h - scaleRange(value, minSecondary, maxSecondary, plot.h), value];
+    const types = dualSeriesTypes();
+    const labels = [];
+    const layers = [primaryValues, secondaryValues].map((values, series) => {
+      const type = types[series];
+      const min = series === 0 ? minPrimary : minSecondary;
+      const max = series === 0 ? maxPrimary : maxSecondary;
+      const color = colors[series % colors.length];
+      const name = series === 0 ? state.chart.y : state.chart.y2;
+      const zeroY = plot.y + plot.h - scaleRange(0, min, max, plot.h);
+      const offset = types[0] === "bar" && types[1] === "bar" ? (series ? 0.16 : -0.16) * step : 0;
+      const points = values.map((value, index) => value === null ? null : [plot.x + (index + 0.5) * step + offset, plot.y + plot.h - scaleRange(value, min, max, plot.h), value, index]);
+      if (state.chart.showLabels) points.forEach((point) => { if (point) labels.push({ x: point[0], y: point[1] - 8, text: formatDual(point[2], series), offsets: [[0, 0], [0, -13], [0, 13]] }); });
+      if (type === "bar") {
+        const barWidth = step * (types[0] === "bar" && types[1] === "bar" ? 0.3 : 0.56);
+        return points.map((point) => point ? `<rect x="${point[0] - barWidth / 2}" y="${Math.min(zeroY, point[1])}" width="${barWidth}" height="${Math.abs(point[1] - zeroY)}" rx="${state.style.rounded}" fill="${color}" opacity="0.85"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], series)}</title></rect>` : "").join("");
+      }
+      const segments = [[]];
+      points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
+      const validSegments = segments.filter((segment) => segment.length);
+      const path = validSegments.map((segment) => segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
+      const area = type === "area" ? validSegments.map((segment) => `<path d="${segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")} L${segment[segment.length - 1][0]},${zeroY} L${segment[0][0]},${zeroY} Z" fill="${color}" opacity="0.18"/>`).join("") : "";
+      const line = type === "points" ? "" : `<path d="${path}" fill="none" stroke="${color}" stroke-width="3"/>`;
+      const markers = points.map((point) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="4" fill="${color}"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], series)}</title></circle>` : "").join("");
+      return area + line + markers;
     });
-    const primaryLinePoints = primary.map((row, index) => [plot.x + index * step + step / 2, plot.y + plot.h - scaleRange(row.value, minPrimary, maxPrimary, plot.h), row.value]);
-    const primaryLine = state.chart.dualMode === "lines" ? dualLine(primaryLinePoints, colors[0], fg, state.chart.y, state.chart.showLabels) : "";
-    const secondaryLine = dualLine(linePoints, colors[1 % colors.length], fg, state.chart.y2, state.chart.showLabels);
     const categoryLabels = primary.map((row, index) => `<text x="${plot.x + index * step + step / 2}" y="${plot.y + plot.h + 21}" text-anchor="middle" font-size="11" fill="${muted}">${esc(shorten(row.x, 12))}</text>`).join("");
     const xAxis = `<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>`;
     const xLabel = xTitle ? `<text x="${plot.x + plot.w / 2}" y="${height - 8}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xTitle)}</text>` : "";
     const leftLabel = yTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
     const rightLabel = y2Title ? `<text x="${width - 16}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(90 ${width - 16} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${xAxis}${columns}${primaryLine}${secondaryLine}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend([state.chart.y, state.chart.y2], colors, width, height, fg)}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend([state.chart.y, state.chart.y2], colors, width, height, fg)}</svg>`;
   }
 
   function dualLine(points, color, fg, label, showValues) {
@@ -2681,7 +2793,7 @@
       if (!response.ok) throw new Error("World map could not be loaded.");
       worldMapData = await response.json();
       const frame = document.querySelector(".preview-frame");
-      if (frame && state.chart.type === "map") frame.innerHTML = renderVisualization();
+      if (frame && state.chart.type === "map") { frame.innerHTML = renderVisualization(); bindChartInteraction(); }
     } catch (error) {
       console.warn(error);
     } finally {
@@ -2756,7 +2868,17 @@
   }
 
   function format(value) {
-    return new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: 2 }).format(num(value));
+    const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
+    const clean = (text) => String(text ?? "").replace(/[<>&"']/g, "").slice(0, 24);
+    const percentStack = ["bar", "barHorizontal"].includes(state.chart.type) && state.chart.stackedPercent;
+    const decorate = !["table", "seats", "map", "dual"].includes(state.chart.type) && !percentStack;
+    return `${decorate ? clean(state.chart.valuePrefix) : ""}${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: digits }).format(num(value))}${decorate ? clean(state.chart.valueSuffix) : ""}`;
+  }
+
+  function formatDual(value, series) {
+    const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
+    const unit = String(series === 0 ? state.chart.dualPrimaryUnit || "" : state.chart.dualSecondaryUnit || "").replace(/[<>&"']/g, "").slice(0, 24);
+    return `${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: digits }).format(num(value))}${unit ? ` ${unit}` : ""}`;
   }
 
   function shorten(value, length) {
