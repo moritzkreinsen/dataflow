@@ -116,6 +116,11 @@ Use the Annotate tab for title, description, source, byline, palette,
 background, text color, typography, and dimensions. Dataflow includes named
 color themes and an "Own" theme for individual color choices.
 
+SVG-based charts and maps can have multiple text annotations. Their horizontal
+and vertical positions are percentages of the graphic; text size and color can
+be changed independently. The annotations are part of the SVG and appear in
+SVG-based exports. They are not yet available for tables or metric cards.
+
 Typography can use a system font, a hosted web-font stylesheet URL, or an
 uploaded font file. Uploaded font data is stored inside the project so a
 published project remains portable. Use only font files and hosted stylesheets

@@ -62,6 +62,8 @@
   Object.assign(translations.en, { extraSeries: "Additional series", addSeries: "Add series", removeSeries: "Remove series", seriesColumn: "Value column", seriesType: "Display", seriesAxis: "Axis", axisLeft: "Left", axisRight: "Right", noMoreSeries: "No additional numeric column is available." });
   Object.assign(translations.de, { axisScale: "Wertachse", linearScale: "Linear", logScale: "Logarithmisch", invalidLog: "Eine logarithmische Achse benötigt ausschließlich positive Werte und positive Achsengrenzen." });
   Object.assign(translations.en, { axisScale: "Value axis", linearScale: "Linear", logScale: "Logarithmic", invalidLog: "A logarithmic axis requires positive values and positive axis limits." });
+  Object.assign(translations.de, { annotations: "Diagrammanmerkungen", addAnnotation: "Anmerkung hinzufügen", removeAnnotation: "Anmerkung entfernen", annotationText: "Text", annotationX: "Position horizontal (%)", annotationY: "Position vertikal (%)", annotationSize: "Schriftgröße", annotationColor: "Textfarbe" });
+  Object.assign(translations.en, { annotations: "Chart annotations", addAnnotation: "Add annotation", removeAnnotation: "Remove annotation", annotationText: "Text", annotationX: "Horizontal position (%)", annotationY: "Vertical position (%)", annotationSize: "Font size", annotationColor: "Text color" });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -405,6 +407,7 @@
       axisMin: "",
       axisMax: "",
       axisScale: "linear",
+      annotations: [],
       comparisonLabels: "both",
       group: "Produkt",
       lat: "Lat",
@@ -1125,6 +1128,7 @@
         <label>${esc(t("source"))}<input data-bind="meta.source" value="${esc(state.meta.source)}"></label>
         <label>${esc(t("byline"))}<input data-bind="meta.byline" value="${esc(state.meta.byline)}"></label>
       </div>
+      ${!["table", "cards"].includes(state.chart.type) ? `<div class="panel"><h2 class="panel-title">${esc(t("annotations"))}</h2>${(state.chart.annotations || []).map((annotation, index) => `<div class="extra-series"><label>${esc(t("annotationText"))}<input data-annotation="${index}" data-annotation-field="text" maxlength="120" value="${esc(annotation.text || "")}"></label><div class="field-row"><label>${esc(t("annotationX"))}<input type="number" min="0" max="100" data-annotation="${index}" data-annotation-field="x" value="${esc(annotation.x)}"></label><label>${esc(t("annotationY"))}<input type="number" min="0" max="100" data-annotation="${index}" data-annotation-field="y" value="${esc(annotation.y)}"></label></div><div class="field-row"><label>${esc(t("annotationSize"))}<input type="number" min="8" max="32" data-annotation="${index}" data-annotation-field="size" value="${esc(annotation.size)}"></label><label>${esc(t("annotationColor"))}<input type="color" data-annotation="${index}" data-annotation-field="color" value="${esc(annotation.color)}"></label></div><button type="button" data-remove-annotation="${index}">${esc(t("removeAnnotation"))}</button></div>`).join("")}<button type="button" data-add-annotation>${esc(t("addAnnotation"))}</button></div>` : ""}
       <div class="panel">
         <h2 class="panel-title">${esc(t("theme"))}</h2>
         <div class="swatches">
@@ -1330,6 +1334,25 @@
         if (state.chart.dualExtraSeries[index]) state.chart.dualExtraSeries[index][input.dataset.extraField] = input.value;
         updateAndSave(false);
       });
+    });
+
+    document.querySelectorAll("[data-annotation]").forEach((input) => {
+      const event = input.type === "color" ? "change" : "input";
+      input.addEventListener(event, () => {
+        const annotation = state.chart.annotations[Number(input.dataset.annotation)];
+        if (!annotation) return;
+        const field = input.dataset.annotationField;
+        annotation[field] = input.type === "number" ? Number(input.value) : input.value;
+        updateAndSave(false);
+      });
+    });
+    document.querySelectorAll("[data-remove-annotation]").forEach((button) => {
+      button.addEventListener("click", () => { state.chart.annotations.splice(Number(button.dataset.removeAnnotation), 1); updateAndSave(true); });
+    });
+    const addAnnotation = document.querySelector("[data-add-annotation]");
+    if (addAnnotation) addAnnotation.addEventListener("click", () => {
+      state.chart.annotations.push({ text: "", x: 50, y: 30, size: 13, color: state.style.dark ? "#ffffff" : "#151515" });
+      updateAndSave(true);
     });
     document.querySelectorAll("[data-remove-series]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -1825,6 +1848,28 @@
   }
 
   function renderChart() {
+    return addChartAnnotations(renderChartContent());
+  }
+
+  function addChartAnnotations(markup) {
+    const annotations = Array.isArray(state.chart.annotations) ? state.chart.annotations : [];
+    if (!annotations.length || !markup.startsWith("<svg")) return markup;
+    const viewBox = markup.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+    if (!viewBox) return markup;
+    const width = Number(viewBox[1]), height = Number(viewBox[2]);
+    const text = annotations.map((annotation) => {
+      const content = String(annotation.text || "").slice(0, 120);
+      if (!content) return "";
+      const x = Math.max(0, Math.min(100, Number(annotation.x) || 0)) * width / 100;
+      const y = Math.max(0, Math.min(100, Number(annotation.y) || 0)) * height / 100;
+      const size = Math.max(8, Math.min(32, Number(annotation.size) || 13));
+      const color = /^#[0-9a-f]{6}$/i.test(annotation.color) ? annotation.color : "#151515";
+      return `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="650" fill="${color}">${esc(content)}</text>`;
+    }).join("");
+    return markup.replace(/<\/svg>\s*$/, `${text}</svg>`);
+  }
+
+  function renderChartContent() {
     if (!state.data.rows.length) return `<div class="empty-state">${esc(t("previewAfterUpload"))}</div>`;
     const problem = chartDataProblem();
     if (problem) return `<div class="empty-state">${esc(problem)}</div>`;
