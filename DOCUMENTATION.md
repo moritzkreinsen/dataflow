@@ -106,6 +106,15 @@ search, pagination, sortable headers, fixed first column, compact spacing, and
 first-row highlighting. Numeric cells can be rendered as a color scale or as
 in-cell bars. Alignment can be automatic, left, centered, or right.
 
+Each visible column can override the cell visualization: text, numeric heatmap,
+numeric bar, category color (optionally based on another column), mini line,
+mini columns, image URL, or ISO two-letter country flag. Mini charts accept a
+JSON array of numbers or semicolon-separated numeric values in each cell.
+Images are loaded directly from the specified HTTP(S) URL by the reader's
+browser, so use trusted sources. Sortability can be configured per column.
+The optional mobile row layout retains sortable column headers above the rows.
+Table and metric-card SVG/PNG export is not currently supported.
+
 Search and header sorting work in the rendered project, not merely in the
 editor. Table state is stored with the project so the view stays consistent
 when the project link is opened again.

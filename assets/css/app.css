@@ -522,6 +522,82 @@ label {
   opacity: .42;
 }
 
+.chart-host .table-sparkline {
+  display: inline-block;
+  width: 80px;
+  height: 28px;
+  vertical-align: middle;
+  color: var(--accent);
+}
+
+.table-category {
+  display: inline-block;
+  padding: 3px 6px;
+  border-left: 3px solid var(--category-color);
+  background: color-mix(in srgb, var(--category-color) 15%, white);
+}
+
+.table-image {
+  display: block;
+  width: 64px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.table-column-settings {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+
+.table-column-settings summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.table-column-settings label {
+  margin-top: 8px;
+}
+
+@media (max-width: 600px) {
+  .data-table.mobile-cards,
+  .data-table.mobile-cards tbody,
+  .data-table.mobile-cards tbody tr {
+    display: block;
+    width: 100%;
+  }
+
+  .data-table.mobile-cards thead,
+  .data-table.mobile-cards thead tr {
+    display: flex;
+    width: 100%;
+  }
+
+  .data-table.mobile-cards thead {
+    overflow-x: auto;
+  }
+
+  .data-table.mobile-cards tbody tr {
+    border-bottom: 2px solid #d5d9d4;
+  }
+
+  .data-table.mobile-cards tbody td,
+  .data-table.mobile-cards.sticky-first td:first-child {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(90px, 40%) minmax(0, 1fr);
+    gap: 8px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table.mobile-cards td::before {
+    content: attr(data-label);
+    font-weight: 650;
+  }
+}
+
 .table-pagination {
   display: flex;
   justify-content: flex-end;

@@ -69,7 +69,7 @@ for (const language of ["de", "en"]) {
   expectedTypes.forEach((type) => assert.ok(found.has(type), `Missing ${language} demo for ${type}`));
   for (const demo of demos[language]) {
     Object.assign(state, mergeDefaults(demo), { language });
-    if (["map", "table"].includes(demo.chart.type)) continue;
+    if (demo.chart.type === "map") continue;
     const result = renderChart();
     assert.doesNotMatch(result, /(?:NaN|Infinity|undefined)/, `${language} ${demo.chart.type} demo contains invalid geometry`);
     assert.doesNotMatch(result, /class="empty-state"/, `${language} ${demo.chart.type} demo did not render`);
@@ -153,4 +153,20 @@ assert.match(annotated, /Peak &lt;script&gt;/);
 assert.doesNotMatch(annotated, /<script>/);
 assert.match(annotated, /fill="#123456"/);
 assert.ok(annotated.indexOf("Peak") < annotated.lastIndexOf("</svg>"));
+state.data.columns = ["Place", "Country", "Trend", "Category", "Photo"];
+state.data.rows = [
+  { Place: "North", Country: "DE", Trend: "1;3;2;8", Category: "A", Photo: "https://example.org/a.png" },
+  { Place: "South", Country: "US", Trend: "[2,4,8,16]", Category: "B", Photo: "javascript:alert(1)" }
+];
+Object.assign(state.chart, { type: "table", tableColumns: null, tableSearch: "", tablePage: 1, tablePageSize: 10, tablePagination: true, tableSortable: true, tableMobileCards: true, tableColumnStyles: [{ column: "Country", mode: "flag" }, { column: "Trend", mode: "line", sortable: false }, { column: "Place", mode: "category", colorBy: "Category" }, { column: "Photo", mode: "image" }] });
+const table = renderChart();
+assert.match(table, /table-sparkline/);
+assert.match(table, /table-category/);
+assert.match(table, /table-image/);
+assert.match(table, /mobile-cards/);
+assert.doesNotMatch(table, /src="javascript:/);
+assert.doesNotMatch(table, /data-table-sort="Trend"/);
+assert.match(table, /data-table-sort="Place"/);
+state.chart.tableColumnStyles.find((entry) => entry.column === "Trend").mode = "columns";
+assert.match(renderChart(), /<rect/);
 console.log("Chart rendering regression tests passed.");
