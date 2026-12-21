@@ -64,6 +64,8 @@
   Object.assign(translations.en, { axisScale: "Value axis", linearScale: "Linear", logScale: "Logarithmic", invalidLog: "A logarithmic axis requires positive values and positive axis limits." });
   Object.assign(translations.de, { annotations: "Diagrammanmerkungen", addAnnotation: "Anmerkung hinzufügen", removeAnnotation: "Anmerkung entfernen", annotationText: "Text", annotationX: "Position horizontal (%)", annotationY: "Position vertikal (%)", annotationSize: "Schriftgröße", annotationColor: "Textfarbe" });
   Object.assign(translations.en, { annotations: "Chart annotations", addAnnotation: "Add annotation", removeAnnotation: "Remove annotation", annotationText: "Text", annotationX: "Horizontal position (%)", annotationY: "Vertical position (%)", annotationSize: "Font size", annotationColor: "Text color" });
+  Object.assign(translations.de, { tableColumnDesign: "Spaltengestaltung", inheritStyle: "Tabellenvorgabe", cellText: "Text", cellCategory: "Kategorienfarbe", cellLine: "Mini-Linie", cellColumns: "Mini-Säulen", cellImage: "Bild aus URL", cellFlag: "Länderflagge (ISO 2)", cellColorBy: "Farbe nach Spalte", cellSelf: "Eigener Zellwert", cellSortable: "Sortierbar", mobileCards: "Mobile Einzelansicht", sparklineHint: "Mini-Diagramme: Zahlen je Zelle mit Semikolon trennen oder als JSON-Array angeben.", imagePrivacy: "Bild-URLs werden beim Anzeigen direkt vom Browser geladen." });
+  Object.assign(translations.en, { tableColumnDesign: "Column design", inheritStyle: "Table default", cellText: "Text", cellCategory: "Category color", cellLine: "Mini line", cellColumns: "Mini columns", cellImage: "Image from URL", cellFlag: "Country flag (ISO 2)", cellColorBy: "Color by column", cellSelf: "Cell value", cellSortable: "Sortable", mobileCards: "Mobile row layout", sparklineHint: "Mini charts: separate numbers in each cell with semicolons or use a JSON array.", imagePrivacy: "Image URLs are loaded directly by the viewer's browser." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -361,6 +363,9 @@
     add(de ? "Umfrageergebnis" : "Survey responses", de ? "Fiktive Antwortverteilung einer Region." : "Fictional response distribution in one region.", [response, percent], responseRows.slice(0, 3), { type: "pie", x: response, y: percent, donut: false });
     add(de ? "Bildung und Einkommen" : "Education and income", de ? "Fiktive Beobachtungen zu Bildungsjahren und Einkommen." : "Fictional observations of years of education and income.", [de ? "Bildungsjahre" : "Education years", de ? "Einkommen" : "Income"], [8, 10, 12, 14, 16, 18].map((value, i) => ({ [de ? "Bildungsjahre" : "Education years"]: value, [de ? "Einkommen" : "Income"]: [19, 24, 27, 38, 42, 51][i] })), { type: "scatter", x: de ? "Bildungsjahre" : "Education years", y: de ? "Einkommen" : "Income" });
     add(de ? "Messwerte im Überblick" : "Measurements overview", de ? "Fiktive tabellarische Beobachtungen." : "Fictional tabular observations.", [category, first, second], pairs, { type: "table" });
+    const country = de ? "Land" : "Country", code = de ? "Code" : "Code", trend = de ? "Indexverlauf" : "Index trend", cohort = de ? "Kohorte" : "Cohort";
+    const tableRows = (de ? ["Deutschland", "Frankreich", "Japan", "Kanada"] : ["Germany", "France", "Japan", "Canada"]).map((name, i) => ({ [country]: name, [code]: ["DE", "FR", "JP", "CA"][i], [trend]: ["78;82;87;91;95", "70;74;75;80;86", "81;80;85;89;93", "73;76;82;85;90"][i], [cohort]: i % 2 ? "B" : "A" }));
+    add(de ? "Indexverlauf nach Land" : "Index trends by country", de ? "Fiktive Beobachtungen mit Zeitreihen und Kohorten." : "Fictional observations with time series and cohorts.", [country, code, trend, cohort], tableRows, { type: "table", tableMobileCards: true, tableColumnStyles: [{ column: code, mode: "flag" }, { column: trend, mode: "line" }, { column: country, mode: "category", colorBy: cohort }] });
     add(de ? "Kennzahlen nach Region" : "Key figures by region", de ? "Fiktive Messwerte als Kennzahlen." : "Fictional measurements shown as metrics.", [category, first, second], pairs, { type: "cards", x: category, y: first });
     const month = de ? "Monat" : "Month", rainfall = de ? "Niederschlag" : "Precipitation", temperature = de ? "Temperatur" : "Temperature";
     const months = de ? ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"] : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -451,6 +456,8 @@
       tableHighlightFirst: false,
       tableCellStyle: "none",
       tableAlignment: "auto",
+      tableColumnStyles: [],
+      tableMobileCards: false,
       labelDensity: "smart",
       mapMode: "symbol",
       mapRegion: "",
@@ -995,6 +1002,12 @@
         <div class="field-row"><label>${esc(t("rowsPerPage"))}<select data-bind="chart.tablePageSize">${[5, 10, 25, 50].map((size) => option(String(size), String(size), String(state.chart.tablePageSize))).join("")}</select></label><label>${esc(t("tableCellStyle"))}<select data-bind="chart.tableCellStyle">${option("none", t("noCellStyle"), state.chart.tableCellStyle)}${option("heatmap", t("heatmapCells"), state.chart.tableCellStyle)}${option("bar", t("barsInCells"), state.chart.tableCellStyle)}</select></label></div>
         <label>${esc(t("tableAlignment"))}<select data-bind="chart.tableAlignment">${option("auto", t("autoAlignment"), state.chart.tableAlignment)}${option("left", t("alignLeft"), state.chart.tableAlignment)}${option("center", t("alignCenter"), state.chart.tableAlignment)}${option("right", t("alignRight"), state.chart.tableAlignment)}</select></label>
         <div class="table-columns"><span class="hint">${esc(t("visibleColumns"))}</span>${columns().map((column) => `<label class="check-option"><input type="checkbox" data-table-column="${esc(column)}"${!Array.isArray(visibleColumns) || visibleColumns.includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</div>
+        <h3 class="panel-title">${esc(t("tableColumnDesign"))}</h3>
+        ${columns().filter((column) => !Array.isArray(visibleColumns) || visibleColumns.includes(column)).map((column) => {
+          const settings = tableColumnSettings(column);
+          return `<details class="table-column-settings"><summary>${esc(column)}</summary><label>${esc(t("tableCellStyle"))}<select data-column-style="${esc(column)}" data-column-field="mode">${option("inherit", t("inheritStyle"), settings.mode)}${option("text", t("cellText"), settings.mode)}${option("heatmap", t("heatmapCells"), settings.mode)}${option("bar", t("barsInCells"), settings.mode)}${option("category", t("cellCategory"), settings.mode)}${option("line", t("cellLine"), settings.mode)}${option("columns", t("cellColumns"), settings.mode)}${option("image", t("cellImage"), settings.mode)}${option("flag", t("cellFlag"), settings.mode)}</select></label>${settings.mode === "category" ? `<label>${esc(t("cellColorBy"))}<select data-column-style="${esc(column)}" data-column-field="colorBy"><option value="">${esc(t("cellSelf"))}</option>${columnOptions(settings.colorBy, false)}</select></label>` : ""}<label class="check-option"><input type="checkbox" data-column-style="${esc(column)}" data-column-field="sortable"${settings.sortable ? " checked" : ""}><span>${esc(t("cellSortable"))}</span></label></details>`;
+        }).join("")}
+        <p class="hint">${esc(t("sparklineHint"))} ${esc(t("imagePrivacy"))}</p>
       </div>`;
     }
     if (type === "map") {
@@ -1106,7 +1119,7 @@
     if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
     if (type === "waterfall") controls.push(toggle("chart.waterfallTotal", t("waterfallTotal")));
     if (type === "pie") controls.push(toggle("chart.donut", t("donut")));
-    if (type === "table") controls.push(toggle("chart.tableSearchable", t("searchable")), toggle("chart.tablePagination", t("pagination")), toggle("chart.tableStickyFirst", t("stickyFirstColumn")), toggle("chart.tableCompact", t("compactTable")), toggle("chart.tableSortable", t("sortableColumns")), toggle("chart.tableHighlightFirst", t("highlightFirstRow")));
+    if (type === "table") controls.push(toggle("chart.tableSearchable", t("searchable")), toggle("chart.tablePagination", t("pagination")), toggle("chart.tableStickyFirst", t("stickyFirstColumn")), toggle("chart.tableCompact", t("compactTable")), toggle("chart.tableSortable", t("sortableColumns")), toggle("chart.tableHighlightFirst", t("highlightFirstRow")), toggle("chart.tableMobileCards", t("mobileCards")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap"].includes(type)) {
       controls.push(`<label class="toggle-line"><span>${esc(t("labelDensity"))}</span><select data-bind="chart.labelDensity">${option("smart", t("labelSmart"), state.chart.labelDensity)}${option("all", t("labelAll"), state.chart.labelDensity)}${option("none", t("labelNone"), state.chart.labelDensity)}</select></label>`);
     }
@@ -1202,8 +1215,7 @@
         <textarea readonly data-embed-code>${esc(embed)}</textarea>
         <div class="small-actions">
           <button data-copy="embed">${esc(t("copyEmbed"))}</button>
-          <button data-download-svg>${esc(t("downloadSvg"))}</button>
-          <button data-download-png>${esc(t("downloadPng"))}</button>
+          ${!["table", "cards"].includes(state.chart.type) ? `<button data-download-svg>${esc(t("downloadSvg"))}</button><button data-download-png>${esc(t("downloadPng"))}</button>` : ""}
         </div>
       </div>
       <div class="panel">
@@ -1219,35 +1231,76 @@
     return `${t("active")}: ${activeFontName()}`;
   }
 
-  function renderDataTable(rows, visibleColumns) {
+  function tableColumnSettings(column) {
+    const stored = Array.isArray(state.chart.tableColumnStyles) ? state.chart.tableColumnStyles.find((entry) => entry.column === column) : null;
+    return { mode: "inherit", colorBy: "", sortable: true, ...(stored || {}) };
+  }
+
+  function tableSparkline(value, kind) {
+    let values;
+    try { values = String(value).trim().startsWith("[") ? JSON.parse(value) : String(value).split(";"); } catch (error) { return ""; }
+    if (!Array.isArray(values) || values.length < 2 || values.length > 100) return "";
+    const numbers = values.map((entry) => String(entry ?? "").trim() === "" ? NaN : parseNumber(entry));
+    if (numbers.some((entry) => !Number.isFinite(entry))) return "";
+    const min = Math.min(0, ...numbers), max = Math.max(0, ...numbers);
+    const y = (value) => 24 - scaleRange(value, min, max, 20);
+    const step = 80 / numbers.length;
+    const marks = kind === "columns" ? numbers.map((number, index) => `<rect x="${index * step}" y="${Math.min(y(0), y(number))}" width="${Math.max(1, step - 1)}" height="${Math.max(1, Math.abs(y(number) - y(0)))}" fill="currentColor"/>`).join("") : `<polyline points="${numbers.map((number, index) => `${index * 80 / (numbers.length - 1)},${y(number)}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="2"/>`;
+    return `<svg class="table-sparkline" viewBox="0 0 80 28" role="img" aria-label="${esc(numbers.join(", "))}">${marks}</svg>`;
+  }
+
+  function renderDataTable(rows, visibleColumns, visualization = false) {
     if (!rows.length) return `<div class="empty-state">${esc(t("noData"))}</div>`;
     const displayColumns = Array.isArray(visibleColumns) ? visibleColumns : columns();
     if (!displayColumns.length) return `<div class="empty-state">${esc(t("selectColumn"))}</div>`;
-    const interactive = state.chart.type === "table";
+    const interactive = visualization;
     const alignment = state.chart.tableAlignment || "auto";
     const cellStyle = state.chart.tableCellStyle || "none";
-    const numericMaximum = Object.fromEntries(displayColumns.filter(isNumericColumn).map((column) => [column, Math.max(1, ...rows.map((row) => Math.abs(num(row[column]))))]));
+    const sourceRows = visualization ? state.data.rows : rows;
+    const numericMaximum = Object.fromEntries(displayColumns.filter(isNumericColumn).map((column) => [column, Math.max(1, ...sourceRows.map((row) => Math.abs(num(row[column]))))]));
     const cell = (row, column) => {
       const value = row[column] ?? "";
       const numeric = isNumericColumn(column);
-      if (String(value).trim() === "") return `<td></td>`;
+      const settings = visualization ? tableColumnSettings(column) : { mode: "text" };
+      const mode = settings.mode === "inherit" ? cellStyle : settings.mode;
+      const dataLabel = ` data-label="${esc(column)}"`;
+      if (String(value).trim() === "") return `<td${dataLabel}></td>`;
       const classNames = [numeric ? "is-number" : "", alignment !== "auto" ? `align-${alignment}` : ""].filter(Boolean).join(" ");
-      if (cellStyle === "heatmap" && numeric) {
+      if (mode === "category") {
+        const keyColumn = settings.colorBy && columns().includes(settings.colorBy) ? settings.colorBy : column;
+        const categories = unique(sourceRows.map((entry) => entry[keyColumn] ?? ""));
+        const index = categories.indexOf(String(row[keyColumn] ?? ""));
+        const proposed = chartColors()[Math.max(0, index) % chartColors().length];
+        const color = /^#[0-9a-f]{6}$/i.test(proposed) ? proposed : "#1b73e8";
+        return `<td${dataLabel} class="${classNames}"><span class="table-category" style="--category-color:${esc(color)}">${esc(value)}</span></td>`;
+      }
+      if (mode === "line" || mode === "columns") return `<td${dataLabel} class="${classNames}">${tableSparkline(value, mode) || esc(value)}</td>`;
+      if (mode === "flag") {
+        const code = String(value).trim().toUpperCase();
+        const flag = /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...Array.from(code, (character) => 127397 + character.charCodeAt(0))) : "";
+        return `<td${dataLabel} class="${classNames}"><span>${flag ? `<span aria-hidden="true">${flag}</span> ` : ""}${esc(value)}</span></td>`;
+      }
+      if (mode === "image") {
+        let url = "";
+        try { const parsed = new URL(String(value)); if (["https:", "http:"].includes(parsed.protocol)) url = parsed.href; } catch (error) { /* Invalid URLs remain text. */ }
+        return `<td${dataLabel} class="${classNames}">${url ? `<img class="table-image" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(value)}</td>`;
+      }
+      if (mode === "heatmap" && numeric) {
         const alpha = Math.min(0.82, 0.12 + Math.abs(num(value)) / numericMaximum[column] * 0.7);
-        return `<td class="${classNames}" style="--cell-heat:${alpha}">${esc(format(value))}</td>`;
+        return `<td${dataLabel} class="${classNames}" style="--cell-heat:${alpha}">${esc(format(value))}</td>`;
       }
-      if (cellStyle === "bar" && numeric) {
+      if (mode === "bar" && numeric) {
         const ratio = Math.min(100, Math.abs(num(value)) / numericMaximum[column] * 100);
-        return `<td class="${classNames}"><span class="table-cell-bar" style="--cell-bar:${ratio}%"></span><span>${esc(format(value))}</span></td>`;
+        return `<td${dataLabel} class="${classNames}"><span><span class="table-cell-bar" style="--cell-bar:${ratio}%"></span><span>${esc(format(value))}</span></span></td>`;
       }
-      return `<td class="${classNames}">${esc(numeric ? format(value) : value)}</td>`;
+      return `<td${dataLabel} class="${classNames}">${esc(numeric ? format(value) : value)}</td>`;
     };
     const headers = displayColumns.map((column) => {
       const active = state.chart.tableSort === column;
       const arrow = active ? (state.chart.tableSortDirection === "asc" ? " ↑" : " ↓") : "";
-      return `<th scope="col">${interactive && state.chart.tableSortable ? `<button class="table-sort" data-table-sort="${esc(column)}">${esc(column)}${arrow}</button>` : esc(column)}</th>`;
+      return `<th scope="col">${interactive && state.chart.tableSortable && tableColumnSettings(column).sortable ? `<button class="table-sort" data-table-sort="${esc(column)}">${esc(column)}${arrow}</button>` : esc(column)}</th>`;
     }).join("");
-    const table = `<table class="data-table ${state.chart.tableStickyFirst ? "sticky-first" : ""} ${state.chart.tableCompact ? "compact" : ""} ${state.chart.tableHighlightFirst ? "highlight-first" : ""}"><thead><tr>${headers}</tr></thead><tbody>${rows.map((row) => `<tr>${displayColumns.map((column) => cell(row, column)).join("")}</tr>`).join("")}</tbody></table>`;
+    const table = `<table class="data-table ${state.chart.tableStickyFirst ? "sticky-first" : ""} ${state.chart.tableCompact ? "compact" : ""} ${state.chart.tableHighlightFirst ? "highlight-first" : ""} ${visualization && state.chart.tableMobileCards ? "mobile-cards" : ""}"><thead><tr>${headers}</tr></thead><tbody>${rows.map((row) => `<tr>${displayColumns.map((column) => cell(row, column)).join("")}</tr>`).join("")}</tbody></table>`;
     return interactive ? `<div class="data-table-wrap table-visualization">${table}</div>` : table;
   }
 
@@ -1384,6 +1437,19 @@
         state.chart.tableColumns = Array.from(document.querySelectorAll("[data-table-column]:checked"))
           .map((entry) => entry.dataset.tableColumn);
         updateAndSave(true);
+      });
+    });
+
+    document.querySelectorAll("[data-column-style]").forEach((input) => {
+      input.addEventListener("change", () => {
+        const column = input.dataset.columnStyle;
+        const field = input.dataset.columnField;
+        if (!["mode", "colorBy", "sortable"].includes(field)) return;
+        if (!Array.isArray(state.chart.tableColumnStyles)) state.chart.tableColumnStyles = [];
+        let settings = state.chart.tableColumnStyles.find((entry) => entry.column === column);
+        if (!settings) { settings = { column }; state.chart.tableColumnStyles.push(settings); }
+        settings[field] = input.type === "checkbox" ? input.checked : input.value;
+        updateAndSave(field === "mode");
       });
     });
 
@@ -1548,11 +1614,14 @@
     const tableSearch = document.querySelector("[data-table-search]");
     if (tableSearch) {
       tableSearch.addEventListener("input", () => {
+        const cursor = tableSearch.selectionStart;
         state.chart.tableSearch = tableSearch.value;
         state.chart.tablePage = 1;
         const frame = document.querySelector(".preview-frame");
         if (frame) frame.innerHTML = renderVisualization();
         bindTablePreviewEvents();
+        const replacement = document.querySelector("[data-table-search]");
+        if (replacement) { replacement.focus(); if (cursor !== null) replacement.setSelectionRange(cursor, cursor); }
         queueSave();
       });
     }
@@ -2999,7 +3068,7 @@
     const visibleRows = state.chart.tablePagination ? filtered.slice((page - 1) * pageSize, page * pageSize) : filtered;
     const search = state.chart.tableSearchable ? `<label class="table-search"><span class="visually-hidden">${esc(t("searchTable"))}</span><input data-table-search type="search" value="${esc(state.chart.tableSearch || "")}" placeholder="${esc(t("searchTable"))}"></label>` : "";
     const pager = state.chart.tablePagination && filtered.length > pageSize ? `<nav class="table-pagination" aria-label="${esc(t("pagination"))}"><button data-table-page="${page - 1}"${page === 1 ? " disabled" : ""}>${esc(t("previous"))}</button><span>${esc(t("page", { page, pages }))}</span><button data-table-page="${page + 1}"${page === pages ? " disabled" : ""}>${esc(t("next"))}</button></nav>` : "";
-    return `<div class="table-visualization-shell">${search}${renderDataTable(visibleRows, state.chart.tableColumns)}${pager}</div>`;
+    return `<div class="table-visualization-shell">${search}${renderDataTable(visibleRows, state.chart.tableColumns, true)}${pager}</div>`;
   }
 
   function tableRows() {
