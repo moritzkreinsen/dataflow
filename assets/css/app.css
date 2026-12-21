@@ -541,6 +541,13 @@ label {
   gap: 8px;
 }
 
+.extra-series {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
 .type-button {
   min-height: 74px;
   display: grid;
