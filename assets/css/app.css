@@ -511,6 +511,23 @@ label {
   background: color-mix(in srgb, var(--accent) calc(var(--cell-heat) * 100%), white);
 }
 
+.data-table tbody tr.highlight-match td {
+  background: var(--row-highlight);
+}
+
+.data-table.sticky-first tbody tr.highlight-match td:first-child {
+  background: var(--row-highlight);
+}
+
+.data-table tbody td.custom-column-colors {
+  color: var(--column-text);
+  background: var(--column-background);
+}
+
+.data-table.sticky-first tbody td.custom-column-colors:first-child {
+  background: var(--column-background);
+}
+
 .table-cell-bar {
   display: inline-block;
   width: var(--cell-bar);

@@ -113,6 +113,8 @@ JSON array of numbers or semicolon-separated numeric values in each cell.
 Images are loaded directly from the specified HTTP(S) URL by the reader's
 browser, so use trusted sources. Sortability can be configured per column.
 The optional mobile row layout retains sortable column headers above the rows.
+Each column can override text alignment and colors. Rows can be highlighted
+when a selected column equals a chosen value.
 Table and metric-card SVG/PNG export is not currently supported.
 
 Search and header sorting work in the rendered project, not merely in the
