@@ -260,6 +260,20 @@ Table and metric-card images are rendered locally in the browser with the
 bundled html2canvas 1.4.1 library, distributed under its MIT license in
 `assets/vendor/html2canvas/LICENSE`. No rendering service receives the data.
 
+## Heatmap Color Scales
+
+Heatmaps accept long-form data with an X column, a group column for the Y
+categories and a numeric value column, or wide-form data with one value column
+per Y category. Missing observations remain empty. For a red-yellow-green or
+custom scale, edit two to eight ascending numeric stops and their colors.
+Continuous mode interpolates colors between stops; discrete mode applies each
+color from its threshold until the next threshold. Values beyond the endpoints
+use the nearest endpoint color. The optional legend is included in exports.
+
+The number-format panel can display a fixed number of decimal places, including
+trailing zeroes. This setting applies to formatted values in the visualization
+and exports; it does not modify the underlying data.
+
 ## Date axes
 
 Line and area charts can use a date axis instead of equally spaced categories.

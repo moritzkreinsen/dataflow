@@ -359,6 +359,18 @@ label {
   gap: 10px;
 }
 
+.heatmap-stop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px 38px;
+  gap: 10px;
+  align-items: end;
+}
+
+.heatmap-stop input[type="color"] {
+  height: 36px;
+  padding: 3px;
+}
+
 .panel {
   display: grid;
   gap: 12px;
