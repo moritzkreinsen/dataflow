@@ -89,6 +89,10 @@ collision-aware layout: the default avoids collisions, while the optional
 "all values" mode tries alternate locations before omitting impossible labels.
 This keeps dense graphics readable without hiding data points from tooltips.
 
+Chart annotations can be positioned as text or translucent rectangular
+highlights using percentage coordinates. Highlights do not intercept pointer
+interactions and are included in image and TikZ exports.
+
 ### Maps
 
 Dataflow includes a bundled world-country basemap and supports three map types:

@@ -65,6 +65,8 @@
   Object.assign(translations.en, { axisScale: "Value axis", linearScale: "Linear", logScale: "Logarithmic", invalidLog: "A logarithmic axis requires positive values and positive axis limits." });
   Object.assign(translations.de, { annotations: "Diagrammanmerkungen", addAnnotation: "Anmerkung hinzufügen", removeAnnotation: "Anmerkung entfernen", annotationText: "Text", annotationX: "Position horizontal (%)", annotationY: "Position vertikal (%)", annotationSize: "Schriftgröße", annotationColor: "Textfarbe" });
   Object.assign(translations.en, { annotations: "Chart annotations", addAnnotation: "Add annotation", removeAnnotation: "Remove annotation", annotationText: "Text", annotationX: "Horizontal position (%)", annotationY: "Vertical position (%)", annotationSize: "Font size", annotationColor: "Text color" });
+  Object.assign(translations.de, { annotationKind: "Art", annotationTextKind: "Text", annotationRegion: "Hervorhebung", annotationWidth: "Breite (%)", annotationHeight: "Höhe (%)", annotationOpacity: "Deckkraft (%)", annotationFill: "Flächenfarbe" });
+  Object.assign(translations.en, { annotationKind: "Type", annotationTextKind: "Text", annotationRegion: "Highlight", annotationWidth: "Width (%)", annotationHeight: "Height (%)", annotationOpacity: "Opacity (%)", annotationFill: "Fill color" });
   Object.assign(translations.de, { tableColumnDesign: "Spaltengestaltung", inheritStyle: "Tabellenvorgabe", cellText: "Text", cellCategory: "Kategorienfarbe", cellLine: "Mini-Linie", cellColumns: "Mini-Säulen", cellImage: "Bild aus URL", cellFlag: "Länderflagge (ISO 2)", cellColorBy: "Farbe nach Spalte", cellSelf: "Eigener Zellwert", cellSortable: "Sortierbar", mobileCards: "Mobile Einzelansicht", sparklineHint: "Mini-Diagramme: Zahlen je Zelle mit Semikolon trennen oder als JSON-Array angeben.", imagePrivacy: "Bild-URLs werden beim Anzeigen direkt vom Browser geladen." });
   Object.assign(translations.en, { tableColumnDesign: "Column design", inheritStyle: "Table default", cellText: "Text", cellCategory: "Category color", cellLine: "Mini line", cellColumns: "Mini columns", cellImage: "Image from URL", cellFlag: "Country flag (ISO 2)", cellColorBy: "Color by column", cellSelf: "Cell value", cellSortable: "Sortable", mobileCards: "Mobile row layout", sparklineHint: "Mini charts: separate numbers in each cell with semicolons or use a JSON array.", imagePrivacy: "Image URLs are loaded directly by the viewer's browser." });
   Object.assign(translations.de, { columnColors: "Eigene Spaltenfarben", rowHighlight: "Zeilen hervorheben", rowMatchColumn: "Spalte für Bedingung", rowMatchValue: "Wert entspricht", rowHighlightColor: "Zeilenfarbe", noHighlight: "Keine Hervorhebung" });
@@ -1180,7 +1182,7 @@
         <label>${esc(t("source"))}<input data-bind="meta.source" value="${esc(state.meta.source)}"></label>
         <label>${esc(t("byline"))}<input data-bind="meta.byline" value="${esc(state.meta.byline)}"></label>
       </div>
-      ${!["table", "cards"].includes(state.chart.type) ? `<div class="panel"><h2 class="panel-title">${esc(t("annotations"))}</h2>${(state.chart.annotations || []).map((annotation, index) => `<div class="extra-series"><label>${esc(t("annotationText"))}<input data-annotation="${index}" data-annotation-field="text" maxlength="120" value="${esc(annotation.text || "")}"></label><div class="field-row"><label>${esc(t("annotationX"))}<input type="number" min="0" max="100" data-annotation="${index}" data-annotation-field="x" value="${esc(annotation.x)}"></label><label>${esc(t("annotationY"))}<input type="number" min="0" max="100" data-annotation="${index}" data-annotation-field="y" value="${esc(annotation.y)}"></label></div><div class="field-row"><label>${esc(t("annotationSize"))}<input type="number" min="8" max="32" data-annotation="${index}" data-annotation-field="size" value="${esc(annotation.size)}"></label><label>${esc(t("annotationColor"))}<input type="color" data-annotation="${index}" data-annotation-field="color" value="${esc(annotation.color)}"></label></div><button type="button" data-remove-annotation="${index}">${esc(t("removeAnnotation"))}</button></div>`).join("")}<button type="button" data-add-annotation>${esc(t("addAnnotation"))}</button></div>` : ""}
+      ${!["table", "cards"].includes(state.chart.type) ? `<div class="panel"><h2 class="panel-title">${esc(t("annotations"))}</h2>${(state.chart.annotations || []).map(annotationEditor).join("")}<button type="button" data-add-annotation>${esc(t("addAnnotation"))}</button></div>` : ""}
       <div class="panel">
         <h2 class="panel-title">${esc(t("theme"))}</h2>
         <div class="swatches">
@@ -1269,6 +1271,12 @@
         <p class="hint">${esc(t("privacyHint", { domain: currentDomain() }))}</p>
       </div>
     `;
+  }
+
+  function annotationEditor(annotation, index) {
+    const region = annotation.kind === "region";
+    const numberField = (field, label, fallback, min, max) => `<label>${esc(t(label))}<input type="number" min="${min}" max="${max}" data-annotation="${index}" data-annotation-field="${field}" value="${esc(annotation[field] ?? fallback)}"></label>`;
+    return `<div class="extra-series"><label>${esc(t("annotationKind"))}<select data-annotation="${index}" data-annotation-field="kind">${option("text", t("annotationTextKind"), region ? "region" : "text")}${option("region", t("annotationRegion"), region ? "region" : "text")}</select></label>${!region ? `<label>${esc(t("annotationText"))}<input data-annotation="${index}" data-annotation-field="text" maxlength="120" value="${esc(annotation.text || "")}"></label>` : ""}<div class="field-row">${numberField("x", "annotationX", 50, 0, 100)}${numberField("y", "annotationY", 30, 0, 100)}</div>${region ? `<div class="field-row">${numberField("width", "annotationWidth", 20, 0, 100)}${numberField("height", "annotationHeight", 20, 0, 100)}</div>` : ""}<div class="field-row">${region ? numberField("opacity", "annotationOpacity", 20, 0, 100) : numberField("size", "annotationSize", 13, 8, 32)}<label>${esc(t(region ? "annotationFill" : "annotationColor"))}<input type="color" data-annotation="${index}" data-annotation-field="color" value="${esc(annotation.color || "#151515")}"></label></div><button type="button" data-remove-annotation="${index}">${esc(t("removeAnnotation"))}</button></div>`;
   }
 
   function fontStatusText() {
@@ -1445,13 +1453,13 @@
     });
 
     document.querySelectorAll("[data-annotation]").forEach((input) => {
-      const event = input.type === "color" ? "change" : "input";
+      const event = input.type === "color" || input.tagName === "SELECT" ? "change" : "input";
       input.addEventListener(event, () => {
         const annotation = state.chart.annotations[Number(input.dataset.annotation)];
         if (!annotation) return;
         const field = input.dataset.annotationField;
         annotation[field] = input.type === "number" ? Number(input.value) : input.value;
-        updateAndSave(false);
+        updateAndSave(field === "kind");
       });
     });
     document.querySelectorAll("[data-remove-annotation]").forEach((button) => {
@@ -1987,16 +1995,25 @@
     const viewBox = markup.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
     if (!viewBox) return markup;
     const width = Number(viewBox[1]), height = Number(viewBox[2]);
-    const text = annotations.map((annotation) => {
+    const clamp = (value, fallback) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : fallback;
+    const regions = annotations.filter((annotation) => annotation.kind === "region").map((annotation) => {
+      const x = clamp(annotation.x, 50), y = clamp(annotation.y, 30);
+      const regionWidth = Math.min(100 - x, clamp(annotation.width ?? 20, 20));
+      const regionHeight = Math.min(100 - y, clamp(annotation.height ?? 20, 20));
+      const color = /^#[0-9a-f]{6}$/i.test(annotation.color) ? annotation.color : "#151515";
+      const opacity = clamp(annotation.opacity ?? 20, 20) / 100;
+      return `<rect x="${x * width / 100}" y="${y * height / 100}" width="${regionWidth * width / 100}" height="${regionHeight * height / 100}" fill="${color}" fill-opacity="${opacity}" pointer-events="none"/>`;
+    }).join("");
+    const text = annotations.filter((annotation) => annotation.kind !== "region").map((annotation) => {
       const content = String(annotation.text || "").slice(0, 120);
       if (!content) return "";
       const x = Math.max(0, Math.min(100, Number(annotation.x) || 0)) * width / 100;
       const y = Math.max(0, Math.min(100, Number(annotation.y) || 0)) * height / 100;
       const size = Math.max(8, Math.min(32, Number(annotation.size) || 13));
       const color = /^#[0-9a-f]{6}$/i.test(annotation.color) ? annotation.color : "#151515";
-      return `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="650" fill="${color}">${esc(content)}</text>`;
+      return `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="650" fill="${color}" pointer-events="none">${esc(content)}</text>`;
     }).join("");
-    return markup.replace(/<\/svg>\s*$/, `${text}</svg>`);
+    return markup.replace(/<\/svg>\s*$/, `${regions}${text}</svg>`);
   }
 
   function renderChartContent() {

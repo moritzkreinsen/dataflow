@@ -179,6 +179,10 @@ assert.match(annotated, /Peak &lt;script&gt;/);
 assert.doesNotMatch(annotated, /<script>/);
 assert.match(annotated, /fill="#123456"/);
 assert.ok(annotated.indexOf("Peak") < annotated.lastIndexOf("</svg>"));
+state.chart.annotations.push({ kind: "region", x: 90, y: 80, width: 30, height: 30, opacity: 18, color: "#11aa44" });
+const highlighted = renderChart();
+assert.match(highlighted, /<rect x="774" y="352" width="86" height="88" fill="#11aa44" fill-opacity="0\.18" pointer-events="none"\/>/);
+assert.ok(highlighted.indexOf('fill-opacity="0.18"') < highlighted.indexOf("Peak"));
 state.data.columns = ["Site", "X", "Y", "Size", "Group"];
 state.data.rows = [
   { Site: "A", X: 0, Y: 10, Size: 25, Group: "North" },
