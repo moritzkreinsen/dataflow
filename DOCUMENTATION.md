@@ -54,6 +54,13 @@ uses the standard point size. X and Y can independently use linear or
 logarithmic scales and optional bounds; logarithmic axes require positive
 coordinates.
 
+Scatter plots can optionally overlay an ordinary least-squares linear trend
+for all observations or separately for each color group. Each fit uses rows
+with both X and Y, ignores bubble size, and is drawn only over its observed X
+range. Hovering the line shows the sample size, slope and R-squared (where
+defined). Every fitted group needs at least two distinct X values. To avoid
+misrepresenting the model, this option requires linear axes.
+
 For columns, bars, lines, areas, dot plots, and heatmaps, data can be supplied
 either as one numeric value plus a group column or as multiple numeric series
 in separate columns. In wide-format data, duplicate categories are aggregated;
