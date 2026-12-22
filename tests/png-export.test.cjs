@@ -54,9 +54,17 @@ async function testHtmlExport() {
   let captured;
   let removed = false;
   const table = { style: {} };
+  const cell = { style: {} };
+  const footer = { style: {} };
+  const sticky = { classList: { remove(value) { this.removed = value; } } };
   const clone = {
     style: {}, clientWidth: 860, scrollWidth: 860, offsetWidth: 860,
-    querySelectorAll: (selector) => selector === ".data-table-wrap, .chart-host" ? [table] : [],
+    querySelectorAll: (selector) => ({
+      ".data-table-wrap, .chart-host": [table],
+      ".data-table.sticky-first": [sticky],
+      ".data-table th, .data-table td": [cell],
+      ".viz-footer": [footer]
+    })[selector] || [],
     remove() { removed = true; }
   };
   const size = { textContent: "" };
@@ -72,8 +80,13 @@ async function testHtmlExport() {
     await downloadPng();
     assert.equal(captured.element, clone);
     assert.equal(captured.options.scale, 2);
+    assert.equal(captured.options.foreignObjectRendering, true);
     assert.equal(table.style.maxHeight, "none");
     assert.equal(table.style.overflow, "visible");
+    assert.equal(sticky.classList.removed, "sticky-first");
+    assert.equal(cell.style.position, "static");
+    assert.equal(footer.style.lineHeight, "1.4");
+    assert.equal(clone.style.left, "0");
     assert.match(size.textContent, /1592 × 900/);
     assert.equal(removed, true);
   }

@@ -3470,7 +3470,10 @@
     const clone = stage.cloneNode(true);
     clone.querySelectorAll(".table-search, .table-pagination, .chart-tooltip").forEach((element) => element.remove());
     clone.querySelectorAll(".data-table-wrap, .chart-host").forEach((element) => { element.style.maxHeight = "none"; element.style.overflow = "visible"; });
-    Object.assign(clone.style, { position: "absolute", left: "-100000px", top: "0", width: `${settings.chartWidth + settings.margin * 2}px`, maxWidth: "none", boxSizing: "border-box", padding: `${settings.margin}px` });
+    clone.querySelectorAll(".data-table.sticky-first").forEach((element) => element.classList.remove("sticky-first"));
+    clone.querySelectorAll(".data-table th, .data-table td").forEach((element) => { element.style.position = "static"; });
+    clone.querySelectorAll(".viz-footer").forEach((element) => { element.style.lineHeight = "1.4"; });
+    Object.assign(clone.style, { position: "fixed", left: "0", top: "0", zIndex: "-1", pointerEvents: "none", width: `${settings.chartWidth + settings.margin * 2}px`, maxWidth: "none", boxSizing: "border-box", padding: `${settings.margin}px` });
     document.body.appendChild(clone);
     try {
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -3486,7 +3489,7 @@
       const requiredWidth = clone.scrollWidth > clone.clientWidth ? clone.scrollWidth + settings.margin : clone.offsetWidth;
       clone.style.width = `${requiredWidth}px`;
       const canvas = await window.html2canvas(clone, {
-        scale: settings.scale, useCORS: true, logging: false,
+        scale: settings.scale, useCORS: true, logging: false, foreignObjectRendering: true,
         backgroundColor: state.style.dark ? "#161819" : state.style.background,
         onclone: (documentCopy, root) => {
           const convert = (value) => {
