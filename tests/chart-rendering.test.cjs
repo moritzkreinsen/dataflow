@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}) }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -240,4 +240,22 @@ assert.match(styledTable, /align-right/);
 assert.match(styledTable, /--column-text:#123456/);
 assert.match(styledTable, /--row-highlight:#aabbcc/);
 assert.equal((styledTable.match(/class="highlight-match"/g) || []).length, 1);
+Object.assign(state, mergeDefaults({}), { language: "en" });
+Object.assign(state.chart, { type: "line", x: "Date", y: "Estimate", group: "", xScaleMode: "date", showSymbols: true });
+state.data.columns = ["Date", "Estimate"];
+state.data.rows = [{ Date: "2024-01-11", Estimate: 3 }, { Date: "2024-01-01", Estimate: 1 }, { Date: "2024-01-03", Estimate: 2 }];
+assert.equal(context.chartTest.dateValue("2023-02-29"), null);
+assert.notEqual(context.chartTest.dateValue("2024-02-29"), null);
+const dated = context.chartTest.temporalData(groupedData());
+assert.deepEqual(Array.from(dated.xValues), ["2024-01-01", "2024-01-03", "2024-01-11"]);
+const positions = dated.xValues.map((_, i) => context.chartTest.xPosition(dated.xValues, i, { x: 0, w: 124 }));
+assert.equal(positions[1] - positions[0], 20);
+assert.equal(positions[2] - positions[1], 80);
+for (const smallMultiples of [false, true]) for (const axisScale of ["linear", "log"]) {
+  Object.assign(state.chart, { smallMultiples, axisScale });
+  assert.match(renderChart(), /<svg/);
+  assert.doesNotMatch(renderChart(), /(?:NaN|Infinity|undefined)/);
+}
+state.data.rows[0].Date = "2024-02-30";
+assert.match(renderChart(), /valid ISO dates/);
 console.log("Chart rendering regression tests passed.");

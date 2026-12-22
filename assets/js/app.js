@@ -83,6 +83,8 @@
   Object.assign(translations.en, { pngSettings: "PNG export", exportMargin: "Margin (px)", exportScale: "Scale factor", exportSize: "Output size" });
   Object.assign(translations.de, { htmlPngHint: "Die aktuelle gefilterte Tabellenseite wird vollständig exportiert. Externe Bilder benötigen eine CORS-Freigabe.", pngSizeAutomatic: "Wird beim Export ermittelt", pngExportError: "PNG-Export nicht möglich: " });
   Object.assign(translations.en, { htmlPngHint: "The current filtered table page is exported in full. External images require CORS permission.", pngSizeAutomatic: "Calculated during export", pngExportError: "PNG export failed: " });
+  Object.assign(translations.de, { xScaleMode: "X-Achse", categoricalAxis: "Kategorien", dateAxis: "Datum (JJJJ-MM-TT)", invalidDateAxis: "Alle X-Werte müssen gültige ISO-Daten im Format JJJJ-MM-TT sein." });
+  Object.assign(translations.en, { xScaleMode: "X axis", categoricalAxis: "Categories", dateAxis: "Date (YYYY-MM-DD)", invalidDateAxis: "All X values must be valid ISO dates in YYYY-MM-DD format." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -422,6 +424,7 @@
       y: "Umsatz",
       y2: "",
       seriesLayout: "long",
+      xScaleMode: "category",
       seriesColumns: [],
       scatterGroup: "",
       scatterSize: "",
@@ -1101,7 +1104,7 @@
       ? `<div class="table-columns"><span class="hint">${esc(t("seriesColumns"))}</span>${columns().filter(isNumericColumn).map((column) => `<label class="check-option"><input type="checkbox" data-series-column="${esc(column)}"${(state.chart.seriesColumns || []).includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</div>`
       : `<div class="field-row">${value}${group}</div>`;
     return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2>
-      ${category}${seriesChoice}${seriesFields}
+      ${category}${["line", "area"].includes(type) ? `<label>${esc(t("xScaleMode"))}<select data-bind="chart.xScaleMode">${option("category", t("categoricalAxis"), state.chart.xScaleMode)}${option("date", t("dateAxis"), state.chart.xScaleMode)}</select></label>` : ""}${seriesChoice}${seriesFields}
       <div class="field-row">${aggregation}${sorting}</div>
     </div>`;
   }
@@ -2066,6 +2069,7 @@
   }
 
   function chartDataProblem() {
+    if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date" && state.data.rows.some((row) => dateValue(row[state.chart.x]) === null)) return t("invalidDateAxis");
     const numericYTypes = ["bar", "barHorizontal", "line", "area", "dot", "pie", "waterfall", "cards", "heatmap", "seats"];
     const wide = ["bar", "barHorizontal", "line", "area", "dot", "heatmap"].includes(state.chart.type) && state.chart.seriesLayout === "wide";
     if (wide && !(state.chart.seriesColumns || []).some(isNumericColumn)) return t("chooseNumeric");
@@ -2179,8 +2183,31 @@
     return Array.from(new Set(items.map((item) => String(item))));
   }
 
+  function dateValue(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? "").trim());
+    if (!match) return null;
+    const date = new Date(0);
+    date.setUTCFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    date.setUTCHours(0, 0, 0, 0);
+    return date.getUTCFullYear() === Number(match[1]) && date.getUTCMonth() === Number(match[2]) - 1 && date.getUTCDate() === Number(match[3]) ? date.getTime() : null;
+  }
+
+  function temporalData(data) {
+    if (!["line", "area"].includes(state.chart.type) || state.chart.xScaleMode !== "date") return data;
+    const order = data.xValues.map((_, index) => index).sort((a, b) => dateValue(data.xValues[a]) - dateValue(data.xValues[b]));
+    return { xValues: order.map((index) => data.xValues[index]), groups: data.groups, matrix: data.matrix.map((series) => order.map((index) => series[index])) };
+  }
+
+  function xPosition(values, index, plot) {
+    if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date") {
+      const first = dateValue(values[0]), last = dateValue(values[values.length - 1]);
+      return first === last ? plot.x + plot.w / 2 : plot.x + 12 + (dateValue(values[index]) - first) / (last - first) * (plot.w - 24);
+    }
+    return plot.x + (index + 0.5) * plot.w / Math.max(1, values.length);
+  }
+
   function renderXYChart(type) {
-    const { xValues, groups, matrix } = groupedData();
+    const { xValues, groups, matrix } = temporalData(["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? logSeriesData() : groupedData());
     const width = Number(state.style.width) || 860;
     const height = Number(state.style.height) || 440;
     const pad = Number(state.style.chartPadding) || 34;
@@ -2273,7 +2300,7 @@
   }
 
   function renderLogLine() {
-    const { xValues, groups, matrix } = logSeriesData();
+    const { xValues, groups, matrix } = temporalData(logSeriesData());
     const values = matrix.flat().filter((value) => value !== null);
     const range = logAxisRange(values);
     if (!range) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
@@ -2297,7 +2324,7 @@
     const labels = [];
     const step = plot.w / Math.max(1, xValues.length);
     const body = groups.map((group, gi) => {
-      const points = transformed[gi].map((value, xi) => value === null ? null : [plot.x + (xi + 0.5) * step, plot.y + plot.h - value / (logMax - logMin) * plot.h, matrix[gi][xi]]);
+      const points = transformed[gi].map((value, xi) => value === null ? null : [xPosition(xValues, xi, plot), plot.y + plot.h - value / (logMax - logMin) * plot.h, matrix[gi][xi]]);
       const segments = [[]];
       points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
       const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
@@ -2348,11 +2375,14 @@
   function axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle) {
     const step = plot.w / Math.max(1, xValues.length);
     const stride = Math.max(1, Math.ceil(xValues.length / Math.max(2, Math.floor(plot.w / 64))));
+    const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
+    let previousTick = -Infinity;
     const categories = xValues.map((x, index) => {
-      if (index % stride && index !== xValues.length - 1) return "";
-      const cx = plot.x + step * index + step / 2;
+      const cx = xPosition(xValues, index, plot);
+      if (dated ? cx - previousTick < 72 : index % stride && index !== xValues.length - 1) return "";
+      previousTick = cx;
       const rotate = step < 54 ? ` transform="rotate(-35 ${cx} ${plot.y + plot.h + 24})" text-anchor="end"` : " text-anchor=\"middle\"";
-      return `<text x="${cx}" y="${plot.y + plot.h + 24}"${rotate} font-size="11" fill="${muted}">${esc(shorten(x, step < 54 ? 16 : 12))}</text>`;
+      return `<text x="${cx}" y="${plot.y + plot.h + 24}"${rotate} font-size="11" fill="${muted}">${esc(dated ? x : shorten(x, step < 54 ? 16 : 12))}</text>`;
     }).join("");
     const xTitle = xAxisTitle
       ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 48}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>`
@@ -2450,7 +2480,7 @@
     const lines = groups.map((group, gi) => {
       const points = matrix[gi].map((value, xi) => {
         if (value === null) return null;
-        const x = plot.x + step * (xi + 0.5);
+        const x = xPosition(xValues, xi, plot);
         const y = plot.y + plot.h - scaleRange(value, min, max, plot.h);
         return [x, y, value];
       });
@@ -2542,8 +2572,8 @@
         const found = entries.find((entry) => entry.x === x && entry.group === group);
         return found ? found.value : null;
       })) };
-    })() : logarithmic ? logSeriesData() : groupedData();
-    const { xValues, groups, matrix } = data;
+    })() : logarithmic || (["line", "area"].includes(state.chart.type) && state.chart.seriesLayout === "long") ? logSeriesData() : groupedData();
+    const { xValues, groups, matrix } = temporalData(data);
     const width = Number(state.style.width) || 860;
     const columnsCount = Math.max(1, Math.min(4, Math.floor(Number(state.chart.multipleColumns) || 2), groups.length || 1));
     const rows = Math.ceil(groups.length / columnsCount);
@@ -2600,7 +2630,7 @@
       } else {
         const step = inner.w / Math.max(1, xValues.length);
         const zero = logarithmic ? inner.y + inner.h : inner.y + inner.h - scaleRange(0, min, max, inner.h);
-        const points = values.map((value, index) => value === null ? null : [inner.x + (index + 0.5) * step, inner.y + inner.h - (logarithmic ? scaleRange(Math.log10(value), Math.log10(min), Math.log10(max), inner.h) : scaleRange(value, min, max, inner.h)), value]);
+        const points = values.map((value, index) => value === null ? null : [xPosition(xValues, index, inner), inner.y + inner.h - (logarithmic ? scaleRange(Math.log10(value), Math.log10(min), Math.log10(max), inner.h) : scaleRange(value, min, max, inner.h)), value]);
         if (state.chart.type === "bar") marks = points.map((point, index) => point ? `<rect x="${point[0] - step * 0.3}" y="${Math.min(zero, point[1])}" width="${Math.max(1, step * 0.6)}" height="${Math.abs(zero - point[1])}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></rect>` : "").join("");
         else {
           const segments = [[]];
@@ -2611,7 +2641,14 @@
         }
         if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg);
         const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
-        const ticks = xValues.map((value, index) => index % stride ? "" : `<text x="${inner.x + (index + 0.5) * step}" y="${inner.y + inner.h + 16}" text-anchor="middle" font-size="10" fill="${fg}">${esc(shorten(value, 8))}</text>`).join("");
+        let lastTick = -Infinity;
+        const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
+        const ticks = xValues.map((value, index) => {
+          const x = xPosition(xValues, index, inner);
+          if (dated ? x - lastTick < 64 : index % stride) return "";
+          lastTick = x;
+          return `<text x="${x}" y="${inner.y + inner.h + 16}" text-anchor="middle" font-size="${dated ? 9 : 10}" fill="${fg}">${esc(dated ? value : shorten(value, 8))}</text>`;
+        }).join("");
         const grid = logarithmic ? Array.from({ length: 5 }, (_, i) => {
           const ratio = i / 4, y = inner.y + inner.h * (1 - ratio);
           const value = 10 ** (Math.log10(min) + (Math.log10(max) - Math.log10(min)) * ratio);
