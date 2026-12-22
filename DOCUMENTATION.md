@@ -55,6 +55,11 @@ missing comparison values remain absent. The feature is unavailable when
 grouping, stacking, small multiples, multiple value columns, or count
 aggregation is used.
 
+Unstacked columns and horizontal bars can instead be shown as lollipop
+charts. Each point is connected to the zero baseline, including for negative
+values. Multiple groups remain supported; stacking and background comparisons
+are not combined with this style.
+
 Scatter plots can color points by a group and optionally represent a
 non-negative numeric variable by bubble size. Rows without both coordinates
 are omitted, rather than being plotted as zero. A missing bubble-size value

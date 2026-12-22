@@ -312,4 +312,15 @@ assert.match(renderChart(), /sum or average/);
 state.chart.aggregate = "sum";
 state.chart.stacked = true;
 assert.doesNotMatch(renderChart(), /class="background-comparison"/);
+state.chart.stacked = false;
+state.chart.lollipop = true;
+for (const type of ["bar", "barHorizontal"]) {
+  state.chart.type = type;
+  const result = renderChart();
+  assert.equal((result.match(/class="lollipop-dot"/g) || []).length, 3);
+  assert.equal((result.match(/class="lollipop-stem"/g) || []).length, 3);
+  assert.doesNotMatch(result, /class="background-comparison"|NaN|Infinity|undefined/);
+}
+state.chart.stacked = true;
+assert.doesNotMatch(renderChart(), /class="lollipop-dot"/);
 console.log("Chart rendering regression tests passed.");
