@@ -91,6 +91,8 @@
   Object.assign(translations.en, { scatterTrend: "Linear trend line", trendNone: "None", trendOverall: "All data", trendGroups: "Per group", trendLogError: "Linear trend lines require linear axes.", trendLabel: "Linear regression", trendSlope: "Slope", trendInsufficient: "A trend line requires at least two points with different X values." });
   Object.assign(translations.de, { backgroundComparison: "Vergleich im Hintergrund", backgroundComparisonHint: "Für eine einzelne Datenreihe ohne Stapelung; fehlende Vergleichswerte bleiben leer.", backgroundComparisonError: "Für den Hintergrund eine andere numerische Spalte und Summe oder Durchschnitt wählen." });
   Object.assign(translations.en, { backgroundComparison: "Background comparison", backgroundComparisonHint: "For a single, unstacked series; missing comparison values remain empty.", backgroundComparisonError: "Choose a different numeric background column and sum or average aggregation." });
+  Object.assign(translations.de, { lollipop: "Punktbalken (Lollipop)" });
+  Object.assign(translations.en, { lollipop: "Lollipop bars" });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -378,6 +380,8 @@
     add(de ? "Messwerte und Zielwerte" : "Measurements and targets", de ? "Fiktiver Vergleich beobachteter Werte mit Zielwerten." : "Fictional observed values compared with targets.", [category, first, second], pairs, { type: "bullet", x: category, y: first, y2: second, showLabels: true });
     const observed = de ? "Istwert" : "Actual", target = de ? "Zielwert" : "Target";
     add(de ? "Ergebnisse im Vergleich zum Ziel" : "Results compared with targets", de ? "Fiktive Jahreswerte: die hellen Hintergrundbalken zeigen die Zielwerte." : "Fictional annual results; lighter background bars show targets.", [category, observed, target], names.map((name, i) => ({ [category]: name, [observed]: [68, 51, 82, 44][i], [target]: [80, 65, 75, 60][i] })), { type: "barHorizontal", x: category, y: observed, group: "", backgroundColumn: target, showLegend: true, showLabels: true });
+    const change = de ? "Veränderung" : "Change";
+    add(de ? "Veränderung nach Region" : "Change by region", de ? "Fiktive Veränderung gegenüber dem Vorjahr in Prozentpunkten." : "Fictional year-on-year change in percentage points.", [category, change], names.map((name, i) => ({ [category]: name, [change]: [-4.5, 2.8, 6.2, -1.4][i] })), { type: "barHorizontal", x: category, y: change, group: "", lollipop: true, showLabels: true, valueSuffix: " pp" });
     const party = de ? "Fraktion" : "Party", seats = de ? "Sitze" : "Seats";
     add(de ? "Sitzverteilung im Parlament" : "Parliamentary seat distribution", de ? "Fiktive Sitzverteilung mit 200 Sitzen." : "Fictional distribution of 200 parliamentary seats.", [party, seats], [72, 55, 34, 21, 12, 6].map((value, i) => ({ [party]: `${de ? "Liste" : "List"} ${String.fromCharCode(65 + i)}`, [seats]: value })), { type: "seats", x: party, y: seats, showLegend: true });
     const year = de ? "Jahr" : "Year", population = de ? "Bevölkerung" : "Population", region = de ? "Region" : "Region";
@@ -441,6 +445,7 @@
       scatterSize: "",
       scatterTrend: "none",
       backgroundColumn: "",
+      lollipop: false,
       scatterXScale: "linear",
       scatterYScale: "linear",
       scatterXMin: "",
@@ -1178,6 +1183,7 @@
     }
     if (type === "bar" && !state.chart.smallMultiples) controls.push(toggle("chart.horizontal", t("horizontalBars")));
     if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples) controls.push(toggle("chart.stacked", t("stackSeries")), toggle("chart.stackedPercent", t("stackPercent")));
+    if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples && !state.chart.stacked && !state.chart.stackedPercent) controls.push(toggle("chart.lollipop", t("lollipop")));
     if ((["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type) && !(state.chart.smallMultiples && ["bar", "barHorizontal", "line", "area"].includes(type))) || (type === "pie" && state.chart.smallMultiples) || (type === "scatter" && state.chart.scatterGroup)) controls.push(toggle("chart.showLegend", t("showLegend")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showGrid", t("showGrid")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showLabels", t("showValues")));
@@ -1466,6 +1472,7 @@
           input.dataset.bind === "chart.group" ||
           input.dataset.bind === "chart.stacked" ||
           input.dataset.bind === "chart.stackedPercent" ||
+          input.dataset.bind === "chart.lollipop" ||
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.axisScale" ||
           input.dataset.bind === "chart.scatterGroup" ||
@@ -2208,7 +2215,7 @@
   }
 
   function backgroundComparisonAvailable() {
-    return ["bar", "barHorizontal"].includes(state.chart.type) && state.chart.seriesLayout === "long" && !state.chart.group && !state.chart.smallMultiples && !state.chart.stacked && !state.chart.stackedPercent;
+    return ["bar", "barHorizontal"].includes(state.chart.type) && state.chart.seriesLayout === "long" && !state.chart.group && !state.chart.smallMultiples && !state.chart.stacked && !state.chart.stackedPercent && !state.chart.lollipop;
   }
 
   function backgroundComparisonEnabled() {
@@ -2340,6 +2347,9 @@
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
     const horizontal = type === "barHorizontal" || (type === "bar" && state.chart.horizontal);
     const grid = state.chart.showGrid ? gridLinesRange(plot, min, max, fg, horizontal ? "x" : "y") : "";
+    const showZero = ["bar", "barHorizontal"].includes(type) && state.chart.lollipop && !isStackedSeries();
+    const zero = horizontal ? plot.x + scaleRange(0, min, max, plot.w) : plot.y + plot.h - scaleRange(0, min, max, plot.h);
+    const zeroLine = !showZero ? "" : horizontal ? `<line x1="${zero}" x2="${zero}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.45"/>` : `<line x1="${plot.x}" x2="${plot.x + plot.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.45"/>`;
 
     let body = "";
     if (type === "bar") body = state.chart.horizontal ? horizontalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked) : verticalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked);
@@ -2348,7 +2358,7 @@
     if (hasBackground) body = backgroundBars(xValues, backgroundValues, plot, min, max, colors[1 % colors.length], horizontal) + body;
 
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
-      ${grid}
+      ${grid}${zeroLine}
       ${horizontal ? horizontalAxisTitles(plot, fg, xAxisTitle, yAxisTitle) : axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle)}
       ${body}
       ${hasBackground ? legend([state.chart.y, state.chart.backgroundColumn], colors, width, height, fg) : legend(groups, colors, width, height, fg)}
@@ -2525,6 +2535,7 @@
   function verticalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent) {
     const step = plot.w / Math.max(1, xValues.length);
     const gap = Math.min(18, step * 0.22);
+    const lollipop = state.chart.lollipop && !state.chart.smallMultiples && !isStackedSeries();
     let out = "";
     const labels = [];
     xValues.forEach((_, xi) => {
@@ -2543,10 +2554,11 @@
         const barW = stacked ? step - gap : (step - gap) / groups.length;
         const x = plot.x + step * xi + gap / 2 + (stacked ? 0 : gi * barW) + (backgroundComparisonEnabled() ? barW * 0.22 : 0);
         const y = Math.min(startY, endY);
-        out += `<rect x="${x}" y="${y}" width="${Math.max(1, barW * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(value)}</title></rect>`;
+        const title = `${esc(group)}: ${format(value)}`;
+        out += lollipop ? `<line class="lollipop-stem" x1="${x + barW / 2}" y1="${startY}" x2="${x + barW / 2}" y2="${endY}" stroke="${colors[gi % colors.length]}" stroke-width="2"/><circle class="lollipop-dot" cx="${x + barW / 2}" cy="${endY}" r="${Math.max(2, Math.min(6, barW * 0.32))}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : `<rect x="${x}" y="${y}" width="${Math.max(1, barW * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
         if (state.chart.showLabels) {
-          const inside = h >= 22;
-          const labelY = inside ? y + Math.min(h - 6, h / 2 + 4) : Math.max(plot.y + 11, y - 4);
+          const inside = !lollipop && h >= 22;
+          const labelY = lollipop ? endY + (value < 0 ? 17 : -9) : inside ? y + Math.min(h - 6, h / 2 + 4) : Math.max(plot.y + 11, y - 4);
           labels.push({ x: x + barW * (backgroundComparisonEnabled() ? 0.28 : 0.5), y: labelY, text: percent ? `${format(value)} %` : format(value), offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
         }
       });
@@ -2556,6 +2568,7 @@
 
   function horizontalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent) {
     const step = plot.h / Math.max(1, xValues.length);
+    const lollipop = state.chart.lollipop && !state.chart.smallMultiples && !isStackedSeries();
     const labels = [];
     const bars = xValues.map((category, index) => {
       const stacked = isStackedSeries();
@@ -2573,7 +2586,8 @@
         const end = plot.x + scaleRange(to, min, max, plot.w);
         const y = plot.y + index * step + 3 + (stacked ? 0 : gi * groupHeight) + (backgroundComparisonEnabled() ? groupHeight * 0.22 : 0);
         if (state.chart.showLabels) labels.push({ x: stacked ? (start + end) / 2 : end + (value < 0 ? -18 : 18), y: y + groupHeight * (backgroundComparisonEnabled() ? 0.28 : 0.5) + 4, text: percent ? `${format(value)} %` : format(value), offsets: [[0, 0], [0, -12], [0, 12]] });
-        return `<rect x="${Math.min(start, end)}" y="${y}" width="${Math.abs(end - start)}" height="${Math.max(1, groupHeight * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${esc(category)} / ${esc(group)}: ${format(value)}${percent ? " %" : ""}</title></rect>`;
+        const title = `${esc(category)} / ${esc(group)}: ${format(value)}${percent ? " %" : ""}`;
+        return lollipop ? `<line class="lollipop-stem" x1="${start}" y1="${y + groupHeight / 2}" x2="${end}" y2="${y + groupHeight / 2}" stroke="${colors[gi % colors.length]}" stroke-width="2"/><circle class="lollipop-dot" cx="${end}" cy="${y + groupHeight / 2}" r="${Math.max(2, Math.min(6, groupHeight * 0.32))}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : `<rect x="${Math.min(start, end)}" y="${y}" width="${Math.abs(end - start)}" height="${Math.max(1, groupHeight * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
       }).join("");
     }).join("");
     return bars + labelLayer(labels, plot, fg);
