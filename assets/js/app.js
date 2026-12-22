@@ -87,6 +87,8 @@
   Object.assign(translations.en, { xScaleMode: "X axis", categoricalAxis: "Categories", dateAxis: "Date (YYYY-MM-DD)", invalidDateAxis: "All X values must be valid ISO dates in YYYY-MM-DD format." });
   Object.assign(translations.de, { confidenceBand: "Konfidenzintervall", confidenceLower: "Untere Grenze", confidenceUpper: "Obere Grenze", invalidConfidence: "Für das Konfidenzintervall zwei unterschiedliche Grenzspalten wählen. Je Datum und Gruppe ist höchstens eine vollständige Zeile zulässig; es muss Untergrenze ≤ Wert ≤ Obergrenze gelten." });
   Object.assign(translations.en, { confidenceBand: "Confidence interval", confidenceLower: "Lower bound", confidenceUpper: "Upper bound", invalidConfidence: "Choose two different interval columns. Each date and group may have at most one complete row, and lower bound ≤ value ≤ upper bound must hold." });
+  Object.assign(translations.de, { scatterTrend: "Lineare Trendlinie", trendNone: "Keine", trendOverall: "Alle Daten", trendGroups: "Je Gruppe", trendLogError: "Lineare Trendlinien sind nur mit linearen Achsen verfügbar.", trendLabel: "Lineare Regression", trendSlope: "Steigung", trendInsufficient: "Für eine Trendlinie werden mindestens zwei Punkte mit verschiedenen X-Werten benötigt." });
+  Object.assign(translations.en, { scatterTrend: "Linear trend line", trendNone: "None", trendOverall: "All data", trendGroups: "Per group", trendLogError: "Linear trend lines require linear axes.", trendLabel: "Linear regression", trendSlope: "Slope", trendInsufficient: "A trend line requires at least two points with different X values." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -386,6 +388,7 @@
     const spending = de ? "Ausgaben" : "Spending", coverage = de ? "Versorgung" : "Coverage", sample = de ? "Stichprobe" : "Sample", location = de ? "Standort" : "Site";
     const bubbleRows = [[120, 63, 180, 0], [180, 69, 300, 0], [230, 72, 450, 0], [150, 66, 240, 1], [260, 77, 560, 1], [320, 82, 360, 1], [200, 68, 210, 2], [290, 76, 630, 2], [380, 85, 480, 2]].map(([x, y, size, groupIndex], i) => ({ [location]: `${de ? "Standort" : "Site"} ${i + 1}`, [spending]: x, [coverage]: y, [sample]: size, [region]: names[groupIndex] }));
     add(de ? "Versorgung nach Ausgaben und Region" : "Coverage by spending and region", de ? "Fiktive Standorte; die Blasengröße zeigt die Stichprobengröße." : "Fictional sites; bubble area reflects sample size.", [location, spending, coverage, sample, region], bubbleRows, { type: "scatter", x: spending, y: coverage, label: location, scatterGroup: region, scatterSize: sample, showLegend: true, xAxisLabelMode: "column", yAxisLabelMode: "column" });
+    add(de ? "Zusammenhang von Ausgaben und Versorgung" : "Relationship between spending and coverage", de ? "Fiktive Standorte mit separaten linearen Trendlinien nach Region." : "Fictional sites with separate linear trend lines by region.", [location, spending, coverage, region], bubbleRows, { type: "scatter", x: spending, y: coverage, label: location, scatterGroup: region, scatterTrend: "groups", showLegend: true, xAxisLabelMode: "column", yAxisLabelMode: "column" });
     add(de ? "Messwerte im Überblick" : "Measurements overview", de ? "Fiktive tabellarische Beobachtungen." : "Fictional tabular observations.", [category, first, second], pairs, { type: "table" });
     const country = de ? "Land" : "Country", code = de ? "Code" : "Code", trend = de ? "Indexverlauf" : "Index trend", cohort = de ? "Kohorte" : "Cohort";
     const tableRows = (de ? ["Deutschland", "Frankreich", "Japan", "Kanada"] : ["Germany", "France", "Japan", "Canada"]).map((name, i) => ({ [country]: name, [code]: ["DE", "FR", "JP", "CA"][i], [trend]: ["78;82;87;91;95", "70;74;75;80;86", "81;80;85;89;93", "73;76;82;85;90"][i], [cohort]: i % 2 ? "B" : "A" }));
@@ -432,6 +435,7 @@
       seriesColumns: [],
       scatterGroup: "",
       scatterSize: "",
+      scatterTrend: "none",
       scatterXScale: "linear",
       scatterYScale: "linear",
       scatterXMin: "",
@@ -1077,7 +1081,7 @@
       </div>`;
     }
     if (type === "scatter") {
-      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${numericX}${value}</div><div class="field-row">${label}<label>${esc(t("scatterGroup"))}<select data-bind="chart.scatterGroup"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.scatterGroup, false)}</select></label></div><label>${esc(t("scatterSize"))}<select data-bind="chart.scatterSize"><option value="">${esc(t("uniform"))}</option>${columnOptions(state.chart.scatterSize, true)}</select></label></div>`;
+      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${numericX}${value}</div><div class="field-row">${label}<label>${esc(t("scatterGroup"))}<select data-bind="chart.scatterGroup"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.scatterGroup, false)}</select></label></div><label>${esc(t("scatterSize"))}<select data-bind="chart.scatterSize"><option value="">${esc(t("uniform"))}</option>${columnOptions(state.chart.scatterSize, true)}</select></label><label>${esc(t("scatterTrend"))}<select data-bind="chart.scatterTrend">${option("none", t("trendNone"), state.chart.scatterTrend)}${option("overall", t("trendOverall"), state.chart.scatterTrend)}${state.chart.scatterGroup ? option("groups", t("trendGroups"), state.chart.scatterTrend) : ""}</select></label></div>`;
     }
     if (["interval", "arrow", "bullet"].includes(type)) {
       const comparisonAggregation = `<label>${esc(t("aggregation"))}<select data-bind="chart.aggregate">${option("sum", t("sum"), state.chart.aggregate)}${option("avg", t("average"), state.chart.aggregate)}</select></label>`;
@@ -1441,6 +1445,7 @@
           state.style.font = googleFontFamily(value) || state.style.font;
         }
         if (input.dataset.bind === "chart.mapMode") normalizeChartColumns();
+        if (input.dataset.bind === "chart.scatterGroup" && !value && state.chart.scatterTrend === "groups") state.chart.scatterTrend = "overall";
         if (input.dataset.bind === "chart.seriesLayout" && value === "wide" && !state.chart.seriesColumns.length) {
           state.chart.seriesColumns = columns().filter((column) => column !== state.chart.x && isNumericColumn(column)).slice(0, 3);
         }
@@ -2098,6 +2103,9 @@
       }
       const points = scatterRows();
       if (!points.length) return t("scatterNoPoints");
+      if (state.chart.scatterTrend !== "none" && (state.chart.scatterXScale === "log" || state.chart.scatterYScale === "log")) return t("trendLogError");
+      if (state.chart.scatterTrend !== "none" && !scatterRegressions(points).length) return t("trendInsufficient");
+      if (state.chart.scatterTrend === "groups" && state.chart.scatterGroup && scatterRegressions(points).length !== unique(points.map((point) => point.group)).length) return t("trendInsufficient");
       if (points.some((point) => point.size !== null && point.size < 0)) return t("scatterInvalidSize");
       if (!scatterAxisRange(points.map((point) => point.x), "X") || !scatterAxisRange(points.map((point) => point.y), "Y")) return state.chart.scatterXScale === "log" || state.chart.scatterYScale === "log" ? t("invalidLog") : t("invalidRange");
     }
@@ -3042,6 +3050,27 @@
     }).filter(Boolean);
   }
 
+  function scatterRegressions(rows) {
+    const grouped = state.chart.scatterTrend === "groups" && state.chart.scatterGroup;
+    const groups = grouped ? unique(rows.map((row) => row.group)) : [""];
+    return groups.map((group) => {
+      const points = grouped ? rows.filter((row) => row.group === group) : rows;
+      if (points.length < 2) return null;
+      const minX = Math.min(...points.map((point) => point.x));
+      const maxX = Math.max(...points.map((point) => point.x));
+      if (minX === maxX) return null;
+      const meanX = points.reduce((sum, point) => sum + point.x / points.length, 0);
+      const meanY = points.reduce((sum, point) => sum + point.y / points.length, 0);
+      const xx = points.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0);
+      const xy = points.reduce((sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0);
+      const yy = points.reduce((sum, point) => sum + (point.y - meanY) ** 2, 0);
+      if (!Number.isFinite(xx) || !Number.isFinite(xy) || xx <= 0) return null;
+      const slope = xy / xx;
+      const r2 = yy > 0 && Number.isFinite(yy) ? Math.min(1, (xy / Math.sqrt(xx) / Math.sqrt(yy)) ** 2) : null;
+      return Number.isFinite(slope) ? { group, count: points.length, meanX, meanY, slope, minX, maxX, r2 } : null;
+    }).filter(Boolean);
+  }
+
   function scatterAxisRange(values, axis) {
     const logarithmic = state.chart[`scatter${axis}Scale`] === "log";
     if (!values.length || values.some((value) => !Number.isFinite(value) || (logarithmic && value <= 0))) return null;
@@ -3101,6 +3130,22 @@
     const xAxisTitle = axisTitle("x");
     const yAxisTitle = axisTitle("y");
     const labels = [];
+    const trends = state.chart.scatterTrend === "none" ? "" : scatterRegressions(rows).map((line) => {
+      const predict = (x) => line.meanY + line.slope * (x - line.meanX);
+      let left = line.minX, right = line.maxX;
+      if (line.slope) {
+        const crossings = [(minY - line.meanY) / line.slope + line.meanX, (maxY - line.meanY) / line.slope + line.meanX].sort((a, b) => a - b);
+        left = Math.max(left, crossings[0]);
+        right = Math.min(right, crossings[1]);
+      }
+      if (left > right) return "";
+      const x1 = plot.x + scaleRange(left, minX, maxX, plot.w), x2 = plot.x + scaleRange(right, minX, maxX, plot.w);
+      const y1 = plot.y + plot.h - scaleRange(predict(left), minY, maxY, plot.h), y2 = plot.y + plot.h - scaleRange(predict(right), minY, maxY, plot.h);
+      const color = state.chart.scatterTrend === "groups" && state.chart.scatterGroup ? colors[groups.indexOf(line.group) % colors.length] : fg;
+      const slopeText = new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumSignificantDigits: 4 }).format(line.slope);
+      const title = `${t("trendLabel")}${line.group ? ` (${line.group})` : ""}; n=${line.count}; ${t("trendSlope")}: ${slopeText}${line.r2 === null ? "" : `; R²=${line.r2.toFixed(3)}`}`;
+      return `<line class="scatter-trend" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="2" stroke-dasharray="6 4"><title>${esc(title)}</title></line>`;
+    }).join("");
     const points = rows.map((row) => {
       const x = plot.x + scaleRange(tx(row.x), tx(minX), tx(maxX), plot.w);
       const y = plot.y + plot.h - scaleRange(ty(row.y), ty(minY), ty(maxY), plot.h);
@@ -3122,7 +3167,7 @@
       <line x1="${plot.x}" y1="${plot.y}" x2="${plot.x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       ${xAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 42}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
       ${yAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>` : ""}
-      ${points}${labelLayer(labels, plot, fg)}${showLegend ? legend(groups, colors, width, height, fg) : ""}
+      ${trends}${points}${labelLayer(labels, plot, fg)}${showLegend ? legend(groups, colors, width, height, fg) : ""}
     </svg>`;
   }
 
