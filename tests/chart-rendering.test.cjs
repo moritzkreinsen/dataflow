@@ -179,6 +179,29 @@ assert.match(annotated, /Peak &lt;script&gt;/);
 assert.doesNotMatch(annotated, /<script>/);
 assert.match(annotated, /fill="#123456"/);
 assert.ok(annotated.indexOf("Peak") < annotated.lastIndexOf("</svg>"));
+state.data.columns = ["Site", "X", "Y", "Size", "Group"];
+state.data.rows = [
+  { Site: "A", X: 0, Y: 10, Size: 25, Group: "North" },
+  { Site: "B", X: 4, Y: 12, Size: 100, Group: "North" },
+  { Site: "C", X: 8, Y: 20, Size: 36, Group: "South" },
+  { Site: "Missing X", X: "", Y: 10, Size: 20, Group: "South" },
+  { Site: "Missing Y", X: 3, Y: "", Size: 40, Group: "North" }
+];
+Object.assign(state.chart, { type: "scatter", x: "X", y: "Y", label: "Site", scatterGroup: "Group", scatterSize: "Size", showLegend: true, showGrid: true, showLabels: false, annotations: [] });
+const scatter = renderChart();
+assert.equal((scatter.match(/<circle /g) || []).length, 3);
+assert.match(scatter, /A: 0 \/ 10 \(North\)/);
+assert.doesNotMatch(scatter, /Missing X|Missing Y|NaN|Infinity/);
+assert.match(scatter, /North/);
+assert.match(scatter, /South/);
+assert.match(scatter, /r="18"/);
+assert.ok((scatter.match(/<line /g) || []).length >= 10);
+state.data.rows[0].Size = -1;
+assert.match(renderChart(), /empty-state/);
+state.data.rows[0].Size = 25;
+state.chart.scatterGroup = "";
+const ungroupedScatter = renderChart();
+assert.equal(new Set([...ungroupedScatter.matchAll(/<circle[^>]* fill="([^"]+)"/g)].map((match) => match[1])).size, 1);
 state.data.columns = ["Place", "Country", "Trend", "Category", "Photo"];
 state.data.rows = [
   { Place: "North", Country: "DE", Trend: "1;3;2;8", Category: "A", Photo: "https://example.org/a.png" },

@@ -47,6 +47,11 @@ arrows, bullet bars, seat distributions, heatmaps, and metric cards. Depending o
 sorting, grouping, stacked and 100% stacked series, smoothed lines, markers,
 legends, grids, values, and a second Y-axis.
 
+Scatter plots can color points by a group and optionally represent a
+non-negative numeric variable by bubble size. Rows without both coordinates
+are omitted, rather than being plotted as zero. A missing bubble-size value
+uses the standard point size.
+
 For columns, bars, lines, areas, dot plots, and heatmaps, data can be supplied
 either as one numeric value plus a group column or as multiple numeric series
 in separate columns. In wide-format data, duplicate categories are aggregated;

@@ -71,6 +71,8 @@
   Object.assign(translations.en, { columnColors: "Custom column colors", rowHighlight: "Highlight rows", rowMatchColumn: "Condition column", rowMatchValue: "Value equals", rowHighlightColor: "Row color", noHighlight: "No highlighting" });
   Object.assign(translations.de, { paletteContrast: "Kontrastreich (24 Farben)", paletteShades: "Abstufungen", paletteBase: "Basisfarbe", paletteHint: "Bei vielen Kategorien sind Farben allein nicht immer eindeutig unterscheidbar." });
   Object.assign(translations.en, { paletteContrast: "High contrast (24 colors)", paletteShades: "Shades", paletteBase: "Base color", paletteHint: "With many categories, colors alone are not always easy to distinguish." });
+  Object.assign(translations.de, { scatterGroup: "Farbe nach Gruppe", scatterSize: "Blasengröße nach Wert", scatterNoPoints: "Keine Zeile mit zwei gültigen Zahlen gefunden.", scatterInvalidSize: "Blasengrößen müssen nichtnegative Zahlen sein." });
+  Object.assign(translations.en, { scatterGroup: "Color by group", scatterSize: "Bubble size by value", scatterNoPoints: "No row contains two valid numbers.", scatterInvalidSize: "Bubble sizes must be non-negative numbers." });
   Object.assign(translations.de, { downloadTikz: "TikZ herunterladen", copyTikz: "TikZ kopieren", tikzCaption: "Caption und Label als Platzhalter einfügen", tikzHint: "Benötigt die LaTeX-Pakete tikz und graphicx. Nicht unterstützte Schriftzeichen erscheinen als Unicode-Code. Externe Bilder benötigen eine CORS-Freigabe und werden vereinfacht dargestellt.", tikzError: "TikZ-Export nicht möglich: " });
   Object.assign(translations.en, { downloadTikz: "Download TikZ", copyTikz: "Copy TikZ", tikzCaption: "Include placeholder caption and label", tikzHint: "Requires the LaTeX packages tikz and graphicx. Unsupported characters are shown as Unicode codes. External images require CORS permission and are simplified.", tikzError: "TikZ export failed: " });
 
@@ -369,6 +371,9 @@
     add(de ? "Umfrageergebnisse nach Region" : "Survey responses by region", de ? "Fiktive Antworten je 100 Befragte." : "Fictional responses per 100 respondents.", [region, response, percent], responseRows, { type: "pie", x: response, y: percent, group: region, smallMultiples: true, multipleColumns: 3, donut: true, showLegend: true });
     add(de ? "Umfrageergebnis" : "Survey responses", de ? "Fiktive Antwortverteilung einer Region." : "Fictional response distribution in one region.", [response, percent], responseRows.slice(0, 3), { type: "pie", x: response, y: percent, donut: false });
     add(de ? "Bildung und Einkommen" : "Education and income", de ? "Fiktive Beobachtungen zu Bildungsjahren und Einkommen." : "Fictional observations of years of education and income.", [de ? "Bildungsjahre" : "Education years", de ? "Einkommen" : "Income"], [8, 10, 12, 14, 16, 18].map((value, i) => ({ [de ? "Bildungsjahre" : "Education years"]: value, [de ? "Einkommen" : "Income"]: [19, 24, 27, 38, 42, 51][i] })), { type: "scatter", x: de ? "Bildungsjahre" : "Education years", y: de ? "Einkommen" : "Income" });
+    const spending = de ? "Ausgaben" : "Spending", coverage = de ? "Versorgung" : "Coverage", sample = de ? "Stichprobe" : "Sample", location = de ? "Standort" : "Site";
+    const bubbleRows = [[120, 63, 180, 0], [180, 69, 300, 0], [230, 72, 450, 0], [150, 66, 240, 1], [260, 77, 560, 1], [320, 82, 360, 1], [200, 68, 210, 2], [290, 76, 630, 2], [380, 85, 480, 2]].map(([x, y, size, groupIndex], i) => ({ [location]: `${de ? "Standort" : "Site"} ${i + 1}`, [spending]: x, [coverage]: y, [sample]: size, [region]: names[groupIndex] }));
+    add(de ? "Versorgung nach Ausgaben und Region" : "Coverage by spending and region", de ? "Fiktive Standorte; die Blasengröße zeigt die Stichprobengröße." : "Fictional sites; bubble area reflects sample size.", [location, spending, coverage, sample, region], bubbleRows, { type: "scatter", x: spending, y: coverage, label: location, scatterGroup: region, scatterSize: sample, showLegend: true, xAxisLabelMode: "column", yAxisLabelMode: "column" });
     add(de ? "Messwerte im Überblick" : "Measurements overview", de ? "Fiktive tabellarische Beobachtungen." : "Fictional tabular observations.", [category, first, second], pairs, { type: "table" });
     const country = de ? "Land" : "Country", code = de ? "Code" : "Code", trend = de ? "Indexverlauf" : "Index trend", cohort = de ? "Kohorte" : "Cohort";
     const tableRows = (de ? ["Deutschland", "Frankreich", "Japan", "Kanada"] : ["Germany", "France", "Japan", "Canada"]).map((name, i) => ({ [country]: name, [code]: ["DE", "FR", "JP", "CA"][i], [trend]: ["78;82;87;91;95", "70;74;75;80;86", "81;80;85;89;93", "73;76;82;85;90"][i], [cohort]: i % 2 ? "B" : "A" }));
@@ -410,6 +415,8 @@
       y2: "",
       seriesLayout: "long",
       seriesColumns: [],
+      scatterGroup: "",
+      scatterSize: "",
       smallMultiples: false,
       multipleColumns: 2,
       multipleScale: "shared",
@@ -1047,7 +1054,7 @@
       </div>`;
     }
     if (type === "scatter") {
-      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${numericX}${value}</div><div class="field-row">${label}</div></div>`;
+      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${numericX}${value}</div><div class="field-row">${label}<label>${esc(t("scatterGroup"))}<select data-bind="chart.scatterGroup"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.scatterGroup, false)}</select></label></div><label>${esc(t("scatterSize"))}<select data-bind="chart.scatterSize"><option value="">${esc(t("uniform"))}</option>${columnOptions(state.chart.scatterSize, true)}</select></label></div>`;
     }
     if (["interval", "arrow", "bullet"].includes(type)) {
       const comparisonAggregation = `<label>${esc(t("aggregation"))}<select data-bind="chart.aggregate">${option("sum", t("sum"), state.chart.aggregate)}${option("avg", t("average"), state.chart.aggregate)}</select></label>`;
@@ -1136,7 +1143,7 @@
     }
     if (type === "bar" && !state.chart.smallMultiples) controls.push(toggle("chart.horizontal", t("horizontalBars")));
     if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples) controls.push(toggle("chart.stacked", t("stackSeries")), toggle("chart.stackedPercent", t("stackPercent")));
-    if ((["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type) && !(state.chart.smallMultiples && ["bar", "barHorizontal", "line", "area"].includes(type))) || (type === "pie" && state.chart.smallMultiples)) controls.push(toggle("chart.showLegend", t("showLegend")));
+    if ((["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type) && !(state.chart.smallMultiples && ["bar", "barHorizontal", "line", "area"].includes(type))) || (type === "pie" && state.chart.smallMultiples) || (type === "scatter" && state.chart.scatterGroup)) controls.push(toggle("chart.showLegend", t("showLegend")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showGrid", t("showGrid")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showLabels", t("showValues")));
     if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
@@ -1407,6 +1414,7 @@
           input.dataset.bind === "chart.seriesLayout" ||
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.axisScale" ||
+          input.dataset.bind === "chart.scatterGroup" ||
           input.dataset.bind === "chart.tableHighlightColumn"
         );
       });
@@ -2023,6 +2031,9 @@
       if (!isNumericColumn(state.chart.x) || !isNumericColumn(state.chart.y)) {
         return t("scatterNumeric");
       }
+      const points = scatterRows();
+      if (!points.length) return t("scatterNoPoints");
+      if (points.some((point) => point.size !== null && point.size < 0)) return t("scatterInvalidSize");
     }
     if (["interval", "arrow", "bullet"].includes(state.chart.type)) {
       if (!isNumericColumn(state.chart.y) || !isNumericColumn(state.chart.y2)) return t("missingComparison");
@@ -2865,32 +2876,57 @@
     return out;
   }
 
+  function scatterRows() {
+    const groupColumn = columns().includes(state.chart.scatterGroup) ? state.chart.scatterGroup : "";
+    const sizeColumn = columns().includes(state.chart.scatterSize) ? state.chart.scatterSize : "";
+    return state.data.rows.map((row) => {
+      const rawX = row[state.chart.x], rawY = row[state.chart.y], rawSize = sizeColumn ? row[sizeColumn] : "";
+      if (String(rawX ?? "").trim() === "" || String(rawY ?? "").trim() === "") return null;
+      const x = parseNumber(rawX), y = parseNumber(rawY);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      const size = String(rawSize ?? "").trim() === "" ? null : parseNumber(rawSize);
+      const rawGroup = groupColumn ? row[groupColumn] : "";
+      return { x, y, size: Number.isFinite(size) ? size : null, group: groupColumn ? String(rawGroup ?? "").trim() || t("noGroup") : "", label: String(row[state.chart.label] ?? "") };
+    }).filter(Boolean);
+  }
+
   function renderScatter() {
     const width = Number(state.style.width) || 860;
     const height = Number(state.style.height) || 440;
-    const pad = 56;
-    const rows = state.data.rows;
-    const xs = rows.map((r) => num(r[state.chart.x]));
-    const ys = rows.map((r) => num(r[state.chart.y]));
-    const minX = Math.min(...xs), maxX = Math.max(...xs);
-    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const rows = scatterRows();
+    let minX = Math.min(...rows.map((row) => row.x)), maxX = Math.max(...rows.map((row) => row.x));
+    let minY = Math.min(...rows.map((row) => row.y)), maxY = Math.max(...rows.map((row) => row.y));
+    if (minX === maxX) { const delta = Math.abs(minX) * 0.05 || 1; minX -= delta; maxX += delta; }
+    else { const delta = (maxX - minX) * 0.05; minX -= delta; maxX += delta; }
+    if (minY === maxY) { const delta = Math.abs(minY) * 0.05 || 1; minY -= delta; maxY += delta; }
+    else { const delta = (maxY - minY) * 0.08; minY -= delta; maxY += delta; }
+    const groups = unique(rows.map((row) => row.group));
+    const showLegend = Boolean(state.chart.scatterGroup && state.chart.showLegend && groups.length > 1);
+    const plot = { x: 82, y: 26, w: width - 122, h: height - 108 - (showLegend ? 34 : 0) };
+    const maxSize = Math.max(0, ...rows.map((row) => row.size ?? 0));
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const xAxisTitle = axisTitle("x");
     const yAxisTitle = axisTitle("y");
     const labels = [];
-    const points = rows.map((row, index) => {
-      const x = pad + scale(num(row[state.chart.x]), minX, maxX, width - pad * 2);
-      const y = height - pad - scale(num(row[state.chart.y]), minY, maxY, height - pad * 2);
-      if (state.chart.showLabels) labels.push({ x: x + 12, y: y - 8, text: format(row[state.chart.y]), offsets: [[0, 0], [-24, 0], [0, 15], [0, -15], [20, 12]] });
-      return `<circle cx="${x}" cy="${y}" r="6" fill="${colors[index % colors.length]}" opacity="0.78"><title>${esc(row[state.chart.label] || row[state.chart.x])}: ${format(row[state.chart.y])}</title></circle>`;
+    const points = rows.map((row) => {
+      const x = plot.x + scaleRange(row.x, minX, maxX, plot.w);
+      const y = plot.y + plot.h - scaleRange(row.y, minY, maxY, plot.h);
+      const radius = row.size === null || !state.chart.scatterSize ? 5 : Math.max(2, maxSize ? Math.sqrt(row.size / maxSize) * 18 : 0);
+      if (state.chart.showLabels) labels.push({ x: x + 12, y: y - radius - 4, text: format(row.y), offsets: [[0, 0], [-24, 0], [0, 15], [0, -15], [20, 12]] });
+      const description = `${row.label ? `${row.label}: ` : ""}${format(row.x)} / ${format(row.y)}${row.group ? ` (${row.group})` : ""}${row.size !== null ? `, ${format(row.size)}` : ""}`;
+      return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${colors[groups.indexOf(row.group) % colors.length]}" opacity="0.78"><title>${esc(description)}</title></circle>`;
+    }).join("");
+    const ticks = Array.from({ length: 5 }, (_, i) => {
+      const ratio = i / 4, x = plot.x + ratio * plot.w, y = plot.y + plot.h * (1 - ratio);
+      return `${state.chart.showGrid ? `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/><line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="11" fill="${fg}">${esc(format(minX + ratio * (maxX - minX)))}</text><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}">${esc(format(minY + ratio * (maxY - minY)))}</text>`;
     }).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img">
-      <line x1="${pad}" y1="${height - pad}" x2="${width - pad}" y2="${height - pad}" stroke="${fg}" opacity="0.25"/>
-      <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${height - pad}" stroke="${fg}" opacity="0.25"/>
-      ${xAxisTitle ? `<text x="${width / 2}" y="${height - 16}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
-      ${yAxisTitle ? `<text x="18" y="${height / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${height / 2})">${esc(yAxisTitle)}</text>` : ""}
-      ${points}${labelLayer(labels, { x: pad, y: pad, w: width - pad * 2, h: height - pad * 2 }, fg)}
+      ${ticks}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
+      <line x1="${plot.x}" y1="${plot.y}" x2="${plot.x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
+      ${xAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 42}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
+      ${yAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>` : ""}
+      ${points}${labelLayer(labels, plot, fg)}${showLegend ? legend(groups, colors, width, height, fg) : ""}
     </svg>`;
   }
 
