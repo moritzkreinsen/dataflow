@@ -225,3 +225,11 @@ increases the pixel dimensions of the complete image, including its text.
 Table and metric-card images are rendered locally in the browser with the
 bundled html2canvas 1.4.1 library, distributed under its MIT license in
 `assets/vendor/html2canvas/LICENSE`. No rendering service receives the data.
+
+## Date axes
+
+Line and area charts can use a date axis instead of equally spaced categories.
+Supply valid ISO calendar dates (`YYYY-MM-DD`) in the X column. Dates are
+ordered chronologically and spaced according to elapsed time; invalid dates
+are rejected. This also applies to small multiples and logarithmic line charts.
+Empty values in long-form line and area series are displayed as gaps.
