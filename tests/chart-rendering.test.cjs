@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}) }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -323,4 +323,35 @@ for (const type of ["bar", "barHorizontal"]) {
 }
 state.chart.stacked = true;
 assert.doesNotMatch(renderChart(), /class="lollipop-dot"/);
+Object.assign(state, mergeDefaults({}), { language: "en" });
+state.data.columns = ["Date", "Group", "Value"];
+state.data.rows = [
+  { Date: "2024-01-01", Group: "Wind", Value: 30 }, { Date: "2024-01-01", Group: "Solar", Value: 10 },
+  { Date: "2024-01-10", Group: "Wind", Value: 60 }, { Date: "2024-01-10", Group: "Solar", Value: 40 },
+  { Date: "2024-02-01", Group: "Wind", Value: 10 },
+  { Date: "2024-03-01", Group: "Wind", Value: 0 }, { Date: "2024-03-01", Group: "Solar", Value: 0 },
+  { Date: "2024-04-01", Group: "Wind", Value: 5 }, { Date: "2024-04-01", Group: "Solar", Value: 5 }
+];
+Object.assign(state.chart, { type: "area", x: "Date", y: "Value", group: "Group", xScaleMode: "date", areaStackMode: "stacked", showSymbols: true });
+const absolute = context.chartTest.stackedAreaData([[30, 60, 10, 0, 5], [10, 40, null, 0, 5]], false);
+assert.equal(absolute[1][0].bottom, 30);
+assert.equal(absolute[1][0].top, 40);
+assert.equal(absolute[0][2], null);
+const shares = context.chartTest.stackedAreaData([[30, 60, 10, 0, 5], [10, 40, null, 0, 5]], true);
+assert.equal(shares[0][0].top, 75);
+assert.equal(shares[1][0].top, 100);
+assert.equal(shares[0][3], null);
+assert.match(renderChart(), /class="stacked-area"/);
+assert.doesNotMatch(renderChart(), /(?:NaN|Infinity|undefined)/);
+state.chart.areaStackMode = "percent";
+assert.match(renderChart(), /100 %/);
+assert.doesNotMatch(renderChart(), /(?:NaN|Infinity|undefined)/);
+state.data.rows[0].Value = -1;
+assert.match(renderChart(), /non-negative values/);
+state.data.rows[0].Value = 30;
+state.chart.seriesLayout = "wide";
+state.chart.seriesColumns = ["Wind", "Solar"];
+state.data.columns = ["Date", "Wind", "Solar"];
+state.data.rows = [{ Date: "2024-01-01", Wind: 2, Solar: 1 }, { Date: "2024-01-10", Wind: 4, Solar: 2 }, { Date: "2024-02-01", Wind: 5, Solar: 3 }];
+assert.match(renderChart(), /class="stacked-area"/);
 console.log("Chart rendering regression tests passed.");

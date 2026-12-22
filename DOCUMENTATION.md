@@ -103,6 +103,13 @@ strictly positive observed values and positive bounds are valid; missing
 observations remain gaps. Small multiples can share a scale or use an
 independent scale per panel.
 
+Area charts also offer stacked totals and 100% stacked shares for long- and
+wide-form series, with optional smoothing, markers and labels. Stacked areas
+require non-negative values. If a category is missing any series, the entire
+stack has a gap there; a zero total likewise has no defined percentage.
+Confidence bands are available in the overlaid area mode, not the stacked
+modes. Date axes retain their proportional spacing in all three modes.
+
 Axis titles can be taken from the source columns or written freely. Category
 labels are thinned and rotated automatically where required. Value labels use a
 collision-aware layout: the default avoids collisions, while the optional
