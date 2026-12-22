@@ -127,7 +127,10 @@ browser, so use trusted sources. Sortability can be configured per column.
 The optional mobile row layout retains sortable column headers above the rows.
 Each column can override text alignment and colors. Rows can be highlighted
 when a selected column equals a chosen value.
-Table and metric-card SVG/PNG export is not currently supported.
+Table and metric-card PNG export captures the current filtered table page (or
+all filtered rows when pagination is disabled). SVG export is not available
+for these HTML-based visualizations. External table images must allow CORS;
+otherwise PNG export reports an error instead of silently omitting them.
 
 Search and header sorting work in the rendered project, not merely in the
 editor. Table state is stored with the project so the view stays consistent
@@ -219,3 +222,6 @@ The publishing panel offers a margin from 0 to 100 pixels and a scale factor
 from 1 to 4. The default margin is 32 pixels and the default scale is 1. The
 displayed output dimensions include the margin and scale factor. Scaling
 increases the pixel dimensions of the complete image, including its text.
+Table and metric-card images are rendered locally in the browser with the
+bundled html2canvas 1.4.1 library, distributed under its MIT license in
+`assets/vendor/html2canvas/LICENSE`. No rendering service receives the data.

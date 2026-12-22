@@ -34,6 +34,7 @@ if ($token && !dataflow_valid_token((string) $token)) {
 </head>
 <body class="<?= $embed ? 'embed-mode' : '' ?>">
   <div id="app"></div>
+  <script src="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>assets/vendor/html2canvas/html2canvas.min.js"></script>
   <script src="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>assets/js/tikz-export.js"></script>
   <script src="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>assets/js/app.js"></script>
 </body>
