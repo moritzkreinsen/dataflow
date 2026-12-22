@@ -47,6 +47,14 @@ arrows, bullet bars, seat distributions, heatmaps, and metric cards. Depending o
 sorting, grouping, stacked and 100% stacked series, smoothed lines, markers,
 legends, grids, values, and a second Y-axis.
 
+Single-series, unstacked columns and horizontal bars can show a second numeric
+column as a wider, translucent background comparison. Both series use the same
+axis, and the background values participate in automatic and manual axis
+validation. Duplicate categories use the chosen sum or average aggregation;
+missing comparison values remain absent. The feature is unavailable when
+grouping, stacking, small multiples, multiple value columns, or count
+aggregation is used.
+
 Scatter plots can color points by a group and optionally represent a
 non-negative numeric variable by bubble size. Rows without both coordinates
 are omitted, rather than being plotted as zero. A missing bubble-size value

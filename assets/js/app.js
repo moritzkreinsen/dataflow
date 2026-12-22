@@ -89,6 +89,8 @@
   Object.assign(translations.en, { confidenceBand: "Confidence interval", confidenceLower: "Lower bound", confidenceUpper: "Upper bound", invalidConfidence: "Choose two different interval columns. Each date and group may have at most one complete row, and lower bound ≤ value ≤ upper bound must hold." });
   Object.assign(translations.de, { scatterTrend: "Lineare Trendlinie", trendNone: "Keine", trendOverall: "Alle Daten", trendGroups: "Je Gruppe", trendLogError: "Lineare Trendlinien sind nur mit linearen Achsen verfügbar.", trendLabel: "Lineare Regression", trendSlope: "Steigung", trendInsufficient: "Für eine Trendlinie werden mindestens zwei Punkte mit verschiedenen X-Werten benötigt." });
   Object.assign(translations.en, { scatterTrend: "Linear trend line", trendNone: "None", trendOverall: "All data", trendGroups: "Per group", trendLogError: "Linear trend lines require linear axes.", trendLabel: "Linear regression", trendSlope: "Slope", trendInsufficient: "A trend line requires at least two points with different X values." });
+  Object.assign(translations.de, { backgroundComparison: "Vergleich im Hintergrund", backgroundComparisonHint: "Für eine einzelne Datenreihe ohne Stapelung; fehlende Vergleichswerte bleiben leer.", backgroundComparisonError: "Für den Hintergrund eine andere numerische Spalte und Summe oder Durchschnitt wählen." });
+  Object.assign(translations.en, { backgroundComparison: "Background comparison", backgroundComparisonHint: "For a single, unstacked series; missing comparison values remain empty.", backgroundComparisonError: "Choose a different numeric background column and sum or average aggregation." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -374,6 +376,8 @@
     add(de ? "Konfidenzintervalle nach Region" : "Confidence intervals by region", de ? "Fiktive Unter- und Obergrenzen einer Schätzung." : "Fictional lower and upper confidence limits.", [category, first, second], pairs, { type: "interval", x: category, y: first, y2: second, showLabels: true });
     add(de ? "Veränderung der Teilhabe" : "Change in participation", de ? "Fiktive Anteile vor und nach einer Maßnahme in Prozentpunkten." : "Fictional percentages before and after an intervention.", [category, first, second], pairs, { type: "arrow", x: category, y: first, y2: second, showLabels: true });
     add(de ? "Messwerte und Zielwerte" : "Measurements and targets", de ? "Fiktiver Vergleich beobachteter Werte mit Zielwerten." : "Fictional observed values compared with targets.", [category, first, second], pairs, { type: "bullet", x: category, y: first, y2: second, showLabels: true });
+    const observed = de ? "Istwert" : "Actual", target = de ? "Zielwert" : "Target";
+    add(de ? "Ergebnisse im Vergleich zum Ziel" : "Results compared with targets", de ? "Fiktive Jahreswerte: die hellen Hintergrundbalken zeigen die Zielwerte." : "Fictional annual results; lighter background bars show targets.", [category, observed, target], names.map((name, i) => ({ [category]: name, [observed]: [68, 51, 82, 44][i], [target]: [80, 65, 75, 60][i] })), { type: "barHorizontal", x: category, y: observed, group: "", backgroundColumn: target, showLegend: true, showLabels: true });
     const party = de ? "Fraktion" : "Party", seats = de ? "Sitze" : "Seats";
     add(de ? "Sitzverteilung im Parlament" : "Parliamentary seat distribution", de ? "Fiktive Sitzverteilung mit 200 Sitzen." : "Fictional distribution of 200 parliamentary seats.", [party, seats], [72, 55, 34, 21, 12, 6].map((value, i) => ({ [party]: `${de ? "Liste" : "List"} ${String.fromCharCode(65 + i)}`, [seats]: value })), { type: "seats", x: party, y: seats, showLegend: true });
     const year = de ? "Jahr" : "Year", population = de ? "Bevölkerung" : "Population", region = de ? "Region" : "Region";
@@ -436,6 +440,7 @@
       scatterGroup: "",
       scatterSize: "",
       scatterTrend: "none",
+      backgroundColumn: "",
       scatterXScale: "linear",
       scatterYScale: "linear",
       scatterXMin: "",
@@ -1114,6 +1119,7 @@
     return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2>
       ${category}${["line", "area"].includes(type) ? `<label>${esc(t("xScaleMode"))}<select data-bind="chart.xScaleMode">${option("category", t("categoricalAxis"), state.chart.xScaleMode)}${option("date", t("dateAxis"), state.chart.xScaleMode)}</select></label>` : ""}${seriesChoice}${seriesFields}
       <div class="field-row">${aggregation}${sorting}</div>
+      ${backgroundComparisonAvailable() ? `<label>${esc(t("backgroundComparison"))}<select data-bind="chart.backgroundColumn"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.backgroundColumn, true)}</select></label><p class="hint">${esc(t("backgroundComparisonHint"))}</p>` : ""}
       ${["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? `<h3 class="panel-title">${esc(t("confidenceBand"))}</h3><div class="field-row"><label>${esc(t("confidenceLower"))}<select data-bind="chart.confidenceLower"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceLower, true)}</select></label><label>${esc(t("confidenceUpper"))}<select data-bind="chart.confidenceUpper"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceUpper, true)}</select></label></div>` : ""}
     </div>`;
   }
@@ -1457,6 +1463,9 @@
           input.dataset.bind === "chart.yAxisLabelMode" ||
           input.dataset.bind === "chart.mapMode" ||
           input.dataset.bind === "chart.seriesLayout" ||
+          input.dataset.bind === "chart.group" ||
+          input.dataset.bind === "chart.stacked" ||
+          input.dataset.bind === "chart.stackedPercent" ||
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.axisScale" ||
           input.dataset.bind === "chart.scatterGroup" ||
@@ -2081,6 +2090,7 @@
   function chartDataProblem() {
     if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date" && state.data.rows.some((row) => dateValue(row[state.chart.x]) === null)) return t("invalidDateAxis");
     if (confidenceProblem()) return t("invalidConfidence");
+    if (backgroundComparisonEnabled() && (!isNumericColumn(state.chart.backgroundColumn) || state.chart.backgroundColumn === state.chart.y || state.chart.aggregate === "count")) return t("backgroundComparisonError");
     const numericYTypes = ["bar", "barHorizontal", "line", "area", "dot", "pie", "waterfall", "cards", "heatmap", "seats"];
     const wide = ["bar", "barHorizontal", "line", "area", "dot", "heatmap"].includes(state.chart.type) && state.chart.seriesLayout === "wide";
     if (wide && !(state.chart.seriesColumns || []).some(isNumericColumn)) return t("chooseNumeric");
@@ -2197,6 +2207,34 @@
     return Array.from(new Set(items.map((item) => String(item))));
   }
 
+  function backgroundComparisonAvailable() {
+    return ["bar", "barHorizontal"].includes(state.chart.type) && state.chart.seriesLayout === "long" && !state.chart.group && !state.chart.smallMultiples && !state.chart.stacked && !state.chart.stackedPercent;
+  }
+
+  function backgroundComparisonEnabled() {
+    return backgroundComparisonAvailable() && Boolean(state.chart.backgroundColumn);
+  }
+
+  function backgroundComparisonValues(xValues) {
+    if (!backgroundComparisonEnabled()) return [];
+    const buckets = new Map();
+    state.data.rows.forEach((row, index) => {
+      const raw = row[state.chart.backgroundColumn];
+      if (String(raw ?? "").trim() === "") return;
+      const value = parseNumber(raw);
+      if (!Number.isFinite(value)) return;
+      const key = String(row[state.chart.x] ?? `${t("row")} ${index + 1}`);
+      const bucket = buckets.get(key) || { sum: 0, count: 0 };
+      bucket.sum += value;
+      bucket.count += 1;
+      buckets.set(key, bucket);
+    });
+    return xValues.map((x) => {
+      const bucket = buckets.get(String(x));
+      return !bucket ? null : state.chart.aggregate === "avg" ? bucket.sum / bucket.count : bucket.sum;
+    });
+  }
+
   function confidenceEnabled() {
     return ["line", "area"].includes(state.chart.type) && state.chart.seriesLayout === "long" && Boolean(state.chart.confidenceLower || state.chart.confidenceUpper);
   }
@@ -2268,10 +2306,12 @@
 
   function renderXYChart(type) {
     const { xValues, groups, matrix } = temporalData(["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? logSeriesData() : groupedData());
+    const backgroundValues = backgroundComparisonValues(xValues);
+    const hasBackground = backgroundComparisonEnabled();
     const width = Number(state.style.width) || 860;
     const height = Number(state.style.height) || 440;
     const pad = Number(state.style.chartPadding) || 34;
-    const legendHeight = state.chart.showLegend && groups.length > 1 ? 34 : 0;
+    const legendHeight = state.chart.showLegend && (groups.length > 1 || hasBackground) ? 34 : 0;
     const xAxisTitle = axisTitle("x");
     const yAxisTitle = axisTitle("y");
     const yAxisTitleSpace = yAxisTitle ? 28 : 0;
@@ -2289,8 +2329,9 @@
     const intervalValues = confidenceMatrix(xValues, groups).flat(2).filter(Number.isFinite);
     const positive = xValues.map((_, index) => displayMatrix.reduce((sum, row) => sum + Math.max(0, row[index]), 0));
     const negative = xValues.map((_, index) => displayMatrix.reduce((sum, row) => sum + Math.min(0, row[index]), 0));
-    let min = Math.min(0, ...intervalValues, ...(stacked ? negative : displayMatrix.flat()));
-    let max = Math.max(0, ...intervalValues, ...(stacked ? positive : displayMatrix.flat())) || (min === 0 ? 1 : 0);
+    const comparisonValues = backgroundValues.filter(Number.isFinite);
+    let min = Math.min(0, ...comparisonValues, ...intervalValues, ...(stacked ? negative : displayMatrix.flat()));
+    let max = Math.max(0, ...comparisonValues, ...intervalValues, ...(stacked ? positive : displayMatrix.flat())) || (min === 0 ? 1 : 0);
     const range = configuredAxisRange(min, max);
     if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
     [min, max] = range;
@@ -2304,12 +2345,13 @@
     if (type === "bar") body = state.chart.horizontal ? horizontalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked) : verticalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked);
     if (type === "barHorizontal") body = horizontalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked);
     if (type === "line" || type === "area") body = lineChart(type, xValues, groups, matrix, plot, min, max, colors, fg);
+    if (hasBackground) body = backgroundBars(xValues, backgroundValues, plot, min, max, colors[1 % colors.length], horizontal) + body;
 
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
       ${grid}
       ${horizontal ? horizontalAxisTitles(plot, fg, xAxisTitle, yAxisTitle) : axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle)}
       ${body}
-      ${legend(groups, colors, width, height, fg)}
+      ${hasBackground ? legend([state.chart.y, state.chart.backgroundColumn], colors, width, height, fg) : legend(groups, colors, width, height, fg)}
     </svg>`;
   }
 
@@ -2499,13 +2541,13 @@
         const endY = plot.y + plot.h - scaleRange(end, min, max, plot.h);
         const h = Math.abs(endY - startY);
         const barW = stacked ? step - gap : (step - gap) / groups.length;
-        const x = plot.x + step * xi + gap / 2 + (stacked ? 0 : gi * barW);
+        const x = plot.x + step * xi + gap / 2 + (stacked ? 0 : gi * barW) + (backgroundComparisonEnabled() ? barW * 0.22 : 0);
         const y = Math.min(startY, endY);
-        out += `<rect x="${x}" y="${y}" width="${Math.max(1, barW - 2)}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(value)}</title></rect>`;
+        out += `<rect x="${x}" y="${y}" width="${Math.max(1, barW * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(value)}</title></rect>`;
         if (state.chart.showLabels) {
           const inside = h >= 22;
           const labelY = inside ? y + Math.min(h - 6, h / 2 + 4) : Math.max(plot.y + 11, y - 4);
-          labels.push({ x: x + barW / 2, y: labelY, text: percent ? `${format(value)} %` : format(value), offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
+          labels.push({ x: x + barW * (backgroundComparisonEnabled() ? 0.28 : 0.5), y: labelY, text: percent ? `${format(value)} %` : format(value), offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
         }
       });
     });
@@ -2529,12 +2571,27 @@
         if (value >= 0) positive = to; else negative = to;
         const start = plot.x + scaleRange(from, min, max, plot.w);
         const end = plot.x + scaleRange(to, min, max, plot.w);
-        const y = plot.y + index * step + 3 + (stacked ? 0 : gi * groupHeight);
-        if (state.chart.showLabels) labels.push({ x: stacked ? (start + end) / 2 : end + (value < 0 ? -18 : 18), y: y + groupHeight / 2 + 4, text: percent ? `${format(value)} %` : format(value), offsets: [[0, 0], [0, -12], [0, 12]] });
-        return `<rect x="${Math.min(start, end)}" y="${y}" width="${Math.abs(end - start)}" height="${Math.max(1, groupHeight - 2)}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${esc(category)} / ${esc(group)}: ${format(value)}${percent ? " %" : ""}</title></rect>`;
+        const y = plot.y + index * step + 3 + (stacked ? 0 : gi * groupHeight) + (backgroundComparisonEnabled() ? groupHeight * 0.22 : 0);
+        if (state.chart.showLabels) labels.push({ x: stacked ? (start + end) / 2 : end + (value < 0 ? -18 : 18), y: y + groupHeight * (backgroundComparisonEnabled() ? 0.28 : 0.5) + 4, text: percent ? `${format(value)} %` : format(value), offsets: [[0, 0], [0, -12], [0, 12]] });
+        return `<rect x="${Math.min(start, end)}" y="${y}" width="${Math.abs(end - start)}" height="${Math.max(1, groupHeight * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${esc(category)} / ${esc(group)}: ${format(value)}${percent ? " %" : ""}</title></rect>`;
       }).join("");
     }).join("");
     return bars + labelLayer(labels, plot, fg);
+  }
+
+  function backgroundBars(xValues, values, plot, min, max, color, horizontal) {
+    const step = (horizontal ? plot.h : plot.w) / Math.max(1, xValues.length);
+    const gap = horizontal ? 6 : Math.min(18, step * 0.22);
+    const zero = horizontal ? plot.x + scaleRange(0, min, max, plot.w) : plot.y + plot.h - scaleRange(0, min, max, plot.h);
+    return values.map((value, index) => {
+      if (value === null) return "";
+      const end = horizontal ? plot.x + scaleRange(value, min, max, plot.w) : plot.y + plot.h - scaleRange(value, min, max, plot.h);
+      const x = horizontal ? Math.min(zero, end) : plot.x + step * index + gap / 2;
+      const y = horizontal ? plot.y + step * index + gap / 2 : Math.min(zero, end);
+      const width = horizontal ? Math.abs(end - zero) : Math.max(1, step - gap - 2);
+      const height = horizontal ? Math.max(1, step - gap - 2) : Math.abs(end - zero);
+      return `<rect class="background-comparison" x="${x}" y="${y}" width="${width}" height="${height}" rx="${state.style.rounded}" fill="${color}" opacity="0.35"><title>${esc(xValues[index])} / ${esc(state.chart.backgroundColumn)}: ${format(value)}</title></rect>`;
+    }).join("");
   }
 
   function lineChart(type, xValues, groups, matrix, plot, min, max, colors, fg) {
