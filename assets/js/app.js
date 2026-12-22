@@ -97,6 +97,8 @@
   Object.assign(translations.en, { areaStackMode: "Area display", areaOverlay: "Overlaid", areaStacked: "Stacked", areaPercent: "Stacked to 100%", areaStackNegative: "Stacked areas require non-negative values.", areaStackEmpty: "Stacked areas require complete series; for 100% at least one total must be greater than zero.", areaStackHint: "A missing value leaves a gap for the entire category. Confidence bands are available only for overlaid areas." });
   Object.assign(translations.de, { splitBars: "Geteilte Balken", splitColumns: "Wertespalten (2 bis 6)", splitScale: "Skalierung der Spalten", splitShared: "Gemeinsame Skala", splitIndependent: "Eigene Skala", splitMirror: "Zwei Spalten spiegeln", splitInvalid: "Bitte zwei bis sechs numerische Wertespalten auswählen.", splitMirrorError: "Die gespiegelte Darstellung benötigt genau zwei Spalten mit nichtnegativen Werten." });
   Object.assign(translations.en, { splitBars: "Split bars", splitColumns: "Value columns (2 to 6)", splitScale: "Panel scale", splitShared: "Shared scale", splitIndependent: "Independent scales", splitMirror: "Mirror two panels", splitInvalid: "Select two to six numeric value columns.", splitMirrorError: "The mirrored display requires exactly two columns of non-negative values." });
+  Object.assign(translations.de, { fixedDecimals: "Feste Nachkommastellen anzeigen", heatmapColors: "Heatmap-Farbskala", heatmapTheme: "Theme-Farbe", heatmapRyg: "Rot–Gelb–Grün", heatmapCustom: "Eigene Farbskala", heatmapInterpolation: "Farbverlauf", heatmapContinuous: "Stufenlos", heatmapSteps: "Feste Farbstufen", heatmapThreshold: "Grenzwert", heatmapStopColor: "Farbe", heatmapAddStop: "Farbstopp hinzufügen", heatmapRemoveStop: "Farbstopp entfernen", heatmapInvalidStops: "Bitte zwei bis acht Farbstopps mit gültigen, streng aufsteigenden Grenzwerten angeben.", heatmapStopHint: "Werte außerhalb der Grenzwerte erhalten die jeweilige Randfarbe. Bei festen Farbstufen gilt jede Farbe ab ihrem Grenzwert.", heatmapLegend: "Farbskala anzeigen" });
+  Object.assign(translations.en, { fixedDecimals: "Show fixed decimal places", heatmapColors: "Heatmap color scale", heatmapTheme: "Theme color", heatmapRyg: "Red–yellow–green", heatmapCustom: "Custom color scale", heatmapInterpolation: "Color mapping", heatmapContinuous: "Continuous", heatmapSteps: "Discrete steps", heatmapThreshold: "Threshold", heatmapStopColor: "Color", heatmapAddStop: "Add color stop", heatmapRemoveStop: "Remove color stop", heatmapInvalidStops: "Enter two to eight color stops with valid, strictly increasing thresholds.", heatmapStopHint: "Values outside the thresholds use the nearest endpoint color. In discrete mode, each color starts at its threshold.", heatmapLegend: "Show color scale" });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -410,6 +412,9 @@
     add(de ? "Versorgung nach Ausgaben und Region" : "Coverage by spending and region", de ? "Fiktive Standorte; die Blasengröße zeigt die Stichprobengröße." : "Fictional sites; bubble area reflects sample size.", [location, spending, coverage, sample, region], bubbleRows, { type: "scatter", x: spending, y: coverage, label: location, scatterGroup: region, scatterSize: sample, showLegend: true, xAxisLabelMode: "column", yAxisLabelMode: "column" });
     add(de ? "Zusammenhang von Ausgaben und Versorgung" : "Relationship between spending and coverage", de ? "Fiktive Standorte mit separaten linearen Trendlinien nach Region." : "Fictional sites with separate linear trend lines by region.", [location, spending, coverage, region], bubbleRows, { type: "scatter", x: spending, y: coverage, label: location, scatterGroup: region, scatterTrend: "groups", showLegend: true, xAxisLabelMode: "column", yAxisLabelMode: "column" });
     add(de ? "Messwerte im Überblick" : "Measurements overview", de ? "Fiktive tabellarische Beobachtungen." : "Fictional tabular observations.", [category, first, second], pairs, { type: "table" });
+    const median = de ? "Median" : "Median", iqr = "IQR", score = de ? "Wert" : "Value";
+    const heatRows = [0.2, 0.4, 0.6, 0.8].flatMap((med, mi) => [0.1, 0.2, 0.3, 0.4, 0.5].map((spread, si) => ({ [median]: med.toFixed(1), [iqr]: spread.toFixed(1), [score]: [[0.08, 0.2, 0.35, 0.5, 0.62], [0.18, 0.34, 0.52, 0.68, 0.77], [0.31, 0.48, 0.64, 0.81, 0.9], [0.4, 0.57, 0.75, 0.9, 1]][mi][si] })));
+    add(de ? "Bewertung nach Median und IQR" : "Score by median and IQR", de ? "Fiktive Werte zwischen null und eins für verschiedene Kombinationen von Median und IQR." : "Fictional scores between zero and one for combinations of median and IQR.", [iqr, median, score], heatRows, { type: "heatmap", x: iqr, y: score, group: median, seriesLayout: "long", heatmapPalette: "ryg", decimalPlaces: 2, fixedDecimals: true, showLabels: true, xAxisLabelMode: "column", yAxisLabelMode: "column" });
     const country = de ? "Land" : "Country", code = de ? "Code" : "Code", trend = de ? "Indexverlauf" : "Index trend", cohort = de ? "Kohorte" : "Cohort";
     const tableRows = (de ? ["Deutschland", "Frankreich", "Japan", "Kanada"] : ["Germany", "France", "Japan", "Canada"]).map((name, i) => ({ [country]: name, [code]: ["DE", "FR", "JP", "CA"][i], [trend]: ["78;82;87;91;95", "70;74;75;80;86", "81;80;85;89;93", "73;76;82;85;90"][i], [cohort]: i % 2 ? "B" : "A" }));
     add(de ? "Indexverlauf nach Land" : "Index trends by country", de ? "Fiktive Beobachtungen mit Zeitreihen und Kohorten." : "Fictional observations with time series and cohorts.", [country, code, trend, cohort], tableRows, { type: "table", tableMobileCards: true, tableColumnStyles: [{ column: code, mode: "flag" }, { column: trend, mode: "line" }, { column: country, mode: "category", colorBy: cohort }] });
@@ -472,6 +477,12 @@
       multipleColumns: 2,
       multipleScale: "shared",
       decimalPlaces: 2,
+      fixedDecimals: false,
+      heatmapPalette: "theme",
+      heatmapInterpolation: "continuous",
+      heatmapShowLegend: true,
+      heatmapStops: [{ value: "0", color: "#d73027" }, { value: "0.5", color: "#fee08b" }, { value: "1", color: "#1a9850" }],
+      heatmapSavedStops: {},
       valuePrefix: "",
       valueSuffix: "",
       axisMin: "",
@@ -1052,6 +1063,7 @@
         </div>
       </div>
       ${renderVisualizeColumns(type)}
+      ${type === "heatmap" ? renderHeatmapColorControls() : ""}
       ${type === "map" ? renderMapDesignControls() : ""}
       ${axisTypes.includes(type) ? renderAxisControls() : ""}
       ${["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet", "pie", "heatmap", "cards"].includes(type) ? renderNumberControls(type) : ""}
@@ -1183,7 +1195,13 @@
     const units = type === "dual" ? "" : `<div class="field-row"><label>${esc(t("valuePrefix"))}<input data-bind="chart.valuePrefix" value="${esc(state.chart.valuePrefix)}"></label><label>${esc(t("valueSuffix"))}<input data-bind="chart.valueSuffix" value="${esc(state.chart.valueSuffix)}"></label></div>`;
     const scale = type === "line" ? `<label>${esc(t("axisScale"))}<select data-bind="chart.axisScale">${option("linear", t("linearScale"), state.chart.axisScale)}${option("log", t("logScale"), state.chart.axisScale)}</select></label>` : "";
     const scatterAxes = type === "scatter" ? ["X", "Y"].map((axis) => `<label>${esc(t(`scatter${axis}Scale`))}<select data-bind="chart.scatter${axis}Scale">${option("linear", t("linearScale"), state.chart[`scatter${axis}Scale`])}${option("log", t("logScale"), state.chart[`scatter${axis}Scale`])}</select></label><div class="field-row">${["Min", "Max"].map((bound) => `<label>${esc(t(`scatter${axis}${bound}`))}<input type="number" step="any" data-bind="chart.scatter${axis}${bound}" value="${esc(state.chart[`scatter${axis}${bound}`])}"></label>`).join("")}</div>`).join("") + `<div class="hint">${esc(t("axisRangeHint"))}</div>` : "";
-    return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${units}${scale}${range}${scatterAxes}</div>`;
+    return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${toggle("chart.fixedDecimals", t("fixedDecimals"))}${units}${scale}${range}${scatterAxes}</div>`;
+  }
+
+  function renderHeatmapColorControls() {
+    const palette = state.chart.heatmapPalette || "theme";
+    const stops = Array.isArray(state.chart.heatmapStops) ? state.chart.heatmapStops : [];
+    return `<div class="panel"><h2 class="panel-title">${esc(t("heatmapColors"))}</h2><label>${esc(t("heatmapColors"))}<select data-bind="chart.heatmapPalette">${option("theme", t("heatmapTheme"), palette)}${option("ryg", t("heatmapRyg"), palette)}${option("custom", t("heatmapCustom"), palette)}</select></label>${palette !== "theme" ? `<label>${esc(t("heatmapInterpolation"))}<select data-bind="chart.heatmapInterpolation">${option("continuous", t("heatmapContinuous"), state.chart.heatmapInterpolation)}${option("steps", t("heatmapSteps"), state.chart.heatmapInterpolation)}</select></label>${stops.map((stop, index) => `<div class="heatmap-stop"><label>${esc(t("heatmapThreshold"))} ${index + 1}<input type="number" step="any" data-heatmap-stop="${index}" data-stop-field="value" value="${esc(stop.value)}"></label><label>${esc(t("heatmapStopColor"))} ${index + 1}<input type="color" data-heatmap-stop="${index}" data-stop-field="color" value="${esc(stop.color)}"></label><button class="icon" type="button" data-remove-heatmap-stop="${index}" aria-label="${esc(t("heatmapRemoveStop"))} ${index + 1}" title="${esc(t("heatmapRemoveStop"))}"${stops.length <= 2 ? " disabled" : ""}>×</button></div>`).join("")}<button type="button" data-add-heatmap-stop${stops.length >= 8 ? " disabled" : ""}>${esc(t("heatmapAddStop"))}</button><p class="hint">${esc(t("heatmapStopHint"))}</p>${toggle("chart.heatmapShowLegend", t("heatmapLegend"))}` : ""}</div>`;
   }
 
   function renderMapDesignControls() {
@@ -1469,6 +1487,7 @@
       const event = input.type === "checkbox" || input.tagName === "SELECT" || input.type === "color" ? "change" : "input";
       input.addEventListener(event, () => {
         let value = input.type === "checkbox" ? input.checked : input.value;
+        const previousHeatmapPalette = state.chart.heatmapPalette;
         if (input.type === "number" && !["chart.axisMin", "chart.axisMax", "chart.scatterXMin", "chart.scatterXMax", "chart.scatterYMin", "chart.scatterYMax"].includes(input.dataset.bind)) value = Number(value);
         set(input.dataset.bind, value);
         if (input.dataset.bind === "style.dark") {
@@ -1480,6 +1499,11 @@
           state.style.font = googleFontFamily(value) || state.style.font;
         }
         if (input.dataset.bind === "chart.mapMode") normalizeChartColumns();
+        if (input.dataset.bind === "chart.heatmapPalette" && previousHeatmapPalette !== value) {
+          if (!state.chart.heatmapSavedStops || typeof state.chart.heatmapSavedStops !== "object") state.chart.heatmapSavedStops = {};
+          if (["ryg", "custom"].includes(previousHeatmapPalette)) state.chart.heatmapSavedStops[previousHeatmapPalette] = clone(state.chart.heatmapStops);
+          if (["ryg", "custom"].includes(value)) state.chart.heatmapStops = clone(state.chart.heatmapSavedStops[value] || defaults.chart.heatmapStops);
+        }
         if (input.dataset.bind === "chart.scatterGroup" && !value && state.chart.scatterTrend === "groups") state.chart.scatterTrend = "overall";
         if (input.dataset.bind === "chart.seriesLayout" && value === "wide" && !state.chart.seriesColumns.length) {
           state.chart.seriesColumns = columns().filter((column) => column !== state.chart.x && isNumericColumn(column)).slice(0, 3);
@@ -1491,6 +1515,7 @@
           input.dataset.bind === "chart.xAxisLabelMode" ||
           input.dataset.bind === "chart.yAxisLabelMode" ||
           input.dataset.bind === "chart.mapMode" ||
+          input.dataset.bind === "chart.heatmapPalette" ||
           input.dataset.bind === "chart.seriesLayout" ||
           input.dataset.bind === "chart.group" ||
           input.dataset.bind === "chart.stacked" ||
@@ -1518,6 +1543,31 @@
         if (state.chart.splitColumns.length !== 2) state.chart.splitMirror = false;
         updateAndSave(true);
       });
+    });
+
+    document.querySelectorAll("[data-heatmap-stop]").forEach((input) => {
+      input.addEventListener("change", () => {
+        const stop = state.chart.heatmapStops[Number(input.dataset.heatmapStop)];
+        if (!stop) return;
+        stop[input.dataset.stopField] = input.value;
+        updateAndSave(false);
+      });
+    });
+    document.querySelectorAll("[data-remove-heatmap-stop]").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (state.chart.heatmapStops.length > 2) state.chart.heatmapStops.splice(Number(button.dataset.removeHeatmapStop), 1);
+        updateAndSave(true);
+      });
+    });
+    const addHeatmapStop = document.querySelector("[data-add-heatmap-stop]");
+    if (addHeatmapStop) addHeatmapStop.addEventListener("click", () => {
+      const stops = state.chart.heatmapStops;
+      if (stops.length >= 8 || !validHeatmapStops()) return;
+      const left = stops[stops.length - 2], right = stops[stops.length - 1];
+      const midpoint = Number(left.value) / 2 + Number(right.value) / 2;
+      if (midpoint <= Number(left.value) || midpoint >= Number(right.value)) return;
+      stops.splice(stops.length - 1, 0, { value: String(midpoint), color: interpolateHeatmapColor(left.color, right.color, 0.5) });
+      updateAndSave(true);
     });
 
     document.querySelectorAll("[data-extra-series]").forEach((input) => {
@@ -2132,6 +2182,7 @@
     if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date" && state.data.rows.some((row) => dateValue(row[state.chart.x]) === null)) return t("invalidDateAxis");
     if (confidenceProblem()) return t("invalidConfidence");
     if (backgroundComparisonEnabled() && (!isNumericColumn(state.chart.backgroundColumn) || state.chart.backgroundColumn === state.chart.y || state.chart.aggregate === "count")) return t("backgroundComparisonError");
+    if (state.chart.type === "heatmap" && state.chart.heatmapPalette !== "theme" && !validHeatmapStops()) return t("heatmapInvalidStops");
     if (state.chart.type === "splitBars") {
       const selected = (state.chart.splitColumns || []).filter((column) => column !== state.chart.x && columns().includes(column) && isNumericColumn(column));
       if (selected.length < 2 || selected.length > 6) return t("splitInvalid");
@@ -2780,7 +2831,8 @@
     const labels = [];
     const markerLayers = [];
     const percent = state.chart.areaStackMode === "percent";
-    const number = new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0)) });
+    const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
+    const number = new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { minimumFractionDigits: state.chart.fixedDecimals ? digits : 0, maximumFractionDigits: digits });
     const y = (value) => plot.y + plot.h - scaleRange(value, min, max, plot.h);
     const areas = layers.map((series, gi) => {
       const points = series.map((cell, index) => cell ? { x: xPosition(xValues, index, plot), top: y(cell.top), bottom: y(cell.bottom), cell, index } : null);
@@ -3265,14 +3317,17 @@
 
   function gridLinesRange(plot, min, max, fg, direction, percent = false) {
     let out = "";
+    const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
+    const percentFormat = new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { minimumFractionDigits: state.chart.fixedDecimals ? digits : 0, maximumFractionDigits: digits });
     for (let index = 0; index <= 4; index += 1) {
       const value = min + (max - min) * index / 4;
+      const tick = percent ? `${percentFormat.format(value)} %` : format(value);
       if (direction === "x") {
         const x = plot.x + scaleRange(value, min, max, plot.w);
-        out += `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/><text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="11" fill="${fg}" opacity="0.62">${percent ? `${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: 2 }).format(value)} %` : format(value)}</text>`;
+        out += `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/><text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="11" fill="${fg}" opacity="0.62">${tick}</text>`;
       } else {
         const y = plot.y + plot.h - scaleRange(value, min, max, plot.h);
-        out += `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.62">${percent ? `${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: 2 }).format(value)} %` : format(value)}</text>`;
+        out += `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.62">${tick}</text>`;
       }
     }
     return out;
@@ -3330,7 +3385,7 @@
 
   function scatterTick(value) {
     const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
-    if (value !== 0 && Math.abs(value) < 0.5 * (10 ** -digits)) {
+    if (!state.chart.fixedDecimals && value !== 0 && Math.abs(value) < 0.5 * (10 ** -digits)) {
       const clean = (text) => String(text ?? "").replace(/[<>&"']/g, "").slice(0, 24);
       return `${clean(state.chart.valuePrefix)}${value.toExponential(2)}${clean(state.chart.valueSuffix)}`;
     }
@@ -3413,28 +3468,94 @@
     </svg>`;
   }
 
+  function validHeatmapStops() {
+    const stops = state.chart.heatmapStops;
+    return Array.isArray(stops) && stops.length >= 2 && stops.length <= 8 && Number.isFinite(Number(stops[stops.length - 1].value) - Number(stops[0].value)) && stops.every((stop, index) => {
+      const value = String(stop.value ?? "").trim();
+      return value !== "" && Number.isFinite(Number(value)) && /^#[0-9a-f]{6}$/i.test(stop.color) && (!index || Number(value) > Number(stops[index - 1].value));
+    });
+  }
+
+  function interpolateHeatmapColor(start, end, ratio) {
+    return "#" + [1, 3, 5].map((offset) => {
+      const a = parseInt(start.slice(offset, offset + 2), 16), b = parseInt(end.slice(offset, offset + 2), 16);
+      return Math.round(a + (b - a) * ratio).toString(16).padStart(2, "0");
+    }).join("");
+  }
+
+  function heatmapColor(value) {
+    const stops = state.chart.heatmapStops;
+    if (value <= Number(stops[0].value)) return stops[0].color;
+    for (let index = 1; index < stops.length; index += 1) {
+      const lower = stops[index - 1], upper = stops[index];
+      if (value < Number(upper.value)) return state.chart.heatmapInterpolation === "steps" ? lower.color : interpolateHeatmapColor(lower.color, upper.color, (value - Number(lower.value)) / (Number(upper.value) - Number(lower.value)));
+    }
+    return stops[stops.length - 1].color;
+  }
+
+  function heatmapTextColor(color) {
+    const channels = [1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16) / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722 > 0.179 ? "#151515" : "#ffffff";
+  }
+
+  function heatmapAxisValues(values) {
+    if (!state.chart.fixedDecimals || values.some((value) => String(value).trim() === "" || !Number.isFinite(parseNumber(value)))) return values;
+    const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
+    const number = new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const formatted = values.map((value) => number.format(parseNumber(value)));
+    return new Set(formatted).size === new Set(values).size ? formatted : values;
+  }
+
+  function heatmapLegend(width, height, fg) {
+    const stops = state.chart.heatmapStops;
+    const barWidth = Math.max(80, Math.min(380, width - 140)), left = (width - barWidth) / 2, y = height - 36;
+    const first = Number(stops[0].value), last = Number(stops[stops.length - 1].value);
+    if (state.chart.heatmapInterpolation === "steps") {
+      const step = barWidth / stops.length;
+      return stops.map((stop, index) => {
+        const label = format(Number(stop.value));
+        return `<rect x="${left + index * step}" y="${y}" width="${step}" height="10" fill="${stop.color}"><title>≥ ${esc(label)}</title></rect>${label.length * 5.5 + 6 <= step ? `<text x="${left + (index + 0.5) * step}" y="${y + 24}" text-anchor="middle" font-size="10" fill="${fg}">${esc(label)}</text>` : ""}`;
+      }).join("");
+    }
+    const blocks = 64;
+    const gradient = Array.from({ length: blocks }, (_, index) => `<rect x="${left + index * barWidth / blocks}" y="${y}" width="${barWidth / blocks + 0.75}" height="10" fill="${heatmapColor(first + (last - first) * (index + 0.5) / blocks)}"/>`).join("");
+    let lastRight = -Infinity;
+    const labels = stops.map((stop, index) => {
+      const x = left + (Number(stop.value) - first) / (last - first) * barWidth;
+      const label = format(Number(stop.value)), estimated = label.length * 5.5;
+      const anchor = index === 0 ? "start" : index === stops.length - 1 ? "end" : "middle";
+      const start = x - (anchor === "end" ? estimated : anchor === "middle" ? estimated / 2 : 0), end = start + estimated;
+      if (start < lastRight + 5 || (index !== stops.length - 1 && end > left + barWidth - format(last).length * 5.5 - 5)) return "";
+      lastRight = end;
+      return `<text x="${x}" y="${y + 24}" text-anchor="${anchor}" font-size="10" fill="${fg}">${esc(label)}</text>`;
+    }).join("");
+    return gradient + labels;
+  }
+
   function renderHeatmap() {
-    const { xValues, groups, matrix } = groupedData();
-    const width = Number(state.style.width) || 860;
-    const height = Number(state.style.height) || 440;
-    const pad = 80;
-    const cellW = (width - pad - 20) / Math.max(1, xValues.length);
-    const cellH = (height - pad - 20) / Math.max(1, groups.length);
-    const max = Math.max(1, ...matrix.flat());
-    const color = chartColors()[0];
-    const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
-    const xAxisTitle = axisTitle("x");
-    const yAxisTitle = axisTitle("y");
-    const labels = [];
-    const cells = groups.map((group, gi) => matrix[gi].map((value, xi) => {
-      if (value === null) return `<rect x="${pad + xi * cellW}" y="${20 + gi * cellH}" width="${Math.max(1, cellW - 2)}" height="${Math.max(1, cellH - 2)}" fill="none" stroke="${fg}" opacity="0.16"/>`;
-      const opacity = 0.12 + Math.abs(value) / max * 0.78;
-      if (state.chart.showLabels && cellW >= 36 && cellH >= 18) labels.push({ x: pad + xi * cellW + cellW / 2, y: 20 + gi * cellH + cellH / 2 + 4, text: shorten(format(value), 8) });
-      return `<rect x="${pad + xi * cellW}" y="${20 + gi * cellH}" width="${Math.max(1, cellW - 2)}" height="${Math.max(1, cellH - 2)}" rx="3" fill="${color}" opacity="${opacity}"><title>${esc(group)} / ${esc(xValues[xi])}: ${format(value)}</title></rect>`;
-    }).join("")).join("");
-    const xLabels = xValues.map((x, i) => `<text x="${pad + i * cellW + cellW / 2}" y="${height - (xAxisTitle ? 28 : 10)}" text-anchor="middle" font-size="11" fill="${fg}" opacity="0.68">${esc(shorten(x, 10))}</text>`).join("");
-    const yLabels = groups.map((g, i) => `<text x="${pad - 8}" y="${20 + i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.68">${esc(shorten(g, 12))}</text>`).join("");
-    return `<svg viewBox="0 0 ${width} ${height}" role="img">${cells}${labelLayer(labels, { x: pad, y: 20, w: width - pad - 20, h: height - pad - 20 }, fg)}${xLabels}${yLabels}${xAxisTitle ? `<text x="${width / 2}" y="${height - 8}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="18" y="${height / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${height / 2})">${esc(yAxisTitle)}</text>` : ""}</svg>`;
+    const { xValues, groups, matrix } = state.chart.seriesLayout === "wide" ? groupedData() : logSeriesData();
+    const xAxisValues = heatmapAxisValues(xValues), yAxisValues = heatmapAxisValues(groups);
+    const width = Number(state.style.width) || 860, height = Number(state.style.height) || 440;
+    const pad = 80, top = 20, xAxisTitle = axisTitle("x");
+    const yAxisTitle = state.chart.yAxisLabelMode === "column" && state.chart.seriesLayout === "long" ? state.chart.group || "" : axisTitle("y");
+    const custom = state.chart.heatmapPalette !== "theme", showLegend = custom && state.chart.heatmapShowLegend;
+    const plotHeight = Math.max(40, height - top - 32 - (xAxisTitle ? 24 : 0) - (showLegend ? 48 : 0));
+    const cellW = (width - pad - 20) / Math.max(1, xValues.length), cellH = plotHeight / Math.max(1, groups.length);
+    const max = Math.max(1, ...matrix.flat().filter(Number.isFinite).map(Math.abs));
+    const fg = state.style.dark ? "#f7f7f1" : state.style.textColor, cells = [], labels = [];
+    groups.forEach((group, gi) => matrix[gi].forEach((value, xi) => {
+      const x = pad + xi * cellW, y = top + gi * cellH, w = Math.max(1, cellW - 2), h = Math.max(1, cellH - 2);
+      if (value === null) { cells.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${fg}" opacity="0.16"/>`); return; }
+      const color = custom ? heatmapColor(value) : chartColors()[0];
+      const opacity = custom ? 1 : 0.12 + Math.abs(value) / max * 0.78;
+      const text = format(value);
+      if (state.chart.showLabels && text.length * 6.1 + 6 <= w && h >= 18) labels.push(labelLayer([{ x: x + w / 2, y: y + h / 2 + 4, text }], { x, y, w, h }, custom ? heatmapTextColor(color) : fg));
+      cells.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${color}" opacity="${opacity}"><title>${esc(yAxisValues[gi])} / ${esc(xAxisValues[xi])}: ${esc(text)}</title></rect>`);
+    }));
+    const xStride = Math.max(1, Math.ceil(42 / cellW)), yStride = Math.max(1, Math.ceil(15 / cellH));
+    const xLabels = xAxisValues.map((value, i) => i % xStride ? "" : `<text x="${pad + i * cellW + cellW / 2}" y="${top + plotHeight + 18}" text-anchor="middle" font-size="11" fill="${fg}" opacity="0.68">${esc(shorten(value, Math.max(4, Math.floor(cellW * xStride / 7))))}</text>`).join("");
+    const yLabels = yAxisValues.map((value, i) => i % yStride ? "" : `<text x="${pad - 8}" y="${top + i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.68">${esc(shorten(value, 10))}</text>`).join("");
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${cells.join("")}${labels.join("")}${xLabels}${yLabels}${xAxisTitle ? `<text x="${pad + (width - pad - 20) / 2}" y="${top + plotHeight + 38}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="18" y="${top + plotHeight / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${top + plotHeight / 2})">${esc(yAxisTitle)}</text>` : ""}${showLegend ? heatmapLegend(width, height, fg) : ""}</svg>`;
   }
 
   function renderMap() {
@@ -3686,13 +3807,13 @@
     const clean = (text) => String(text ?? "").replace(/[<>&"']/g, "").slice(0, 24);
     const percentStack = ["bar", "barHorizontal"].includes(state.chart.type) && state.chart.stackedPercent;
     const decorate = !["table", "seats", "map", "dual"].includes(state.chart.type) && !percentStack;
-    return `${decorate ? clean(state.chart.valuePrefix) : ""}${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: digits }).format(num(value))}${decorate ? clean(state.chart.valueSuffix) : ""}`;
+    return `${decorate ? clean(state.chart.valuePrefix) : ""}${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { minimumFractionDigits: state.chart.fixedDecimals ? digits : 0, maximumFractionDigits: digits }).format(num(value))}${decorate ? clean(state.chart.valueSuffix) : ""}`;
   }
 
   function formatDual(value, series) {
     const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
     const unit = String(series === 0 ? state.chart.dualPrimaryUnit || "" : state.chart.dualSecondaryUnit || "").replace(/[<>&"']/g, "").slice(0, 24);
-    return `${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: digits }).format(num(value))}${unit ? ` ${unit}` : ""}`;
+    return `${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { minimumFractionDigits: state.chart.fixedDecimals ? digits : 0, maximumFractionDigits: digits }).format(num(value))}${unit ? ` ${unit}` : ""}`;
   }
 
   function shorten(value, length) {
