@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}) }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -293,4 +293,23 @@ assert.match(renderChart(), /require linear axes/);
 state.chart.scatterXScale = "linear";
 state.data.rows.forEach((row) => { row.X = 1; });
 assert.match(renderChart(), /different X values/);
+Object.assign(state, mergeDefaults({}), { language: "en" });
+state.data.columns = ["Region", "Actual", "Target"];
+state.data.rows = [{ Region: "A", Actual: 7, Target: 12 }, { Region: "A", Actual: -2, Target: -3 }, { Region: "B", Actual: -5, Target: -8 }, { Region: "C", Actual: 4, Target: "" }];
+Object.assign(state.chart, { type: "bar", x: "Region", y: "Actual", group: "", aggregate: "sum", backgroundColumn: "Target", showLegend: true });
+assert.deepEqual(Array.from(context.chartTest.backgroundComparisonValues(["A", "B", "C"])), [9, -8, null]);
+for (const type of ["bar", "barHorizontal"]) {
+  state.chart.type = type;
+  const result = renderChart();
+  assert.equal((result.match(/class="background-comparison"/g) || []).length, 2);
+  assert.match(result, /Target/);
+  assert.doesNotMatch(result, /(?:NaN|Infinity|undefined)/);
+}
+state.chart.aggregate = "avg";
+assert.deepEqual(Array.from(context.chartTest.backgroundComparisonValues(["A", "B", "C"])), [4.5, -8, null]);
+state.chart.aggregate = "count";
+assert.match(renderChart(), /sum or average/);
+state.chart.aggregate = "sum";
+state.chart.stacked = true;
+assert.doesNotMatch(renderChart(), /class="background-comparison"/);
 console.log("Chart rendering regression tests passed.");
