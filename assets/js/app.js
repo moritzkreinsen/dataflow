@@ -79,6 +79,8 @@
   Object.assign(translations.en, { scatterXScale: "X-axis scale", scatterYScale: "Y-axis scale", scatterXMin: "X minimum", scatterXMax: "X maximum", scatterYMin: "Y minimum", scatterYMax: "Y maximum" });
   Object.assign(translations.de, { downloadTikz: "TikZ herunterladen", copyTikz: "TikZ kopieren", tikzCaption: "Caption und Label als Platzhalter einfügen", tikzHint: "Benötigt die LaTeX-Pakete tikz und graphicx. Nicht unterstützte Schriftzeichen erscheinen als Unicode-Code. Externe Bilder benötigen eine CORS-Freigabe und werden vereinfacht dargestellt.", tikzError: "TikZ-Export nicht möglich: " });
   Object.assign(translations.en, { downloadTikz: "Download TikZ", copyTikz: "Copy TikZ", tikzCaption: "Include placeholder caption and label", tikzHint: "Requires the LaTeX packages tikz and graphicx. Unsupported characters are shown as Unicode codes. External images require CORS permission and are simplified.", tikzError: "TikZ export failed: " });
+  Object.assign(translations.de, { pngSettings: "PNG-Export", exportMargin: "Rand (px)", exportScale: "Skalierungsfaktor", exportSize: "Ausgabegröße" });
+  Object.assign(translations.en, { pngSettings: "PNG export", exportMargin: "Margin (px)", exportScale: "Scale factor", exportSize: "Output size" });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -505,6 +507,8 @@
       palette: "Dataflow",
       customColors: ["#1b73e8", "#e34f4f", "#f2b84b", "#3b9564", "#7b61ff", "#2aa6a1"],
       paletteBaseColor: "#1b73e8",
+      exportMargin: 32,
+      exportScale: 1,
       background: "#ffffff",
       dark: false,
       textColor: "#151515",
@@ -1240,6 +1244,8 @@
   function renderPublish() {
     const link = token ? projectUrl("project") : t("notSavedYet");
     const embed = token ? `<iframe src="${projectUrl("embed")}" width="${state.style.width}" height="${state.style.height + 150}" style="border:0;width:100%;max-width:${state.style.width}px"></iframe>` : "";
+    const pngAvailable = !["table", "cards"].includes(state.chart.type);
+    const dimensions = pngExportDimensions();
     return `
       <div class="panel">
         <h2 class="panel-title">${esc(t("projectLink"))}</h2>
@@ -1258,7 +1264,7 @@
         <textarea readonly data-embed-code>${esc(embed)}</textarea>
         <div class="small-actions">
           <button data-copy="embed">${esc(t("copyEmbed"))}</button>
-          ${!["table", "cards"].includes(state.chart.type) ? `<button data-download-svg>${esc(t("downloadSvg"))}</button><button data-download-png>${esc(t("downloadPng"))}</button>` : ""}
+          ${pngAvailable ? `<button data-download-svg>${esc(t("downloadSvg"))}</button><button data-download-png>${esc(t("downloadPng"))}</button>` : ""}
           <button data-download-tikz>${esc(t("downloadTikz"))}</button>
           <button data-copy-tikz>${esc(t("copyTikz"))}</button>
         </div>
@@ -1266,6 +1272,11 @@
         <label class="check-option"><input type="checkbox" data-tikz-caption checked><span>${esc(t("tikzCaption"))}</span></label>
         <p class="hint">${esc(t("tikzHint"))}</p>
       </div>
+      ${pngAvailable ? `<div class="panel"><h2 class="panel-title">${esc(t("pngSettings"))}</h2>
+        <div class="export-setting"><label>${esc(t("exportMargin"))}<input type="range" min="0" max="100" step="1" data-export-setting="exportMargin" value="${dimensions.margin}"></label><input aria-label="${esc(t("exportMargin"))}" type="number" min="0" max="100" step="1" data-export-setting="exportMargin" value="${dimensions.margin}"></div>
+        <div class="export-setting"><label>${esc(t("exportScale"))}<input type="range" min="1" max="4" step="0.5" data-export-setting="exportScale" value="${dimensions.scale}"></label><input aria-label="${esc(t("exportScale"))}" type="number" min="1" max="4" step="0.5" data-export-setting="exportScale" value="${dimensions.scale}"></div>
+        <p class="hint" data-export-size>${esc(t("exportSize"))}: ${dimensions.pixelWidth} × ${dimensions.pixelHeight} px</p>
+      </div>` : ""}
       <div class="panel">
         <h2 class="panel-title">${esc(t("privacy"))}</h2>
         <p class="hint">${esc(t("privacyHint", { domain: currentDomain() }))}</p>
@@ -1660,6 +1671,20 @@
 
     const copyTikzButton = document.querySelector("[data-copy-tikz]");
     if (copyTikzButton) copyTikzButton.addEventListener("click", () => downloadTikz(true));
+
+    document.querySelectorAll("[data-export-setting]").forEach((input) => {
+      input.addEventListener(input.type === "range" ? "input" : "change", () => {
+        const key = input.dataset.exportSetting;
+        const raw = Number(input.value);
+        if (!Number.isFinite(raw)) return;
+        state.style[key] = key === "exportMargin" ? Math.max(0, Math.min(100, Math.round(raw))) : Math.max(1, Math.min(4, Math.round(raw * 2) / 2));
+        document.querySelectorAll(`[data-export-setting="${key}"]`).forEach((control) => { control.value = state.style[key]; });
+        const dimensions = pngExportDimensions();
+        const size = document.querySelector("[data-export-size]");
+        if (size) size.textContent = `${t("exportSize")}: ${dimensions.pixelWidth} × ${dimensions.pixelHeight} px`;
+        queueSave();
+      });
+    });
 
     const fontInput = document.querySelector("[data-font-file]");
     if (fontInput) {
@@ -3316,17 +3341,18 @@
   async function downloadPng() {
     const svg = document.querySelector(".chart-host svg");
     if (!svg) return;
+    const dimensions = pngExportDimensions();
     const source = visualizationSvgForExport(svg);
     const img = new Image();
     const url = URL.createObjectURL(new Blob([source], { type: "image/svg+xml" }));
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      canvas.width = Number(state.style.width) || 860;
-      canvas.height = (Number(state.style.height) || 440) + exportTextHeight();
+      canvas.width = dimensions.pixelWidth;
+      canvas.height = dimensions.pixelHeight;
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = state.style.dark ? "#161819" : state.style.background;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(url);
       canvas.toBlob((blob) => blob && downloadBlob(blob, safeName("dataflow") + ".png"));
     };
@@ -3334,48 +3360,50 @@
   }
 
   function visualizationSvgForExport(chartSvg) {
-    const width = Number(state.style.width) || 860;
-    const chartHeight = Number(state.style.height) || 440;
-    const pad = 32;
+    const dimensions = pngExportDimensions();
+    const { width, chartWidth, chartHeight, margin: pad, headerHeight, height } = dimensions;
     const titleSize = Number(state.style.titleSize) || 28;
     const descriptionSize = Number(state.style.descriptionSize) || 16;
     const descriptionLines = wrapText(state.meta.description || "", 86);
-    const headerHeight = exportHeaderHeight();
-    const footerGap = 42;
-    const footerHeight = 30;
-    const height = headerHeight + chartHeight + footerGap + footerHeight + pad;
+    const footerGap = dimensions.hasFooter ? 42 : 0;
     const bg = state.style.dark ? "#161819" : state.style.background;
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#b6bcc2" : "#666b73";
-    const chartSource = chartSvgForExport(chartSvg, width, chartHeight, headerHeight);
+    const chartSource = chartSvgForExport(chartSvg, chartWidth, chartHeight, headerHeight, pad);
     const footerY = headerHeight + chartHeight + footerGap;
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
       <rect width="100%" height="100%" fill="${esc(bg)}"/>
       <style>text{font-family:${fontStack()};letter-spacing:0}</style>
       <text x="${pad}" y="${pad + titleSize}" font-size="${titleSize}" font-weight="750" fill="${esc(fg)}">${esc(state.meta.title)}</text>
-      ${descriptionLines.map((line, index) => `<text x="${pad}" y="${pad + titleSize + 30 + index * (descriptionSize + 6)}" font-size="${descriptionSize}" fill="${esc(muted)}">${esc(line)}</text>`).join("")}
+      ${descriptionLines.map((line, index) => `<text x="${pad}" y="${pad + (dimensions.hasTitle ? titleSize + 30 : descriptionSize) + index * (descriptionSize + 6)}" font-size="${descriptionSize}" fill="${esc(muted)}">${esc(line)}</text>`).join("")}
       ${chartSource}
       <text x="${pad}" y="${footerY}" font-size="12" fill="${esc(muted)}">${esc(state.meta.source)}</text>
       <text x="${width - pad}" y="${footerY}" font-size="12" text-anchor="end" fill="${esc(muted)}">${esc(state.meta.byline)}</text>
     </svg>`;
   }
 
-  function exportTextHeight() {
-    return exportHeaderHeight() + 42 + 30 + 32;
-  }
-
-  function exportHeaderHeight() {
+  function pngExportDimensions() {
+    const marginValue = Number(state.style.exportMargin), scaleValue = Number(state.style.exportScale);
+    const margin = Number.isFinite(marginValue) ? Math.max(0, Math.min(100, marginValue)) : 32;
+    const scale = Number.isFinite(scaleValue) ? Math.max(1, Math.min(4, scaleValue)) : 1;
+    const originalWidth = Number(state.style.width) || 860;
+    const chartWidth = Math.max(1, originalWidth - 64);
+    const chartHeight = (Number(state.style.height) || 440) * chartWidth / originalWidth;
+    const width = chartWidth + margin * 2;
     const titleSize = Number(state.style.titleSize) || 28;
     const descriptionSize = Number(state.style.descriptionSize) || 16;
     const descriptionLines = wrapText(state.meta.description || "", 86);
-    return 32 + titleSize + 28 + descriptionLines.length * (descriptionSize + 6) + 18;
+    const hasTitle = Boolean(state.meta.title), hasFooter = Boolean(state.meta.source || state.meta.byline);
+    const headerHeight = margin + (hasTitle ? titleSize + 28 : 0) + descriptionLines.length * (descriptionSize + 6) + (hasTitle || descriptionLines.length ? 18 : 0);
+    const height = headerHeight + chartHeight + (hasFooter ? 46 : 0) + margin;
+    return { margin, scale, width, chartWidth, chartHeight, headerHeight, height, hasTitle, hasFooter, pixelWidth: Math.round(width * scale), pixelHeight: Math.round(height * scale) };
   }
 
-  function chartSvgForExport(chartSvg, width, height, y) {
+  function chartSvgForExport(chartSvg, width, height, y, x = 0) {
     const cloneSvg = chartSvg.cloneNode(true);
     cloneSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    cloneSvg.setAttribute("x", "0");
+    cloneSvg.setAttribute("x", String(x));
     cloneSvg.setAttribute("y", String(y));
     cloneSvg.setAttribute("width", String(width));
     cloneSvg.setAttribute("height", String(height));
