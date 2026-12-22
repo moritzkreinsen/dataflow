@@ -256,6 +256,23 @@ for (const smallMultiples of [false, true]) for (const axisScale of ["linear", "
   assert.match(renderChart(), /<svg/);
   assert.doesNotMatch(renderChart(), /(?:NaN|Infinity|undefined)/);
 }
+state.data.columns.push("Lower", "Upper");
+state.data.rows.forEach((row) => { row.Lower = row.Estimate - 0.5; row.Upper = row.Estimate + 0.5; });
+Object.assign(state.chart, { confidenceLower: "Lower", confidenceUpper: "Upper" });
+for (const type of ["line", "area"]) for (const smallMultiples of [false, true]) for (const axisScale of ["linear", ...(type === "line" ? ["log"] : [])]) {
+  Object.assign(state.chart, { type, smallMultiples, axisScale });
+  const result = renderChart();
+  assert.match(result, /class="confidence-band"/, `${type} ${smallMultiples} ${axisScale}`);
+  assert.doesNotMatch(result, /(?:NaN|Infinity|undefined)/);
+}
+state.data.rows[0].Lower = 99;
+assert.match(renderChart(), /lower bound/);
+state.data.rows[0].Lower = 2.5;
+state.data.rows.push({ ...state.data.rows[0] });
+assert.match(renderChart(), /lower bound/);
+state.data.rows.pop();
+state.chart.confidenceLower = "";
+state.chart.confidenceUpper = "";
 state.data.rows[0].Date = "2024-02-30";
 assert.match(renderChart(), /valid ISO dates/);
 console.log("Chart rendering regression tests passed.");

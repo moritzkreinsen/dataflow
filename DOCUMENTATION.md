@@ -233,3 +233,13 @@ Supply valid ISO calendar dates (`YYYY-MM-DD`) in the X column. Dates are
 ordered chronologically and spaced according to elapsed time; invalid dates
 are rejected. This also applies to small multiples and logarithmic line charts.
 Empty values in long-form line and area series are displayed as gaps.
+
+## Confidence bands
+
+For line and area charts using long-form series, select numeric lower and upper
+bound columns to overlay a confidence band. The bounds are supplied by the data;
+the application does not calculate confidence intervals. Each X/group pair must
+occur at most once and each nonempty observation must include a value and both
+bounds with lower <= value <= upper. Logarithmic line charts require positive
+bounds. Completely empty observations produce gaps. Bands are available with
+date axes and small multiples as well as ordinary category axes.

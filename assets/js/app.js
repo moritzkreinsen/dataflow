@@ -85,6 +85,8 @@
   Object.assign(translations.en, { htmlPngHint: "The current filtered table page is exported in full. External images require CORS permission.", pngSizeAutomatic: "Calculated during export", pngExportError: "PNG export failed: " });
   Object.assign(translations.de, { xScaleMode: "X-Achse", categoricalAxis: "Kategorien", dateAxis: "Datum (JJJJ-MM-TT)", invalidDateAxis: "Alle X-Werte müssen gültige ISO-Daten im Format JJJJ-MM-TT sein." });
   Object.assign(translations.en, { xScaleMode: "X axis", categoricalAxis: "Categories", dateAxis: "Date (YYYY-MM-DD)", invalidDateAxis: "All X values must be valid ISO dates in YYYY-MM-DD format." });
+  Object.assign(translations.de, { confidenceBand: "Konfidenzintervall", confidenceLower: "Untere Grenze", confidenceUpper: "Obere Grenze", invalidConfidence: "Für das Konfidenzintervall zwei unterschiedliche Grenzspalten wählen. Je Datum und Gruppe ist höchstens eine vollständige Zeile zulässig; es muss Untergrenze ≤ Wert ≤ Obergrenze gelten." });
+  Object.assign(translations.en, { confidenceBand: "Confidence interval", confidenceLower: "Lower bound", confidenceUpper: "Upper bound", invalidConfidence: "Choose two different interval columns. Each date and group may have at most one complete row, and lower bound ≤ value ≤ upper bound must hold." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -425,6 +427,8 @@
       y2: "",
       seriesLayout: "long",
       xScaleMode: "category",
+      confidenceLower: "",
+      confidenceUpper: "",
       seriesColumns: [],
       scatterGroup: "",
       scatterSize: "",
@@ -1106,6 +1110,7 @@
     return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2>
       ${category}${["line", "area"].includes(type) ? `<label>${esc(t("xScaleMode"))}<select data-bind="chart.xScaleMode">${option("category", t("categoricalAxis"), state.chart.xScaleMode)}${option("date", t("dateAxis"), state.chart.xScaleMode)}</select></label>` : ""}${seriesChoice}${seriesFields}
       <div class="field-row">${aggregation}${sorting}</div>
+      ${["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? `<h3 class="panel-title">${esc(t("confidenceBand"))}</h3><div class="field-row"><label>${esc(t("confidenceLower"))}<select data-bind="chart.confidenceLower"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceLower, true)}</select></label><label>${esc(t("confidenceUpper"))}<select data-bind="chart.confidenceUpper"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceUpper, true)}</select></label></div>` : ""}
     </div>`;
   }
 
@@ -2070,6 +2075,7 @@
 
   function chartDataProblem() {
     if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date" && state.data.rows.some((row) => dateValue(row[state.chart.x]) === null)) return t("invalidDateAxis");
+    if (confidenceProblem()) return t("invalidConfidence");
     const numericYTypes = ["bar", "barHorizontal", "line", "area", "dot", "pie", "waterfall", "cards", "heatmap", "seats"];
     const wide = ["bar", "barHorizontal", "line", "area", "dot", "heatmap"].includes(state.chart.type) && state.chart.seriesLayout === "wide";
     if (wide && !(state.chart.seriesColumns || []).some(isNumericColumn)) return t("chooseNumeric");
@@ -2183,6 +2189,52 @@
     return Array.from(new Set(items.map((item) => String(item))));
   }
 
+  function confidenceEnabled() {
+    return ["line", "area"].includes(state.chart.type) && state.chart.seriesLayout === "long" && Boolean(state.chart.confidenceLower || state.chart.confidenceUpper);
+  }
+
+  function confidenceProblem() {
+    if (!confidenceEnabled()) return false;
+    const { confidenceLower: lower, confidenceUpper: upper, x, y, group, aggregate } = state.chart;
+    if (!lower || !upper || lower === upper || lower === y || upper === y || !isNumericColumn(lower) || !isNumericColumn(upper) || aggregate === "count") return true;
+    const seen = new Set();
+    return state.data.rows.some((row, index) => {
+      const key = JSON.stringify([String(row[x] ?? `${t("row")} ${index + 1}`), String(group ? row[group] || t("noGroup") : t("value"))]);
+      if (seen.has(key)) return true;
+      seen.add(key);
+      const values = [row[lower], row[y], row[upper]];
+      if (values.every((value) => String(value ?? "").trim() === "")) return false;
+      if (values.some((value) => String(value ?? "").trim() === "")) return true;
+      const [lo, middle, hi] = values.map(parseNumber);
+      return ![lo, middle, hi].every(Number.isFinite) || lo > middle || middle > hi || (state.chart.type === "line" && state.chart.axisScale === "log" && lo <= 0);
+    });
+  }
+
+  function confidenceMatrix(xValues, groups) {
+    if (!confidenceEnabled() || confidenceProblem()) return [];
+    const cells = new Map();
+    state.data.rows.forEach((row, index) => {
+      const key = JSON.stringify([String(row[state.chart.x] ?? `${t("row")} ${index + 1}`), String(state.chart.group ? row[state.chart.group] || t("noGroup") : t("value"))]);
+      if (String(row[state.chart.confidenceLower] ?? "").trim() !== "") cells.set(key, [parseNumber(row[state.chart.confidenceLower]), parseNumber(row[state.chart.confidenceUpper])]);
+    });
+    return groups.map((group) => xValues.map((x) => cells.get(JSON.stringify([String(x), String(group)])) || null));
+  }
+
+  function confidencePath(values, xValues, plot, min, max, color, logarithmic = false) {
+    const scaleY = (value) => plot.y + plot.h - scaleRange(logarithmic ? Math.log10(value) : value, logarithmic ? Math.log10(min) : min, logarithmic ? Math.log10(max) : max, plot.h);
+    const segments = [[]];
+    values.forEach((bounds, index) => {
+      if (!bounds) { segments.push([]); return; }
+      segments[segments.length - 1].push([xPosition(xValues, index, plot), scaleY(bounds[0]), scaleY(bounds[1])]);
+    });
+    return segments.filter((segment) => segment.length).map((segment) => {
+      if (segment.length === 1) return `<line x1="${segment[0][0]}" x2="${segment[0][0]}" y1="${segment[0][1]}" y2="${segment[0][2]}" stroke="${color}" opacity="0.45" stroke-width="3"/>`;
+      const top = segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[2]}`).join(" ");
+      const bottom = segment.slice().reverse().map((point) => `L${point[0]},${point[1]}`).join(" ");
+      return `<path class="confidence-band" d="${top} ${bottom} Z" fill="${color}" opacity="0.2"/>`;
+    }).join("");
+  }
+
   function dateValue(value) {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? "").trim());
     if (!match) return null;
@@ -2226,10 +2278,11 @@
     const percentStacked = state.chart.stackedPercent && ["bar", "barHorizontal"].includes(type);
     const displayMatrix = percentStacked ? matrix.map((row) => row.map((value, index) => value === null ? null : totals[index] ? value / totals[index] * 100 : 0)) : matrix;
     const stacked = ["bar", "barHorizontal"].includes(type) && isStackedSeries();
+    const intervalValues = confidenceMatrix(xValues, groups).flat(2).filter(Number.isFinite);
     const positive = xValues.map((_, index) => displayMatrix.reduce((sum, row) => sum + Math.max(0, row[index]), 0));
     const negative = xValues.map((_, index) => displayMatrix.reduce((sum, row) => sum + Math.min(0, row[index]), 0));
-    let min = Math.min(0, ...(stacked ? negative : displayMatrix.flat()));
-    let max = Math.max(0, ...(stacked ? positive : displayMatrix.flat())) || (min === 0 ? 1 : 0);
+    let min = Math.min(0, ...intervalValues, ...(stacked ? negative : displayMatrix.flat()));
+    let max = Math.max(0, ...intervalValues, ...(stacked ? positive : displayMatrix.flat())) || (min === 0 ? 1 : 0);
     const range = configuredAxisRange(min, max);
     if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
     [min, max] = range;
@@ -2301,7 +2354,8 @@
 
   function renderLogLine() {
     const { xValues, groups, matrix } = temporalData(logSeriesData());
-    const values = matrix.flat().filter((value) => value !== null);
+    const intervals = confidenceMatrix(xValues, groups);
+    const values = matrix.flat().filter((value) => value !== null).concat(intervals.flat(2).filter(Number.isFinite));
     const range = logAxisRange(values);
     if (!range) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
     const [min, max] = range;
@@ -2330,7 +2384,8 @@
       const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
       if (state.chart.showLabels) points.forEach((point, i) => { if (point) labels.push(lineLabelCandidate(point, i, points.length, gi, groups.length)); });
       const markers = state.chart.showSymbols ? points.map((point, index) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="4" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(point[2])}</title></circle>` : "").join("") : "";
-      return `<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="3"/>${markers}`;
+      const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length], true) : "";
+      return `${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="3"/>${markers}`;
     }).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg)}</svg>`;
   }
@@ -2477,6 +2532,7 @@
   function lineChart(type, xValues, groups, matrix, plot, min, max, colors, fg) {
     const step = plot.w / Math.max(1, xValues.length);
     const labels = [];
+    const intervals = confidenceMatrix(xValues, groups);
     const lines = groups.map((group, gi) => {
       const points = matrix[gi].map((value, xi) => {
         if (value === null) return null;
@@ -2496,7 +2552,8 @@
       const area = type === "area" ? segments.filter((segment) => segment.length).map((segment, i) => `<path d="${paths[i]} L${segment[segment.length - 1][0]},${zeroY} L${segment[0][0]},${zeroY} Z" fill="${colors[gi % colors.length]}" opacity="0.16"/>`).join("") : "";
       const dots = state.chart.showSymbols ? points.filter(Boolean).map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(p[2])}</title></circle>`).join("") : "";
       if (state.chart.showLabels) points.forEach((point, index) => { if (point) labels.push(lineLabelCandidate(point, index, points.length, gi, groups.length)); });
-      return `${area}<path d="${d}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+      const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length]) : "";
+      return `${area}${band}<path d="${d}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
     }).join("");
     return lines + labelLayer(labels, plot, fg);
   }
@@ -2574,6 +2631,7 @@
       })) };
     })() : logarithmic || (["line", "area"].includes(state.chart.type) && state.chart.seriesLayout === "long") ? logSeriesData() : groupedData();
     const { xValues, groups, matrix } = temporalData(data);
+    const intervals = confidenceMatrix(xValues, groups);
     const width = Number(state.style.width) || 860;
     const columnsCount = Math.max(1, Math.min(4, Math.floor(Number(state.chart.multipleColumns) || 2), groups.length || 1));
     const rows = Math.ceil(groups.length / columnsCount);
@@ -2582,11 +2640,11 @@
     const height = Math.max(Number(state.style.height) || 440, panelHeight * rows + (state.chart.type === "pie" ? 32 : 0)) + (state.chart.type !== "pie" && axisTitle("x") ? 24 : 0);
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
-    const allValues = matrix.flat().filter((value) => value !== null && Number.isFinite(value));
+    const allValues = matrix.flat().filter((value) => value !== null && Number.isFinite(value)).concat(intervals.flat(2).filter(Number.isFinite));
     const sharedLogRange = logarithmic ? logAxisRange(allValues) : null;
     if (logarithmic && (!sharedLogRange || matrix.flat().some((value) => value !== null && (!Number.isFinite(value) || value <= 0)))) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
     const panelLogRanges = logarithmic ? matrix.map((series) => {
-      const observed = series.filter((value) => value !== null);
+      const observed = series.filter((value) => value !== null).concat((intervals[matrix.indexOf(series)] || []).flat().filter(Number.isFinite));
       return state.chart.multipleScale === "independent" && observed.length ? logAxisRange(observed) : sharedLogRange;
     }) : [];
     if (logarithmic && panelLogRanges.some((range) => !range)) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
@@ -2598,7 +2656,7 @@
       const oy = Math.floor(gi / columnsCount) * panelHeight;
       const inner = { x: 43, y: 30, w: panelWidth - 60, h: panelHeight - 65 };
       const values = matrix[gi];
-      const valid = values.filter((value) => value !== null && Number.isFinite(value));
+      const valid = values.filter((value) => value !== null && Number.isFinite(value)).concat((intervals[gi] || []).flat().filter(Number.isFinite));
       const autoMin = state.chart.multipleScale === "independent" ? Math.min(0, ...valid) : sharedMin;
       const autoMax = state.chart.multipleScale === "independent" ? Math.max(0, ...valid) || 1 : sharedMax;
       const [min, max] = logarithmic ? panelLogRanges[gi] : state.chart.type === "pie" ? [autoMin, autoMax] : configuredAxisRange(autoMin, autoMax);
@@ -2637,7 +2695,8 @@
           points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
           const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
           const area = state.chart.type === "area" ? segments.filter((segment) => segment.length).map((segment) => { const line = state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" "); return `<path d="${line} L${segment[segment.length - 1][0]},${zero} L${segment[0][0]},${zero} Z" fill="${colors[gi % colors.length]}" opacity="0.18"/>`; }).join("") : "";
-          marks = `${area}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="2"/>${points.map((point, index) => point && state.chart.showSymbols ? `<circle cx="${point[0]}" cy="${point[1]}" r="3" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
+          const band = intervals[gi] ? confidencePath(intervals[gi], xValues, inner, min, max, colors[gi % colors.length], logarithmic) : "";
+          marks = `${area}${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="2"/>${points.map((point, index) => point && state.chart.showSymbols ? `<circle cx="${point[0]}" cy="${point[1]}" r="3" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
         }
         if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg);
         const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
