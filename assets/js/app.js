@@ -81,6 +81,8 @@
   Object.assign(translations.en, { downloadTikz: "Download TikZ", copyTikz: "Copy TikZ", tikzCaption: "Include placeholder caption and label", tikzHint: "Requires the LaTeX packages tikz and graphicx. Unsupported characters are shown as Unicode codes. External images require CORS permission and are simplified.", tikzError: "TikZ export failed: " });
   Object.assign(translations.de, { pngSettings: "PNG-Export", exportMargin: "Rand (px)", exportScale: "Skalierungsfaktor", exportSize: "Ausgabegröße" });
   Object.assign(translations.en, { pngSettings: "PNG export", exportMargin: "Margin (px)", exportScale: "Scale factor", exportSize: "Output size" });
+  Object.assign(translations.de, { htmlPngHint: "Die aktuelle gefilterte Tabellenseite wird vollständig exportiert. Externe Bilder benötigen eine CORS-Freigabe.", pngSizeAutomatic: "Wird beim Export ermittelt", pngExportError: "PNG-Export nicht möglich: " });
+  Object.assign(translations.en, { htmlPngHint: "The current filtered table page is exported in full. External images require CORS permission.", pngSizeAutomatic: "Calculated during export", pngExportError: "PNG export failed: " });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -1244,7 +1246,8 @@
   function renderPublish() {
     const link = token ? projectUrl("project") : t("notSavedYet");
     const embed = token ? `<iframe src="${projectUrl("embed")}" width="${state.style.width}" height="${state.style.height + 150}" style="border:0;width:100%;max-width:${state.style.width}px"></iframe>` : "";
-    const pngAvailable = !["table", "cards"].includes(state.chart.type);
+    const svgAvailable = !["table", "cards"].includes(state.chart.type);
+    const htmlExport = !svgAvailable;
     const dimensions = pngExportDimensions();
     return `
       <div class="panel">
@@ -1264,7 +1267,7 @@
         <textarea readonly data-embed-code>${esc(embed)}</textarea>
         <div class="small-actions">
           <button data-copy="embed">${esc(t("copyEmbed"))}</button>
-          ${pngAvailable ? `<button data-download-svg>${esc(t("downloadSvg"))}</button><button data-download-png>${esc(t("downloadPng"))}</button>` : ""}
+          ${svgAvailable ? `<button data-download-svg>${esc(t("downloadSvg"))}</button>` : ""}<button data-download-png>${esc(t("downloadPng"))}</button>
           <button data-download-tikz>${esc(t("downloadTikz"))}</button>
           <button data-copy-tikz>${esc(t("copyTikz"))}</button>
         </div>
@@ -1272,11 +1275,12 @@
         <label class="check-option"><input type="checkbox" data-tikz-caption checked><span>${esc(t("tikzCaption"))}</span></label>
         <p class="hint">${esc(t("tikzHint"))}</p>
       </div>
-      ${pngAvailable ? `<div class="panel"><h2 class="panel-title">${esc(t("pngSettings"))}</h2>
+      <div class="panel"><h2 class="panel-title">${esc(t("pngSettings"))}</h2>
         <div class="export-setting"><label>${esc(t("exportMargin"))}<input type="range" min="0" max="100" step="1" data-export-setting="exportMargin" value="${dimensions.margin}"></label><input aria-label="${esc(t("exportMargin"))}" type="number" min="0" max="100" step="1" data-export-setting="exportMargin" value="${dimensions.margin}"></div>
         <div class="export-setting"><label>${esc(t("exportScale"))}<input type="range" min="1" max="4" step="0.5" data-export-setting="exportScale" value="${dimensions.scale}"></label><input aria-label="${esc(t("exportScale"))}" type="number" min="1" max="4" step="0.5" data-export-setting="exportScale" value="${dimensions.scale}"></div>
-        <p class="hint" data-export-size>${esc(t("exportSize"))}: ${dimensions.pixelWidth} × ${dimensions.pixelHeight} px</p>
-      </div>` : ""}
+        <p class="hint" data-export-size>${esc(t("exportSize"))}: ${htmlExport ? esc(t("pngSizeAutomatic")) : `${dimensions.pixelWidth} × ${dimensions.pixelHeight} px`}</p>
+        ${state.chart.type === "table" ? `<p class="hint">${esc(t("htmlPngHint"))}</p>` : ""}
+      </div>
       <div class="panel">
         <h2 class="panel-title">${esc(t("privacy"))}</h2>
         <p class="hint">${esc(t("privacyHint", { domain: currentDomain() }))}</p>
@@ -1681,7 +1685,7 @@
         document.querySelectorAll(`[data-export-setting="${key}"]`).forEach((control) => { control.value = state.style[key]; });
         const dimensions = pngExportDimensions();
         const size = document.querySelector("[data-export-size]");
-        if (size) size.textContent = `${t("exportSize")}: ${dimensions.pixelWidth} × ${dimensions.pixelHeight} px`;
+        if (size) size.textContent = `${t("exportSize")}: ${["table", "cards"].includes(state.chart.type) ? t("pngSizeAutomatic") : `${dimensions.pixelWidth} × ${dimensions.pixelHeight} px`}`;
         queueSave();
       });
     });
@@ -3339,6 +3343,10 @@
   }
 
   async function downloadPng() {
+    if (["table", "cards"].includes(state.chart.type)) {
+      await downloadHtmlPng();
+      return;
+    }
     const svg = document.querySelector(".chart-host svg");
     if (!svg) return;
     const dimensions = pngExportDimensions();
@@ -3357,6 +3365,55 @@
       canvas.toBlob((blob) => blob && downloadBlob(blob, safeName("dataflow") + ".png"));
     };
     img.src = url;
+  }
+
+  async function downloadHtmlPng() {
+    const stage = document.querySelector(".viz-stage");
+    if (!stage || stage.querySelector(".empty-state")) { window.alert(t("pngExportError") + t("previewAfterUpload")); return; }
+    const settings = pngExportDimensions();
+    const clone = stage.cloneNode(true);
+    clone.querySelectorAll(".table-search, .table-pagination, .chart-tooltip").forEach((element) => element.remove());
+    clone.querySelectorAll(".data-table-wrap, .chart-host").forEach((element) => { element.style.maxHeight = "none"; element.style.overflow = "visible"; });
+    Object.assign(clone.style, { position: "absolute", left: "-100000px", top: "0", width: `${settings.chartWidth + settings.margin * 2}px`, maxWidth: "none", boxSizing: "border-box", padding: `${settings.margin}px` });
+    document.body.appendChild(clone);
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      await Promise.all(Array.from(clone.querySelectorAll("img")).map((image) => new Promise((resolve, reject) => {
+        const probe = new Image();
+        const timer = setTimeout(() => reject(new Error("Image loading timed out.")), 15000);
+        probe.crossOrigin = "anonymous";
+        probe.referrerPolicy = "no-referrer";
+        probe.onload = () => { clearTimeout(timer); resolve(); };
+        probe.onerror = () => { clearTimeout(timer); reject(new Error("Image access failed; the image server must allow CORS.")); };
+        probe.src = image.currentSrc || image.src;
+      })));
+      const requiredWidth = clone.scrollWidth > clone.clientWidth ? clone.scrollWidth + settings.margin : clone.offsetWidth;
+      clone.style.width = `${requiredWidth}px`;
+      const canvas = await window.html2canvas(clone, {
+        scale: settings.scale, useCORS: true, logging: false,
+        backgroundColor: state.style.dark ? "#161819" : state.style.background,
+        onclone: (documentCopy, root) => {
+          const convert = (value) => {
+            const match = String(value).match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*\)$/);
+            return match ? `rgba(${Math.round(+match[1] * 255)}, ${Math.round(+match[2] * 255)}, ${Math.round(+match[3] * 255)}, ${match[4] ?? 1})` : value;
+          };
+          [root, ...root.querySelectorAll("*")].forEach((element) => {
+            const style = documentCopy.defaultView.getComputedStyle(element);
+            ["color", "backgroundColor", "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"].forEach((property) => {
+              const converted = convert(style[property]);
+              if (converted !== style[property]) element.style[property] = converted;
+            });
+          });
+        }
+      });
+      const size = document.querySelector("[data-export-size]");
+      if (size) size.textContent = `${t("exportSize")}: ${canvas.width} × ${canvas.height} px`;
+      canvas.toBlob((blob) => blob ? downloadBlob(blob, safeName("dataflow") + ".png") : window.alert(t("pngExportError") + "Canvas encoding failed."));
+    } catch (error) {
+      window.alert(t("pngExportError") + error.message);
+    } finally {
+      clone.remove();
+    }
   }
 
   function visualizationSvgForExport(chartSvg) {

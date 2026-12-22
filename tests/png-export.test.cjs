@@ -50,4 +50,32 @@ state.meta.source = "";
 const bare = pngExportDimensions();
 assert.equal(bare.headerHeight, 0);
 assert.equal(bare.height, bare.chartHeight);
-console.log("PNG export tests passed.");
+async function testHtmlExport() {
+  let captured;
+  let removed = false;
+  const table = { style: {} };
+  const clone = {
+    style: {}, clientWidth: 860, scrollWidth: 860, offsetWidth: 860,
+    querySelectorAll: (selector) => selector === ".data-table-wrap, .chart-host" ? [table] : [],
+    remove() { removed = true; }
+  };
+  const size = { textContent: "" };
+  context.document.querySelector = (selector) => selector === ".viz-stage" ? { querySelector: () => null, cloneNode: () => clone } : selector === "[data-export-size]" ? size : null;
+  context.document.body = { appendChild() {} };
+  context.window.html2canvas = async (element, options) => {
+    captured = { element, options };
+    return { width: 1592, height: 900, toBlob: (callback) => callback(new Blob(["png"])) };
+  };
+  for (const type of ["table", "cards"]) {
+    state.chart.type = type;
+    removed = false;
+    await downloadPng();
+    assert.equal(captured.element, clone);
+    assert.equal(captured.options.scale, 2);
+    assert.equal(table.style.maxHeight, "none");
+    assert.equal(table.style.overflow, "visible");
+    assert.match(size.textContent, /1592 × 900/);
+    assert.equal(removed, true);
+  }
+}
+testHtmlExport().then(() => console.log("PNG export tests passed.")).catch((error) => { console.error(error); process.exitCode = 1; });
