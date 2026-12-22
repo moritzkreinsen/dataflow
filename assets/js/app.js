@@ -93,6 +93,8 @@
   Object.assign(translations.en, { backgroundComparison: "Background comparison", backgroundComparisonHint: "For a single, unstacked series; missing comparison values remain empty.", backgroundComparisonError: "Choose a different numeric background column and sum or average aggregation." });
   Object.assign(translations.de, { lollipop: "Punktbalken (Lollipop)" });
   Object.assign(translations.en, { lollipop: "Lollipop bars" });
+  Object.assign(translations.de, { areaStackMode: "Flächendarstellung", areaOverlay: "Überlagert", areaStacked: "Gestapelt", areaPercent: "Auf 100 % gestapelt", areaStackNegative: "Gestapelte Flächen benötigen nichtnegative Werte.", areaStackEmpty: "Für gestapelte Flächen werden vollständige Datenreihen benötigt; für 100 % muss mindestens eine Summe größer als null sein.", areaStackHint: "Bei fehlenden Werten bleibt der gesamte Zeitpunkt als Lücke. Konfidenzbänder sind nur bei überlagerten Flächen verfügbar." });
+  Object.assign(translations.en, { areaStackMode: "Area display", areaOverlay: "Overlaid", areaStacked: "Stacked", areaPercent: "Stacked to 100%", areaStackNegative: "Stacked areas require non-negative values.", areaStackEmpty: "Stacked areas require complete series; for 100% at least one total must be greater than zero.", areaStackHint: "A missing value leaves a gap for the entire category. Confidence bands are available only for overlaid areas." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -387,6 +389,11 @@
     const year = de ? "Jahr" : "Year", population = de ? "Bevölkerung" : "Population", region = de ? "Region" : "Region";
     const timeRows = names.flatMap((name, i) => [2019, 2020, 2021, 2022, 2023].map((value, j) => ({ [year]: String(value), [region]: name, [population]: 85 + i * 17 + j * (i + 2) })));
     add(de ? "Bevölkerungsentwicklung nach Region" : "Population change by region", de ? "Fiktiver Index; jede Region wird separat dargestellt." : "Fictional index; each region is shown separately.", [year, region, population], timeRows, { type: "line", x: year, y: population, group: region, smallMultiples: true, multipleColumns: 2, multipleScale: "shared" });
+    const energySource = de ? "Energiequelle" : "Energy source", generation = de ? "Erzeugung (GWh)" : "Generation (GWh)";
+    const energyNames = de ? ["Wind", "Solar", "Wasserkraft"] : ["Wind", "Solar", "Hydropower"];
+    const energyRows = energyNames.flatMap((name, i) => [2020, 2021, 2022, 2023, 2024].map((value, j) => ({ [year]: String(value), [energySource]: name, [generation]: [[45, 50, 56, 64, 71], [15, 21, 28, 36, 45], [31, 33, 30, 32, 34]][i][j] })));
+    add(de ? "Stromerzeugung nach Quelle" : "Electricity generation by source", de ? "Fiktive Strommengen im Zeitverlauf, nach Energiequellen gestapelt." : "Fictional electricity generation over time, stacked by source.", [year, energySource, generation], energyRows, { type: "area", x: year, y: generation, group: energySource, areaStackMode: "stacked", showLegend: true, showSymbols: false });
+    add(de ? "Anteile an der Stromerzeugung" : "Share of electricity generation", de ? "Fiktive prozentuale Anteile der Energiequellen im Zeitverlauf." : "Fictional percentage shares of energy sources over time.", [year, energySource, generation], energyRows, { type: "area", x: year, y: generation, group: energySource, areaStackMode: "percent", showLegend: true, showSymbols: false });
     add(de ? "Bevölkerungsindex im Vergleich" : "Population index comparison", de ? "Fiktiver Vergleich der Indexwerte über mehrere Jahre." : "Fictional comparison of index values over several years.", [year, region, population], timeRows, { type: "bar", x: year, y: population, group: region, smallMultiples: true, multipleColumns: 2 });
     const response = de ? "Antwort" : "Response", percent = de ? "Anzahl" : "Count";
     const responseRows = names.slice(0, 3).flatMap((name, i) => (de ? ["Ja", "Nein", "Unentschieden"] : ["Yes", "No", "Undecided"]).map((label, j) => ({ [region]: name, [response]: label, [percent]: [[52, 29, 19], [43, 41, 16], [61, 25, 14]][i][j] })));
@@ -446,6 +453,7 @@
       scatterTrend: "none",
       backgroundColumn: "",
       lollipop: false,
+      areaStackMode: "overlay",
       scatterXScale: "linear",
       scatterYScale: "linear",
       scatterXMin: "",
@@ -1125,7 +1133,7 @@
       ${category}${["line", "area"].includes(type) ? `<label>${esc(t("xScaleMode"))}<select data-bind="chart.xScaleMode">${option("category", t("categoricalAxis"), state.chart.xScaleMode)}${option("date", t("dateAxis"), state.chart.xScaleMode)}</select></label>` : ""}${seriesChoice}${seriesFields}
       <div class="field-row">${aggregation}${sorting}</div>
       ${backgroundComparisonAvailable() ? `<label>${esc(t("backgroundComparison"))}<select data-bind="chart.backgroundColumn"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.backgroundColumn, true)}</select></label><p class="hint">${esc(t("backgroundComparisonHint"))}</p>` : ""}
-      ${["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? `<h3 class="panel-title">${esc(t("confidenceBand"))}</h3><div class="field-row"><label>${esc(t("confidenceLower"))}<select data-bind="chart.confidenceLower"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceLower, true)}</select></label><label>${esc(t("confidenceUpper"))}<select data-bind="chart.confidenceUpper"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceUpper, true)}</select></label></div>` : ""}
+      ${["line", "area"].includes(type) && state.chart.seriesLayout === "long" && !(type === "area" && !state.chart.smallMultiples && state.chart.areaStackMode !== "overlay") ? `<h3 class="panel-title">${esc(t("confidenceBand"))}</h3><div class="field-row"><label>${esc(t("confidenceLower"))}<select data-bind="chart.confidenceLower"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceLower, true)}</select></label><label>${esc(t("confidenceUpper"))}<select data-bind="chart.confidenceUpper"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceUpper, true)}</select></label></div>` : ""}
     </div>`;
   }
 
@@ -1177,6 +1185,7 @@
 
   function renderVisualizeAppearance(type) {
     const controls = [];
+    if (type === "area" && !state.chart.smallMultiples) controls.push(`<label>${esc(t("areaStackMode"))}<select data-bind="chart.areaStackMode">${option("overlay", t("areaOverlay"), state.chart.areaStackMode)}${option("stacked", t("areaStacked"), state.chart.areaStackMode)}${option("percent", t("areaPercent"), state.chart.areaStackMode)}</select></label>${state.chart.areaStackMode !== "overlay" ? `<p class="hint">${esc(t("areaStackHint"))}</p>` : ""}`);
     if (["bar", "barHorizontal", "line", "area", "pie"].includes(type)) {
       controls.push(toggle("chart.smallMultiples", t("multiples")));
       if (state.chart.smallMultiples) controls.push(`<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="4" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label>${type !== "pie" ? `<label>${esc(t("multipleScale"))}<select data-bind="chart.multipleScale">${option("shared", t("sharedScale"), state.chart.multipleScale)}${option("independent", t("separateScale"), state.chart.multipleScale)}</select></label>` : ""}`);
@@ -1473,6 +1482,7 @@
           input.dataset.bind === "chart.stacked" ||
           input.dataset.bind === "chart.stackedPercent" ||
           input.dataset.bind === "chart.lollipop" ||
+          input.dataset.bind === "chart.areaStackMode" ||
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.axisScale" ||
           input.dataset.bind === "chart.scatterGroup" ||
@@ -2104,6 +2114,12 @@
     if (!wide && numericYTypes.includes(state.chart.type) && !isNumericColumn(state.chart.y)) {
       return t("chooseNumeric");
     }
+    if (stackedAreaEnabled()) {
+      const { matrix } = state.chart.seriesLayout === "wide" ? groupedData() : logSeriesData();
+      if (matrix.flat().some((value) => value !== null && (!Number.isFinite(value) || value < 0))) return t("areaStackNegative");
+      const layers = stackedAreaData(matrix, state.chart.areaStackMode === "percent");
+      if (!layers.length || !layers[0].some(Boolean)) return t("areaStackEmpty");
+    }
     if (state.chart.type === "pie") {
       const values = state.data.rows.map((row) => row[state.chart.y]).filter((value) => String(value ?? "").trim() !== "").map(parseNumber);
       if (values.some((value) => !Number.isFinite(value) || value < 0) || !values.some((value) => value > 0)) return t("noNegativePie");
@@ -2243,7 +2259,31 @@
   }
 
   function confidenceEnabled() {
-    return ["line", "area"].includes(state.chart.type) && state.chart.seriesLayout === "long" && Boolean(state.chart.confidenceLower || state.chart.confidenceUpper);
+    return ["line", "area"].includes(state.chart.type) && !stackedAreaEnabled() && state.chart.seriesLayout === "long" && Boolean(state.chart.confidenceLower || state.chart.confidenceUpper);
+  }
+
+  function stackedAreaEnabled() {
+    return state.chart.type === "area" && !state.chart.smallMultiples && ["stacked", "percent"].includes(state.chart.areaStackMode);
+  }
+
+  function stackedAreaData(matrix, percent) {
+    if (!matrix.length) return [];
+    const layers = matrix.map(() => []);
+    for (let index = 0; index < matrix[0].length; index += 1) {
+      const values = matrix.map((series) => series[index]);
+      const total = values.reduce((sum, value) => sum + (value ?? 0), 0);
+      if (values.some((value) => value === null || !Number.isFinite(value) || value < 0) || !Number.isFinite(total) || (percent && total === 0)) {
+        layers.forEach((layer) => layer.push(null));
+        continue;
+      }
+      let base = 0;
+      values.forEach((value, series) => {
+        const height = percent ? value / total * 100 : value;
+        layers[series].push({ bottom: base, top: base + height, value, share: total ? value / total * 100 : null });
+        base += height;
+      });
+    }
+    return layers;
   }
 
   function confidenceProblem() {
@@ -2313,6 +2353,7 @@
 
   function renderXYChart(type) {
     const { xValues, groups, matrix } = temporalData(["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? logSeriesData() : groupedData());
+    const areaLayers = stackedAreaEnabled() ? stackedAreaData(matrix, state.chart.areaStackMode === "percent") : [];
     const backgroundValues = backgroundComparisonValues(xValues);
     const hasBackground = backgroundComparisonEnabled();
     const width = Number(state.style.width) || 860;
@@ -2338,7 +2379,7 @@
     const negative = xValues.map((_, index) => displayMatrix.reduce((sum, row) => sum + Math.min(0, row[index]), 0));
     const comparisonValues = backgroundValues.filter(Number.isFinite);
     let min = Math.min(0, ...comparisonValues, ...intervalValues, ...(stacked ? negative : displayMatrix.flat()));
-    let max = Math.max(0, ...comparisonValues, ...intervalValues, ...(stacked ? positive : displayMatrix.flat())) || (min === 0 ? 1 : 0);
+    let max = areaLayers.length ? (state.chart.areaStackMode === "percent" ? 100 : Math.max(0, ...areaLayers[areaLayers.length - 1].filter(Boolean).map((cell) => cell.top)) || 1) : Math.max(0, ...comparisonValues, ...intervalValues, ...(stacked ? positive : displayMatrix.flat())) || (min === 0 ? 1 : 0);
     const range = configuredAxisRange(min, max);
     if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
     [min, max] = range;
@@ -2346,7 +2387,7 @@
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
     const horizontal = type === "barHorizontal" || (type === "bar" && state.chart.horizontal);
-    const grid = state.chart.showGrid ? gridLinesRange(plot, min, max, fg, horizontal ? "x" : "y") : "";
+    const grid = state.chart.showGrid ? gridLinesRange(plot, min, max, fg, horizontal ? "x" : "y", stackedAreaEnabled() && state.chart.areaStackMode === "percent") : "";
     const showZero = ["bar", "barHorizontal"].includes(type) && state.chart.lollipop && !isStackedSeries();
     const zero = horizontal ? plot.x + scaleRange(0, min, max, plot.w) : plot.y + plot.h - scaleRange(0, min, max, plot.h);
     const zeroLine = !showZero ? "" : horizontal ? `<line x1="${zero}" x2="${zero}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.45"/>` : `<line x1="${plot.x}" x2="${plot.x + plot.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.45"/>`;
@@ -2354,7 +2395,7 @@
     let body = "";
     if (type === "bar") body = state.chart.horizontal ? horizontalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked) : verticalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked);
     if (type === "barHorizontal") body = horizontalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked);
-    if (type === "line" || type === "area") body = lineChart(type, xValues, groups, matrix, plot, min, max, colors, fg);
+    if (type === "line" || type === "area") body = areaLayers.length ? stackedAreaChart(xValues, groups, areaLayers, plot, min, max, colors, fg) : lineChart(type, xValues, groups, matrix, plot, min, max, colors, fg);
     if (hasBackground) body = backgroundBars(xValues, backgroundValues, plot, min, max, colors[1 % colors.length], horizontal) + body;
 
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
@@ -2635,6 +2676,38 @@
       return `${area}${band}<path d="${d}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
     }).join("");
     return lines + labelLayer(labels, plot, fg);
+  }
+
+  function stackedAreaChart(xValues, groups, layers, plot, min, max, colors, fg) {
+    const labels = [];
+    const markerLayers = [];
+    const percent = state.chart.areaStackMode === "percent";
+    const number = new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0)) });
+    const y = (value) => plot.y + plot.h - scaleRange(value, min, max, plot.h);
+    const areas = layers.map((series, gi) => {
+      const points = series.map((cell, index) => cell ? { x: xPosition(xValues, index, plot), top: y(cell.top), bottom: y(cell.bottom), cell, index } : null);
+      const segments = [[]];
+      points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
+      const color = colors[gi % colors.length];
+      const isolated = new Set(segments.filter((segment) => segment.length === 1).map((segment) => segment[0].index));
+      const paths = segments.filter((segment) => segment.length >= 2).map((segment) => {
+        const top = segment.map((point) => [point.x, point.top]);
+        const bottom = segment.slice().reverse().map((point) => [point.x, point.bottom]);
+        const path = (line) => state.chart.curve ? smoothLinePath(line) : line.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ");
+        return `<path class="stacked-area" d="${path(top)} ${path(bottom).replace(/^M/, "L")} Z" fill="${color}" fill-opacity="0.7" stroke="${color}" stroke-width="1"/>`;
+      }).join("");
+      const markers = points.map((point) => {
+        if (!point) return "";
+        const share = point.cell.share === null ? "" : ` (${number.format(point.cell.share)} %) `;
+        const title = `${xValues[point.index]} / ${groups[gi]}: ${format(point.cell.value)}${share}`;
+        if (state.chart.showLabels && point.cell.value !== 0) labels.push({ x: point.x, y: (point.top + point.bottom) / 2 + 4, text: percent ? `${number.format(point.cell.share)} %` : format(point.cell.value), offsets: [[0, 0], [0, -13], [0, 13]] });
+        const visible = state.chart.showSymbols || isolated.has(point.index);
+        return `<circle cx="${point.x}" cy="${point.top}" r="${visible ? 4 : 6}" fill="${color}" opacity="${visible ? 1 : 0}"><title>${esc(title)}</title></circle>`;
+      }).join("");
+      markerLayers.push(markers);
+      return paths;
+    }).join("");
+    return areas + markerLayers.join("") + labelLayer(labels, plot, fg);
   }
 
   function smoothLinePath(points) {
@@ -3092,16 +3165,16 @@
     return (value - min) / (max - min) * size;
   }
 
-  function gridLinesRange(plot, min, max, fg, direction) {
+  function gridLinesRange(plot, min, max, fg, direction, percent = false) {
     let out = "";
     for (let index = 0; index <= 4; index += 1) {
       const value = min + (max - min) * index / 4;
       if (direction === "x") {
         const x = plot.x + scaleRange(value, min, max, plot.w);
-        out += `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/><text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="11" fill="${fg}" opacity="0.62">${format(value)}</text>`;
+        out += `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/><text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="11" fill="${fg}" opacity="0.62">${percent ? `${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: 2 }).format(value)} %` : format(value)}</text>`;
       } else {
         const y = plot.y + plot.h - scaleRange(value, min, max, plot.h);
-        out += `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.62">${format(value)}</text>`;
+        out += `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.62">${percent ? `${new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: 2 }).format(value)} %` : format(value)}</text>`;
       }
     }
     return out;
