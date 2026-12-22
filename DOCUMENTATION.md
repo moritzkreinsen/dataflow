@@ -43,7 +43,7 @@ The Visualize tab only presents options that fit the selected visualisation.
 
 Available chart types are columns, horizontal bars, lines, areas, dot plots,
 scatter plots, pie/donut charts, dual-axis charts, waterfalls, interval charts,
-arrows, bullet bars, seat distributions, heatmaps, and metric cards. Depending on the chart type, Dataflow supports aggregation,
+arrows, bullet bars, split bars, seat distributions, heatmaps, and metric cards. Depending on the chart type, Dataflow supports aggregation,
 sorting, grouping, stacked and 100% stacked series, smoothed lines, markers,
 legends, grids, values, and a second Y-axis.
 
@@ -109,6 +109,13 @@ require non-negative values. If a category is missing any series, the entire
 stack has a gap there; a zero total likewise has no defined percentage.
 Confidence bands are available in the overlaid area mode, not the stacked
 modes. Date axes retain their proportional spacing in all three modes.
+
+Split bars display two to six numeric columns side by side for the same
+categories. They support sum, average and count aggregation, sorting by the
+first series, shared or independent scales, value labels and a mirrored
+two-series view. Mirroring requires non-negative values. Missing values are
+left blank, and the chart height grows with the number of categories in both
+the preview and PNG export.
 
 Axis titles can be taken from the source columns or written freely. Category
 labels are thinned and rotated automatically where required. Value labels use a

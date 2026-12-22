@@ -95,6 +95,8 @@
   Object.assign(translations.en, { lollipop: "Lollipop bars" });
   Object.assign(translations.de, { areaStackMode: "Flächendarstellung", areaOverlay: "Überlagert", areaStacked: "Gestapelt", areaPercent: "Auf 100 % gestapelt", areaStackNegative: "Gestapelte Flächen benötigen nichtnegative Werte.", areaStackEmpty: "Für gestapelte Flächen werden vollständige Datenreihen benötigt; für 100 % muss mindestens eine Summe größer als null sein.", areaStackHint: "Bei fehlenden Werten bleibt der gesamte Zeitpunkt als Lücke. Konfidenzbänder sind nur bei überlagerten Flächen verfügbar." });
   Object.assign(translations.en, { areaStackMode: "Area display", areaOverlay: "Overlaid", areaStacked: "Stacked", areaPercent: "Stacked to 100%", areaStackNegative: "Stacked areas require non-negative values.", areaStackEmpty: "Stacked areas require complete series; for 100% at least one total must be greater than zero.", areaStackHint: "A missing value leaves a gap for the entire category. Confidence bands are available only for overlaid areas." });
+  Object.assign(translations.de, { splitBars: "Geteilte Balken", splitColumns: "Wertespalten (2 bis 6)", splitScale: "Skalierung der Spalten", splitShared: "Gemeinsame Skala", splitIndependent: "Eigene Skala", splitMirror: "Zwei Spalten spiegeln", splitInvalid: "Bitte zwei bis sechs numerische Wertespalten auswählen.", splitMirrorError: "Die gespiegelte Darstellung benötigt genau zwei Spalten mit nichtnegativen Werten." });
+  Object.assign(translations.en, { splitBars: "Split bars", splitColumns: "Value columns (2 to 6)", splitScale: "Panel scale", splitShared: "Shared scale", splitIndependent: "Independent scales", splitMirror: "Mirror two panels", splitInvalid: "Select two to six numeric value columns.", splitMirrorError: "The mirrored display requires exactly two columns of non-negative values." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -384,6 +386,9 @@
     add(de ? "Ergebnisse im Vergleich zum Ziel" : "Results compared with targets", de ? "Fiktive Jahreswerte: die hellen Hintergrundbalken zeigen die Zielwerte." : "Fictional annual results; lighter background bars show targets.", [category, observed, target], names.map((name, i) => ({ [category]: name, [observed]: [68, 51, 82, 44][i], [target]: [80, 65, 75, 60][i] })), { type: "barHorizontal", x: category, y: observed, group: "", backgroundColumn: target, showLegend: true, showLabels: true });
     const change = de ? "Veränderung" : "Change";
     add(de ? "Veränderung nach Region" : "Change by region", de ? "Fiktive Veränderung gegenüber dem Vorjahr in Prozentpunkten." : "Fictional year-on-year change in percentage points.", [category, change], names.map((name, i) => ({ [category]: name, [change]: [-4.5, 2.8, 6.2, -1.4][i] })), { type: "barHorizontal", x: category, y: change, group: "", lollipop: true, showLabels: true, valueSuffix: " pp" });
+    const age = de ? "Altersgruppe" : "Age group", women = de ? "Frauen" : "Women", men = de ? "Männer" : "Men";
+    const ageRows = ["0–19", "20–39", "40–59", "60–79", "80+"].map((name, i) => ({ [age]: name, [women]: [12, 16, 15, 11, 6][i], [men]: [13, 17, 15, 10, 4][i] }));
+    add(de ? "Bevölkerung nach Altersgruppe" : "Population by age group", de ? "Fiktive Bevölkerungsanteile in einer Gemeinde." : "Fictional population shares in a municipality.", [age, women, men], ageRows, { type: "splitBars", x: age, splitColumns: [women, men], splitScale: "shared", splitMirror: true, showGrid: true, showLabels: true, valueSuffix: " %" });
     const party = de ? "Fraktion" : "Party", seats = de ? "Sitze" : "Seats";
     add(de ? "Sitzverteilung im Parlament" : "Parliamentary seat distribution", de ? "Fiktive Sitzverteilung mit 200 Sitzen." : "Fictional distribution of 200 parliamentary seats.", [party, seats], [72, 55, 34, 21, 12, 6].map((value, i) => ({ [party]: `${de ? "Liste" : "List"} ${String.fromCharCode(65 + i)}`, [seats]: value })), { type: "seats", x: party, y: seats, showLegend: true });
     const year = de ? "Jahr" : "Year", population = de ? "Bevölkerung" : "Population", region = de ? "Region" : "Region";
@@ -454,6 +459,9 @@
       backgroundColumn: "",
       lollipop: false,
       areaStackMode: "overlay",
+      splitColumns: [],
+      splitScale: "shared",
+      splitMirror: false,
       scatterXScale: "linear",
       scatterYScale: "linear",
       scatterXMin: "",
@@ -1025,6 +1033,7 @@
         <div class="chart-types">
           ${typeButton("bar", t("bar"), iconBars())}
           ${typeButton("barHorizontal", t("horizontalBar"), iconHorizontalBars())}
+          ${typeButton("splitBars", t("splitBars"), iconHorizontalBars())}
           ${typeButton("line", t("line"), iconLine())}
           ${typeButton("area", t("area"), iconArea())}
           ${typeButton("dot", t("dot"), iconDot())}
@@ -1045,7 +1054,7 @@
       ${renderVisualizeColumns(type)}
       ${type === "map" ? renderMapDesignControls() : ""}
       ${axisTypes.includes(type) ? renderAxisControls() : ""}
-      ${["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet", "pie", "heatmap", "cards"].includes(type) ? renderNumberControls(type) : ""}
+      ${["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet", "pie", "heatmap", "cards"].includes(type) ? renderNumberControls(type) : ""}
       ${renderVisualizeAppearance(type)}
     `;
   }
@@ -1067,6 +1076,10 @@
     const secondaryValue = `<label>${esc(t("secondaryAxis"))}<select data-bind="chart.y2">${columnOptions(state.chart.y2, true)}</select></label>`;
     const group = `<label>${esc(t("group"))}<select data-bind="chart.group"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.group, false)}</select></label>`;
     const label = `<label>${esc(t("label"))}<select data-bind="chart.label"><option value="">${esc(t("automatic"))}</option>${columnOptions(state.chart.label, false)}</select></label>`;
+
+    if (type === "splitBars") {
+      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2>${category}<div class="table-columns"><span class="hint">${esc(t("splitColumns"))}</span>${columns().filter((column) => column !== state.chart.x && isNumericColumn(column)).map((column) => `<label class="check-option"><input type="checkbox" data-split-column="${esc(column)}"${(state.chart.splitColumns || []).includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</div><div class="field-row">${aggregation}${sorting}</div><label>${esc(t("splitScale"))}<select data-bind="chart.splitScale">${option("shared", t("splitShared"), state.chart.splitScale)}${option("independent", t("splitIndependent"), state.chart.splitScale)}</select></label>${(state.chart.splitColumns || []).length === 2 ? toggle("chart.splitMirror", t("splitMirror")) : ""}</div>`;
+    }
 
     if (type === "table") {
       const visibleColumns = state.chart.tableColumns;
@@ -1195,6 +1208,7 @@
     if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples && !state.chart.stacked && !state.chart.stackedPercent) controls.push(toggle("chart.lollipop", t("lollipop")));
     if ((["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type) && !(state.chart.smallMultiples && ["bar", "barHorizontal", "line", "area"].includes(type))) || (type === "pie" && state.chart.smallMultiples) || (type === "scatter" && state.chart.scatterGroup)) controls.push(toggle("chart.showLegend", t("showLegend")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showGrid", t("showGrid")));
+    if (type === "splitBars") controls.push(toggle("chart.showGrid", t("showGrid")), toggle("chart.showLabels", t("showValues")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showLabels", t("showValues")));
     if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
     if (type === "waterfall") controls.push(toggle("chart.waterfallTotal", t("waterfallTotal")));
@@ -1494,6 +1508,14 @@
     document.querySelectorAll("[data-series-column]").forEach((input) => {
       input.addEventListener("change", () => {
         state.chart.seriesColumns = Array.from(document.querySelectorAll("[data-series-column]:checked")).map((entry) => entry.dataset.seriesColumn);
+        updateAndSave(true);
+      });
+    });
+
+    document.querySelectorAll("[data-split-column]").forEach((input) => {
+      input.addEventListener("change", () => {
+        state.chart.splitColumns = Array.from(document.querySelectorAll("[data-split-column]:checked")).map((entry) => entry.dataset.splitColumn);
+        if (state.chart.splitColumns.length !== 2) state.chart.splitMirror = false;
         updateAndSave(true);
       });
     });
@@ -2011,6 +2033,7 @@
     state.chart.lon = longitude;
     state.chart.label = cols.find((col) => /name|label|ort|stadt|land/i.test(col)) || state.chart.x;
     state.chart.seriesColumns = numeric.filter((col) => col !== state.chart.x && col !== latitude && col !== longitude).slice(0, 3);
+    state.chart.splitColumns = numeric.filter((col) => col !== state.chart.x && col !== latitude && col !== longitude).slice(0, 3);
   }
 
   function normalizeChartColumns() {
@@ -2089,6 +2112,7 @@
     const problem = chartDataProblem();
     if (problem) return `<div class="empty-state">${esc(problem)}</div>`;
     if (state.chart.type === "table") return renderTableViz();
+    if (state.chart.type === "splitBars") return renderSplitBars();
     if (state.chart.type === "line" && !state.chart.smallMultiples && state.chart.axisScale === "log") return renderLogLine();
     if (state.chart.type === "cards") return renderCards();
     if (["bar", "barHorizontal", "line", "area", "pie"].includes(state.chart.type) && state.chart.smallMultiples) return renderSmallMultiples();
@@ -2108,6 +2132,11 @@
     if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date" && state.data.rows.some((row) => dateValue(row[state.chart.x]) === null)) return t("invalidDateAxis");
     if (confidenceProblem()) return t("invalidConfidence");
     if (backgroundComparisonEnabled() && (!isNumericColumn(state.chart.backgroundColumn) || state.chart.backgroundColumn === state.chart.y || state.chart.aggregate === "count")) return t("backgroundComparisonError");
+    if (state.chart.type === "splitBars") {
+      const selected = (state.chart.splitColumns || []).filter((column) => column !== state.chart.x && columns().includes(column) && isNumericColumn(column));
+      if (selected.length < 2 || selected.length > 6) return t("splitInvalid");
+      if (state.chart.splitMirror && (selected.length !== 2 || splitData().matrix.flat().some((value) => value !== null && value < 0))) return t("splitMirrorError");
+    }
     const numericYTypes = ["bar", "barHorizontal", "line", "area", "dot", "pie", "waterfall", "cards", "heatmap", "seats"];
     const wide = ["bar", "barHorizontal", "line", "area", "dot", "heatmap"].includes(state.chart.type) && state.chart.seriesLayout === "wide";
     if (wide && !(state.chart.seriesColumns || []).some(isNumericColumn)) return t("chooseNumeric");
@@ -2228,6 +2257,75 @@
 
   function unique(items) {
     return Array.from(new Set(items.map((item) => String(item))));
+  }
+
+  function splitData() {
+    const groups = (state.chart.splitColumns || []).filter((column) => column !== state.chart.x && columns().includes(column) && isNumericColumn(column));
+    const xValues = unique(state.data.rows.map((row, index) => row[state.chart.x] ?? `${t("row")} ${index + 1}`));
+    const buckets = new Map(xValues.map((value) => [value, []]));
+    state.data.rows.forEach((row, index) => buckets.get(String(row[state.chart.x] ?? `${t("row")} ${index + 1}`)).push(row));
+    const matrix = groups.map((column) => xValues.map((x) => {
+      const values = buckets.get(x).map((row) => row[column]).filter((value) => String(value ?? "").trim() !== "").map(parseNumber).filter(Number.isFinite);
+      if (!values.length) return null;
+      if (state.chart.aggregate === "count") return values.length;
+      const sum = values.reduce((total, value) => total + value, 0);
+      return state.chart.aggregate === "avg" ? sum / values.length : sum;
+    }));
+    const order = xValues.map((_, index) => index);
+    if (state.chart.sort !== "none" && groups.length) order.sort((a, b) => {
+      const left = matrix[0][a], right = matrix[0][b];
+      if (left === null) return right === null ? 0 : 1;
+      if (right === null) return -1;
+      return state.chart.sort === "asc" ? left - right : right - left;
+    });
+    return { xValues: order.map((index) => xValues[index]), groups, matrix: matrix.map((series) => order.map((index) => series[index])) };
+  }
+
+  function splitChartHeight(rowCount) {
+    return Math.max(Number(state.style.height) || 440, 90 + rowCount * 28);
+  }
+
+  function renderSplitBars() {
+    const { xValues, groups, matrix } = splitData();
+    const width = Number(state.style.width) || 860, height = splitChartHeight(xValues.length);
+    const labelWidth = Math.min(140, width * 0.19), right = 18, gap = 14;
+    const panelWidth = (width - labelWidth - right - gap * (groups.length - 1)) / groups.length;
+    const plotY = 38, plotHeight = height - 90, rowHeight = plotHeight / Math.max(1, xValues.length);
+    const fg = state.style.dark ? "#f7f7f1" : state.style.textColor, colors = chartColors();
+    const allValues = matrix.flat().filter(Number.isFinite);
+    const axisRange = (values) => {
+      const min = Math.min(0, ...values), max = Math.max(0, ...values);
+      return min === max ? [min, max + 1] : [min, max];
+    };
+    const shared = axisRange(allValues);
+    const rowLabels = xValues.map((value, index) => `<text x="${labelWidth - 8}" y="${plotY + (index + 0.5) * rowHeight + 4}" text-anchor="end" font-size="11" fill="${fg}">${esc(shorten(value, Math.max(4, Math.floor((labelWidth - 16) / 6))))}<title>${esc(value)}</title></text>`).join("");
+    const panels = groups.map((group, gi) => {
+      const x = labelWidth + gi * (panelWidth + gap), reversed = state.chart.splitMirror && groups.length === 2 && gi === 0;
+      const [min, max] = state.chart.splitScale === "independent" ? axisRange(matrix[gi].filter(Number.isFinite)) : shared;
+      const pos = (value) => x + (reversed ? panelWidth - scaleRange(value, min, max, panelWidth) : scaleRange(value, min, max, panelWidth));
+      let previousTickRight = -Infinity;
+      const tickValues = [min, ...(min < 0 && max > 0 ? [0] : []), max].sort((a, b) => pos(a) - pos(b));
+      const ticks = tickValues.map((value) => {
+        const tx = pos(value);
+        const anchor = value === min ? (reversed ? "end" : "start") : value === max ? (reversed ? "start" : "end") : "middle";
+        const text = format(value), estimatedWidth = text.length * 5.5;
+        const left = tx - (anchor === "end" ? estimatedWidth : anchor === "middle" ? estimatedWidth / 2 : 0);
+        const right = left + estimatedWidth;
+        const fits = left >= x - 1 && right <= x + panelWidth + 1 && left >= previousTickRight + 5;
+        if (fits) previousTickRight = right;
+        return `${state.chart.showGrid ? `<line x1="${tx}" x2="${tx}" y1="${plotY}" y2="${plotY + plotHeight}" stroke="${fg}" opacity="0.13"/>` : ""}${fits ? `<text x="${tx}" y="${plotY + plotHeight + 16}" text-anchor="${anchor}" font-size="10" fill="${fg}">${esc(text)}</text>` : ""}`;
+      }).join("");
+      const labelCandidates = [];
+      const bars = matrix[gi].map((value, index) => {
+        if (value === null) return "";
+        const zero = pos(0), end = pos(value), y = plotY + index * rowHeight + rowHeight * 0.2;
+        const barHeight = Math.max(1, rowHeight * 0.6);
+        if (state.chart.showLabels && panelWidth >= 64) labelCandidates.push({ x: (zero + end) / 2, y: y + barHeight / 2 + 4, text: format(value), offsets: [[0, 0], [0, -13], [0, 13]] });
+        return `<rect class="split-bar" x="${Math.min(zero, end)}" y="${y}" width="${Math.max(1, Math.abs(end - zero))}" height="${barHeight}" fill="${colors[gi % colors.length]}" rx="${state.style.rounded}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(value)}</title></rect>`;
+      }).join("");
+      return `<text x="${x + panelWidth / 2}" y="20" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(4, Math.floor(panelWidth / 7))))}<title>${esc(group)}</title></text>${ticks}<line x1="${pos(0)}" x2="${pos(0)}" y1="${plotY}" y2="${plotY + plotHeight}" stroke="${fg}" opacity="0.35"/>${bars}${labelLayer(labelCandidates, { x, y: plotY, w: panelWidth, h: plotHeight }, fg)}`;
+    }).join("");
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${rowLabels}${panels}</svg>`;
   }
 
   function backgroundComparisonAvailable() {
@@ -3734,7 +3832,8 @@
     const scale = Number.isFinite(scaleValue) ? Math.max(1, Math.min(4, scaleValue)) : 1;
     const originalWidth = Number(state.style.width) || 860;
     const chartWidth = Math.max(1, originalWidth - 64);
-    const chartHeight = (Number(state.style.height) || 440) * chartWidth / originalWidth;
+    const naturalHeight = state.chart.type === "splitBars" ? splitChartHeight(splitData().xValues.length) : Number(state.style.height) || 440;
+    const chartHeight = naturalHeight * chartWidth / originalWidth;
     const width = chartWidth + margin * 2;
     const titleSize = Number(state.style.titleSize) || 28;
     const descriptionSize = Number(state.style.descriptionSize) || 16;
