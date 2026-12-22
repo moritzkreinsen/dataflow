@@ -158,12 +158,65 @@ state.data.rows[0].Count = 1;
 state.chart.axisMin = "0";
 assert.match(renderChart(), /empty-state/);
 state.chart.axisMin = "";
+Object.assign(state.chart, { smallMultiples: true, multipleColumns: 2, multipleScale: "shared", showGrid: true });
+const sharedLogMultiples = renderChart();
+assert.match(sharedLogMultiples, /<svg/);
+assert.equal((sharedLogMultiples.match(/<title>/g) || []).length, 5);
+assert.doesNotMatch(sharedLogMultiples, /(?:NaN|Infinity|undefined)/);
+assert.ok([...sharedLogMultiples.matchAll(/<path d="([^"]*)"/g)].some((match) => /^M[^M]* M/.test(match[1])), "missing values must break the line");
+state.chart.multipleScale = "independent";
+assert.notEqual(renderChart(), sharedLogMultiples);
+state.chart.axisMin = "0";
+assert.match(renderChart(), /empty-state/);
+state.chart.axisMin = "";
+state.data.rows[0].Count = 0;
+assert.match(renderChart(), /empty-state/);
+state.data.rows[0].Count = 1;
+state.chart.smallMultiples = false;
 state.chart.annotations = [{ text: 'Peak <script>alert(1)</script>', x: 25, y: 30, size: 14, color: "#123456" }];
 const annotated = renderChart();
 assert.match(annotated, /Peak &lt;script&gt;/);
 assert.doesNotMatch(annotated, /<script>/);
 assert.match(annotated, /fill="#123456"/);
 assert.ok(annotated.indexOf("Peak") < annotated.lastIndexOf("</svg>"));
+state.chart.annotations.push({ kind: "region", x: 90, y: 80, width: 30, height: 30, opacity: 18, color: "#11aa44" });
+const highlighted = renderChart();
+assert.match(highlighted, /<rect x="774" y="352" width="86" height="88" fill="#11aa44" fill-opacity="0\.18" pointer-events="none"\/>/);
+assert.ok(highlighted.indexOf('fill-opacity="0.18"') < highlighted.indexOf("Peak"));
+state.data.columns = ["Site", "X", "Y", "Size", "Group"];
+state.data.rows = [
+  { Site: "A", X: 0, Y: 10, Size: 25, Group: "North" },
+  { Site: "B", X: 4, Y: 12, Size: 100, Group: "North" },
+  { Site: "C", X: 8, Y: 20, Size: 36, Group: "South" },
+  { Site: "Missing X", X: "", Y: 10, Size: 20, Group: "South" },
+  { Site: "Missing Y", X: 3, Y: "", Size: 40, Group: "North" }
+];
+Object.assign(state.chart, { type: "scatter", x: "X", y: "Y", label: "Site", scatterGroup: "Group", scatterSize: "Size", showLegend: true, showGrid: true, showLabels: false, annotations: [] });
+const scatter = renderChart();
+assert.equal((scatter.match(/<circle /g) || []).length, 3);
+assert.match(scatter, /A: 0 \/ 10 \(North\)/);
+assert.doesNotMatch(scatter, /Missing X|Missing Y|NaN|Infinity/);
+assert.match(scatter, /North/);
+assert.match(scatter, /South/);
+assert.match(scatter, /r="18"/);
+assert.ok((scatter.match(/<line /g) || []).length >= 10);
+state.data.rows[0].Size = -1;
+assert.match(renderChart(), /empty-state/);
+state.data.rows[0].Size = 25;
+state.chart.scatterGroup = "";
+const ungroupedScatter = renderChart();
+assert.equal(new Set([...ungroupedScatter.matchAll(/<circle[^>]* fill="([^"]+)"/g)].map((match) => match[1])).size, 1);
+state.chart.scatterXScale = "log";
+assert.match(renderChart(), /empty-state/, "zero cannot be shown on a logarithmic axis");
+state.data.rows[0].X = 1;
+Object.assign(state.chart, { scatterYScale: "log", scatterXMin: "1", scatterXMax: "100", scatterYMin: "1", scatterYMax: "100" });
+const logarithmicScatter = renderChart();
+assert.equal((logarithmicScatter.match(/<circle /g) || []).length, 3);
+assert.doesNotMatch(logarithmicScatter, /NaN|Infinity|empty-state/);
+assert.match(logarithmicScatter, />10<\/text>/);
+state.chart.scatterXMin = "2";
+assert.match(renderChart(), /empty-state/, "bounds must include the data");
+Object.assign(state.chart, { scatterXScale: "linear", scatterYScale: "linear", scatterXMin: "", scatterXMax: "", scatterYMin: "", scatterYMax: "" });
 state.data.columns = ["Place", "Country", "Trend", "Category", "Photo"];
 state.data.rows = [
   { Place: "North", Country: "DE", Trend: "1;3;2;8", Category: "A", Photo: "https://example.org/a.png" },

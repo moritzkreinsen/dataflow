@@ -47,6 +47,13 @@ arrows, bullet bars, seat distributions, heatmaps, and metric cards. Depending o
 sorting, grouping, stacked and 100% stacked series, smoothed lines, markers,
 legends, grids, values, and a second Y-axis.
 
+Scatter plots can color points by a group and optionally represent a
+non-negative numeric variable by bubble size. Rows without both coordinates
+are omitted, rather than being plotted as zero. A missing bubble-size value
+uses the standard point size. X and Y can independently use linear or
+logarithmic scales and optional bounds; logarithmic axes require positive
+coordinates.
+
 For columns, bars, lines, areas, dot plots, and heatmaps, data can be supplied
 either as one numeric value plus a group column or as multiple numeric series
 in separate columns. In wide-format data, duplicate categories are aggregated;
@@ -71,15 +78,20 @@ settings; columns, bars, lines and areas also support explicit axis limits that
 must include all displayed values. Chart marks with data descriptions can be
 focused by keyboard or hovered to show their values.
 
-Single-panel line charts can use a logarithmic value axis. Only strictly
-positive observed values and positive bounds are valid; missing observations
-remain gaps. Logarithmic scaling is not applied to small multiples.
+Line charts, including small multiples, can use a logarithmic value axis. Only
+strictly positive observed values and positive bounds are valid; missing
+observations remain gaps. Small multiples can share a scale or use an
+independent scale per panel.
 
 Axis titles can be taken from the source columns or written freely. Category
 labels are thinned and rotated automatically where required. Value labels use a
 collision-aware layout: the default avoids collisions, while the optional
 "all values" mode tries alternate locations before omitting impossible labels.
 This keeps dense graphics readable without hiding data points from tooltips.
+
+Chart annotations can be positioned as text or translucent rectangular
+highlights using percentage coordinates. Highlights do not intercept pointer
+interactions and are included in image and TikZ exports.
 
 ### Maps
 
@@ -200,3 +212,10 @@ The publishing panel can download or copy the currently visible preview as a `.t
 
 Run `node tests/pdftex-export.test.cjs` to compile the export regression
 fixture with PDFLaTeX when it is available on the command path.
+
+## PNG export
+
+The publishing panel offers a margin from 0 to 100 pixels and a scale factor
+from 1 to 4. The default margin is 32 pixels and the default scale is 1. The
+displayed output dimensions include the margin and scale factor. Scaling
+increases the pixel dimensions of the complete image, including its text.
