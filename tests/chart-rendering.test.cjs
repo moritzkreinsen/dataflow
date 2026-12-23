@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
   .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format }; ");
-const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}) }, console, Intl, URL, setTimeout, clearTimeout };
+const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}), querySelector: () => null }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
 
@@ -462,4 +462,22 @@ for (const type of ["line", "area", "scatter", "dual", "interval", "arrow", "hea
   if (["line", "area", "dual", "interval", "arrow"].includes(type)) assert.match(svg, /stroke-width="6"/, `${type} line width`);
   if (["line", "area", "dual", "interval", "arrow"].includes(type)) assert.match(svg, /r="9"/, `${type} marker size`);
 }
+Object.assign(state, mergeDefaults(demos.en.find((demo) => demo.chart.type === "line")), { language: "en" });
+state.data.columns = ["Year", "Series", "Value"];
+const longName = "A notably long scientific series name without truncation";
+const longWord = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+state.data.rows = ["2022", "2023"].flatMap((Year) => [{ Year, Series: longName, Value: 12 }, { Year, Series: longWord, Value: 24 }]);
+Object.assign(state.chart, { type: "line", x: "Year", y: "Value", group: "Series", showLegend: true, smallMultiples: false, seriesLayout: "long" });
+let legendSvg = renderChart();
+assert.doesNotMatch(legendSvg, /notably long\.\.\./);
+assert.match(legendSvg, /A notably long scientific series name without truncation/);
+const legendGroup = legendSvg.match(/<g data-legend-extra="([\d.]+)"[^>]*>(.*?)<\/g>/s);
+assert.ok(Number(legendGroup[1]) > 0);
+const legendText = Array.from(legendGroup[2].matchAll(/<text[^>]*>(.*?)<\/text>/g), (match) => match[1]).join("");
+assert.ok(legendText.includes(longWord));
+assert.ok(Number(legendSvg.match(/viewBox="0 0 [\d.]+ ([\d.]+)"/)[1]) > state.style.height);
+Object.assign(state.chart, { type: "pie", x: "Series", y: "Value", group: "" });
+legendSvg = renderChart();
+assert.match(legendSvg, /notably long scientific series name without truncation/);
+assert.doesNotMatch(legendSvg, /notably long scientific\.\.\./);
 console.log("Chart rendering regression tests passed.");
