@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}) }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -31,6 +31,9 @@ state.data.rows = [
   { Category: "Incomplete", Actual: "", Target: 9, Previous: 1 }
 ];
 Object.assign(state.chart, { x: "Category", y: "Actual", y2: "Target", group: "", aggregate: "sum", sort: "none", seriesLayout: "wide", seriesColumns: ["Actual", "Target", "Previous"], showLabels: true });
+Object.assign(state.chart, { tablePagination: true, tablePageSize: 2, tableColumns: ["Category"], tableLimit: 100 });
+assert.doesNotMatch(context.chartTest.renderTableViz(), /Island/);
+assert.match(context.chartTest.renderTableViz(true), /Island/);
 
 let grouped = groupedData();
 assert.equal(grouped.matrix[0][0], -10);
