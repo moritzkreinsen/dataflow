@@ -1,0 +1,30 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
+  .replace("  loadProject();", "  globalThis.dataTest = { state, renameDataColumn, transposeData, parseDelimited }; ");
+const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}) }, console, Intl, URL, setTimeout, clearTimeout };
+vm.runInNewContext(source, context, { filename: "app.js" });
+const { state, renameDataColumn, transposeData } = context.dataTest;
+const imported = context.dataTest.parseDelimited("Region,2023,2024\nNorth,12,15\nSouth,9,11");
+assert.deepEqual(Array.from(imported.columns), ["Region", "2023", "2024"]);
+assert.throws(() => context.dataTest.parseDelimited("Region,Region\nNorth,South"), /Duplicate column/);
+state.data = { columns: ["Region", "2023", "2024"], rows: [{ Region: "North", "2023": 12, "2024": null }, { Region: "South", "2023": 0, "2024": 8 }] };
+Object.assign(state.chart, { x: "Region", y: "2023", seriesColumns: ["2023", "2024"], tableColumns: ["2023"], dualExtraSeries: [{ column: "2023" }], tableColumnStyles: [{ column: "2023", colorBy: "2023" }] });
+assert.equal(renameDataColumn(1, "Revenue"), true);
+assert.equal(state.chart.y, "Revenue");
+assert.equal(state.chart.seriesColumns[0], "Revenue");
+assert.equal(state.chart.tableColumnStyles[0].colorBy, "Revenue");
+assert.equal(state.data.rows[0].Revenue, 12);
+assert.equal(renameDataColumn(1, "2024"), false);
+const transposed = transposeData(state.data);
+assert.deepEqual(Array.from(transposed.columns), ["Region", "North", "South"]);
+assert.equal(transposed.rows[0].North, 12);
+assert.equal(transposed.rows[1].North, null);
+assert.equal(transposed.rows[0].South, 0);
+assert.equal(transposeData({ columns: ["Region", "Value"], rows: [{ Region: "A" }, { Region: "A" }] }), null);
+assert.equal(transposeData({ columns: ["Region", "Value"], rows: [{ Region: "" }] }), null);
+assert.equal(transposeData({ columns: ["Region"], rows: [{ Region: "A" }] }), null);
+console.log("Data editor tests passed.");
