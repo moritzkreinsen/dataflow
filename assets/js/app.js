@@ -79,8 +79,8 @@
   Object.assign(translations.en, { scatterXScale: "X-axis scale", scatterYScale: "Y-axis scale", scatterXMin: "X minimum", scatterXMax: "X maximum", scatterYMin: "Y minimum", scatterYMax: "Y maximum" });
   Object.assign(translations.de, { downloadTikz: "TikZ herunterladen", copyTikz: "TikZ kopieren", tikzCaption: "Caption und Label als Platzhalter einfügen", tikzHint: "Benötigt die LaTeX-Pakete tikz und graphicx. Nicht unterstützte Schriftzeichen erscheinen als Unicode-Code. Externe Bilder benötigen eine CORS-Freigabe und werden vereinfacht dargestellt.", tikzError: "TikZ-Export nicht möglich: " });
   Object.assign(translations.en, { downloadTikz: "Download TikZ", copyTikz: "Copy TikZ", tikzCaption: "Include placeholder caption and label", tikzHint: "Requires the LaTeX packages tikz and graphicx. Unsupported characters are shown as Unicode codes. External images require CORS permission and are simplified.", tikzError: "TikZ export failed: " });
-  Object.assign(translations.de, { pngSettings: "PNG-Export", exportMargin: "Rand (px)", exportScale: "Skalierungsfaktor", exportSize: "Ausgabegröße" });
-  Object.assign(translations.en, { pngSettings: "PNG export", exportMargin: "Margin (px)", exportScale: "Scale factor", exportSize: "Output size" });
+  Object.assign(translations.de, { pngSettings: "Exporteinstellungen", exportMargin: "Rand (px)", exportScale: "Skalierungsfaktor", exportSize: "PNG-Ausgabegröße", downloadPdf: "PDF herunterladen", pdfHint: "PDF enthält die Visualisierung als hochauflösendes Bild. Der Skalierungsfaktor bestimmt die Bildauflösung." });
+  Object.assign(translations.en, { pngSettings: "Export settings", exportMargin: "Margin (px)", exportScale: "Scale factor", exportSize: "PNG output size", downloadPdf: "Download PDF", pdfHint: "PDF contains the visualization as a high-resolution image. The scale factor controls image resolution." });
   Object.assign(translations.de, { htmlPngHint: "Die aktuelle gefilterte Tabellenseite wird vollständig exportiert. Externe Bilder benötigen eine CORS-Freigabe.", pngSizeAutomatic: "Wird beim Export ermittelt", pngExportError: "PNG-Export nicht möglich: " });
   Object.assign(translations.en, { htmlPngHint: "The current filtered table page is exported in full. External images require CORS permission.", pngSizeAutomatic: "Calculated during export", pngExportError: "PNG export failed: " });
   Object.assign(translations.de, { xScaleMode: "X-Achse", categoricalAxis: "Kategorien", dateAxis: "Datum (JJJJ-MM-TT)", invalidDateAxis: "Alle X-Werte müssen gültige ISO-Daten im Format JJJJ-MM-TT sein." });
@@ -887,6 +887,7 @@
 
     bindEvents();
     bindChartInteraction();
+    if (activeTab === "publish") scheduleTikzPreview();
   }
 
   function renderHome() {
@@ -1356,13 +1357,14 @@
         <textarea readonly data-embed-code>${esc(embed)}</textarea>
         <div class="small-actions">
           <button data-copy="embed">${esc(t("copyEmbed"))}</button>
-          ${svgAvailable ? `<button data-download-svg>${esc(t("downloadSvg"))}</button>` : ""}<button data-download-png>${esc(t("downloadPng"))}</button>
+          ${svgAvailable ? `<button data-download-svg>${esc(t("downloadSvg"))}</button>` : ""}<button data-download-png>${esc(t("downloadPng"))}</button><button data-download-pdf>${esc(t("downloadPdf"))}</button>
           <button data-download-tikz>${esc(t("downloadTikz"))}</button>
           <button data-copy-tikz>${esc(t("copyTikz"))}</button>
         </div>
-        <textarea readonly data-tikz-result hidden aria-label="${esc(t("copyTikz"))}"></textarea>
+        <textarea readonly data-tikz-result aria-label="${esc(t("copyTikz"))}"></textarea>
         <label class="check-option"><input type="checkbox" data-tikz-caption checked><span>${esc(t("tikzCaption"))}</span></label>
         <p class="hint">${esc(t("tikzHint"))}</p>
+        <p class="hint">${esc(t("pdfHint"))}</p>
       </div>
       <div class="panel"><h2 class="panel-title">${esc(t("pngSettings"))}</h2>
         <div class="export-setting"><label>${esc(t("exportMargin"))}<input type="range" min="0" max="100" step="1" data-export-setting="exportMargin" value="${dimensions.margin}"></label><input aria-label="${esc(t("exportMargin"))}" type="number" min="0" max="100" step="1" data-export-setting="exportMargin" value="${dimensions.margin}"></div>
@@ -1854,6 +1856,10 @@
 
     const pngButton = document.querySelector("[data-download-png]");
     if (pngButton) pngButton.addEventListener("click", downloadPng);
+    const pdfButton = document.querySelector("[data-download-pdf]");
+    if (pdfButton) pdfButton.addEventListener("click", downloadPdf);
+    const caption = document.querySelector("[data-tikz-caption]");
+    if (caption) caption.addEventListener("change", scheduleTikzPreview);
 
     const tikzButton = document.querySelector("[data-download-tikz]");
     if (tikzButton) tikzButton.addEventListener("click", () => downloadTikz());
@@ -1871,6 +1877,7 @@
         const dimensions = pngExportDimensions();
         const size = document.querySelector("[data-export-size]");
         if (size) size.textContent = `${t("exportSize")}: ${["table", "cards"].includes(state.chart.type) ? t("pngSizeAutomatic") : `${dimensions.pixelWidth} × ${dimensions.pixelHeight} px`}`;
+        scheduleTikzPreview();
         queueSave();
       });
     });
@@ -3944,19 +3951,57 @@
   function downloadSvg() {
     const svg = document.querySelector(".chart-host svg");
     if (!svg) return;
-    const blob = new Blob([svg.outerHTML], { type: "image/svg+xml" });
+    const blob = new Blob([visualizationSvgForExport(svg)], { type: "image/svg+xml" });
     downloadBlob(blob, safeName("dataflow") + ".svg");
   }
 
-  async function downloadTikz(copy = false) {
+  function exportStage() {
     const stage = document.querySelector(".viz-stage");
+    if (!stage || !stage.querySelector(".chart-host") || stage.querySelector(".empty-state")) throw new Error(t("previewAfterUpload"));
+    const settings = pngExportDimensions();
+    const clone = stage.cloneNode(true);
+    clone.querySelectorAll(".table-search, .table-pagination, .chart-tooltip").forEach((element) => element.remove());
+    clone.querySelectorAll(".data-table-wrap, .chart-host").forEach((element) => { element.style.maxHeight = "none"; element.style.overflow = "visible"; });
+    clone.querySelectorAll(".data-table.sticky-first").forEach((element) => element.classList.remove("sticky-first"));
+    clone.querySelectorAll(".data-table th, .data-table td").forEach((element) => { element.style.position = "static"; });
+    clone.querySelectorAll(".viz-footer").forEach((element) => { element.style.lineHeight = "1.4"; });
+    Object.assign(clone.style, { position: "fixed", left: "0", top: "0", zIndex: "-1", pointerEvents: "none", width: `${settings.chartWidth + settings.margin * 2}px`, maxWidth: "none", boxSizing: "border-box", padding: `${settings.margin}px` });
+    document.body.appendChild(clone);
+    return clone;
+  }
+
+  async function tikzSource() {
+    const clone = exportStage();
     try {
-      if (!stage || !stage.querySelector(".chart-host") || stage.querySelector(".empty-state")) throw new Error(t("previewAfterUpload"));
-      const source = await window.figureTikzExport(stage, document.querySelector("[data-tikz-caption]").checked);
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      const settings = pngExportDimensions();
+      if (clone.scrollWidth > clone.clientWidth) clone.style.width = `${clone.scrollWidth + settings.margin}px`;
+      return await window.figureTikzExport(clone, document.querySelector("[data-tikz-caption]").checked, { scale: settings.scale });
+    } finally { clone.remove(); }
+  }
+
+  let tikzPreviewTimer, tikzPreviewVersion = 0;
+  function scheduleTikzPreview() {
+    const output = document.querySelector("[data-tikz-result]");
+    if (!output) return;
+    const version = ++tikzPreviewVersion;
+    clearTimeout(tikzPreviewTimer);
+    tikzPreviewTimer = setTimeout(async () => {
+      try {
+        const source = await tikzSource();
+        if (version === tikzPreviewVersion && output.isConnected) output.value = source;
+      } catch (error) {
+        if (version === tikzPreviewVersion && output.isConnected) output.value = t("tikzError") + error.message;
+      }
+    }, 100);
+  }
+
+  async function downloadTikz(copy = false) {
+    try {
+      const source = await tikzSource();
       if (copy) {
         const output = document.querySelector("[data-tikz-result]");
         output.value = source;
-        output.hidden = false;
         await navigator.clipboard.writeText(source);
         setStatus(t("copied"));
       }
@@ -3967,16 +4012,32 @@
   }
 
   async function downloadPng() {
-    if (["table", "cards"].includes(state.chart.type)) {
-      await downloadHtmlPng();
-      return;
-    }
+    try {
+      const canvas = await exportCanvas();
+      canvas.toBlob((blob) => blob ? downloadBlob(blob, safeName("dataflow") + ".png") : window.alert(t("pngExportError") + "Canvas encoding failed."));
+    } catch (error) { window.alert(t("pngExportError") + error.message); }
+  }
+
+  async function downloadPdf() {
+    try {
+      const canvas = await exportCanvas();
+      const scale = pngExportDimensions().scale;
+      const width = canvas.width / scale * 0.75, height = canvas.height / scale * 0.75;
+      const pdf = new window.jspdf.jsPDF({ orientation: width > height ? "landscape" : "portrait", unit: "pt", format: [width, height], compress: true });
+      pdf.addImage(canvas, "PNG", 0, 0, width, height);
+      downloadBlob(pdf.output("blob"), safeName("dataflow") + ".pdf");
+    } catch (error) { window.alert(t("pngExportError") + error.message); }
+  }
+
+  async function exportCanvas() {
+    if (["table", "cards"].includes(state.chart.type)) return htmlExportCanvas();
     const svg = document.querySelector(".chart-host svg");
-    if (!svg) return;
+    if (!svg) throw new Error(t("previewAfterUpload"));
     const dimensions = pngExportDimensions();
     const source = visualizationSvgForExport(svg);
     const img = new Image();
     const url = URL.createObjectURL(new Blob([source], { type: "image/svg+xml" }));
+    return new Promise((resolve, reject) => {
     img.onload = () => {
       const canvas = document.createElement("canvas");
       canvas.width = dimensions.pixelWidth;
@@ -3986,23 +4047,16 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(url);
-      canvas.toBlob((blob) => blob && downloadBlob(blob, safeName("dataflow") + ".png"));
+      resolve(canvas);
     };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("SVG rendering failed.")); };
     img.src = url;
+    });
   }
 
-  async function downloadHtmlPng() {
-    const stage = document.querySelector(".viz-stage");
-    if (!stage || stage.querySelector(".empty-state")) { window.alert(t("pngExportError") + t("previewAfterUpload")); return; }
+  async function htmlExportCanvas() {
     const settings = pngExportDimensions();
-    const clone = stage.cloneNode(true);
-    clone.querySelectorAll(".table-search, .table-pagination, .chart-tooltip").forEach((element) => element.remove());
-    clone.querySelectorAll(".data-table-wrap, .chart-host").forEach((element) => { element.style.maxHeight = "none"; element.style.overflow = "visible"; });
-    clone.querySelectorAll(".data-table.sticky-first").forEach((element) => element.classList.remove("sticky-first"));
-    clone.querySelectorAll(".data-table th, .data-table td").forEach((element) => { element.style.position = "static"; });
-    clone.querySelectorAll(".viz-footer").forEach((element) => { element.style.lineHeight = "1.4"; });
-    Object.assign(clone.style, { position: "fixed", left: "0", top: "0", zIndex: "-1", pointerEvents: "none", width: `${settings.chartWidth + settings.margin * 2}px`, maxWidth: "none", boxSizing: "border-box", padding: `${settings.margin}px` });
-    document.body.appendChild(clone);
+    const clone = exportStage();
     try {
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
       await Promise.all(Array.from(clone.querySelectorAll("img")).map((image) => new Promise((resolve, reject) => {
@@ -4035,9 +4089,7 @@
       });
       const size = document.querySelector("[data-export-size]");
       if (size) size.textContent = `${t("exportSize")}: ${canvas.width} × ${canvas.height} px`;
-      canvas.toBlob((blob) => blob ? downloadBlob(blob, safeName("dataflow") + ".png") : window.alert(t("pngExportError") + "Canvas encoding failed."));
-    } catch (error) {
-      window.alert(t("pngExportError") + error.message);
+      return canvas;
     } finally {
       clone.remove();
     }
@@ -4056,7 +4108,7 @@
     const chartSource = chartSvgForExport(chartSvg, chartWidth, chartHeight, headerHeight, pad);
     const footerY = headerHeight + chartHeight + footerGap;
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${dimensions.pixelWidth}" height="${dimensions.pixelHeight}" viewBox="0 0 ${width} ${height}">
       <rect width="100%" height="100%" fill="${esc(bg)}"/>
       <style>text{font-family:${fontStack()};letter-spacing:0}</style>
       <text x="${pad}" y="${pad + titleSize}" font-size="${titleSize}" font-weight="750" fill="${esc(fg)}">${esc(state.meta.title)}</text>

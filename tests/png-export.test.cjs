@@ -68,7 +68,7 @@ async function testHtmlExport() {
     remove() { removed = true; }
   };
   const size = { textContent: "" };
-  context.document.querySelector = (selector) => selector === ".viz-stage" ? { querySelector: () => null, cloneNode: () => clone } : selector === "[data-export-size]" ? size : null;
+  context.document.querySelector = (selector) => selector === ".viz-stage" ? { querySelector: (query) => query === ".chart-host" ? {} : null, cloneNode: () => clone } : selector === "[data-export-size]" ? size : null;
   context.document.body = { appendChild() {} };
   context.window.html2canvas = async (element, options) => {
     captured = { element, options };

@@ -54,14 +54,15 @@
     return image;
   }
 
-  async function figure(stage, includeCaption) {
+  async function figure(stage, includeCaption, options = {}) {
     const bounds = stage.getBoundingClientRect();
     if (!bounds.width || !bounds.height) throw new Error("The preview is not visible.");
     if (stage.querySelector("image, foreignObject, canvas")) throw new Error("SVG images and canvas cannot be converted to TikZ.");
     const elements = Array.from(stage.querySelectorAll("img"));
     if (elements.length > 50) throw new Error("At most 50 images can be exported at once.");
     const images = new Map(await Promise.all(elements.map(async (element) => [element, await loadImage(element)])));
-    const out = ["\\begin{figure}", "\\centering", "\\resizebox{\\linewidth}{!}{%", "\\begin{tikzpicture}[x=0.75pt,y=-0.75pt]"];
+    const scale = Math.max(1, Math.min(4, Number(options.scale) || 1));
+    const out = ["\\begin{figure}", "\\centering", `\\resizebox{${scale === 1 ? "" : scale}\\linewidth}{!}{%`, "\\begin{tikzpicture}[x=0.75pt,y=-0.75pt]"];
     out.push(`\\clip ${point(0, 0)} rectangle ${point(bounds.width, bounds.height)};`);
 
     function rect(element, style, opacity) {
