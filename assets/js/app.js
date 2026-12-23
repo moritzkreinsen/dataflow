@@ -99,6 +99,8 @@
   Object.assign(translations.en, { splitBars: "Split bars", splitColumns: "Value columns (2 to 6)", splitScale: "Panel scale", splitShared: "Shared scale", splitIndependent: "Independent scales", splitMirror: "Mirror two panels", splitInvalid: "Select two to six numeric value columns.", splitMirrorError: "The mirrored display requires exactly two columns of non-negative values." });
   Object.assign(translations.de, { fixedDecimals: "Feste Nachkommastellen anzeigen", heatmapColors: "Heatmap-Farbskala", heatmapTheme: "Theme-Farbe", heatmapRyg: "Rot–Gelb–Grün", heatmapCustom: "Eigene Farbskala", heatmapInterpolation: "Farbverlauf", heatmapContinuous: "Stufenlos", heatmapSteps: "Feste Farbstufen", heatmapThreshold: "Grenzwert", heatmapStopColor: "Farbe", heatmapAddStop: "Farbstopp hinzufügen", heatmapRemoveStop: "Farbstopp entfernen", heatmapInvalidStops: "Bitte zwei bis acht Farbstopps mit gültigen, streng aufsteigenden Grenzwerten angeben.", heatmapStopHint: "Werte außerhalb der Grenzwerte erhalten die jeweilige Randfarbe. Bei festen Farbstufen gilt jede Farbe ab ihrem Grenzwert.", heatmapLegend: "Farbskala anzeigen" });
   Object.assign(translations.en, { fixedDecimals: "Show fixed decimal places", heatmapColors: "Heatmap color scale", heatmapTheme: "Theme color", heatmapRyg: "Red–yellow–green", heatmapCustom: "Custom color scale", heatmapInterpolation: "Color mapping", heatmapContinuous: "Continuous", heatmapSteps: "Discrete steps", heatmapThreshold: "Threshold", heatmapStopColor: "Color", heatmapAddStop: "Add color stop", heatmapRemoveStop: "Remove color stop", heatmapInvalidStops: "Enter two to eight color stops with valid, strictly increasing thresholds.", heatmapStopHint: "Values outside the thresholds use the nearest endpoint color. In discrete mode, each color starts at its threshold.", heatmapLegend: "Show color scale" });
+  Object.assign(translations.de, { refreshApp: "App aktualisieren", refreshAppHint: "App-Dateien neu laden; gespeicherte Projekte bleiben erhalten." });
+  Object.assign(translations.en, { refreshApp: "Refresh app", refreshAppHint: "Reload app files; saved projects are preserved." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -897,7 +899,7 @@
             <button class="start-create" data-start-empty>${esc(t("creating"))}</button>
           </div>
         </section>
-        <a class="start-repository" href="https://github.com/moritzkreinsen/dataflow" target="_blank" rel="noreferrer">GitHub</a>
+        <div class="start-links"><a class="start-repository" href="https://github.com/moritzkreinsen/dataflow" target="_blank" rel="noreferrer">GitHub</a><button type="button" class="start-refresh" data-refresh-app title="${esc(t("refreshAppHint"))}">${esc(t("refreshApp"))}</button></div>
         <button class="start-demo" data-start-demo>${esc(t("demo"))}</button>
       </main>
     `;
@@ -905,6 +907,12 @@
   }
 
   function bindHomeEvents() {
+    const refresh = document.querySelector("[data-refresh-app]");
+    if (refresh) refresh.addEventListener("click", () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("_refresh", String(Date.now()));
+      window.location.assign(url.href);
+    });
     const select = document.querySelector("[data-language]");
     if (select) select.addEventListener("change", () => {
       state.language = select.value === "en" ? "en" : "de";
@@ -3732,7 +3740,7 @@
     if (worldMapData || worldMapLoading) return;
     worldMapLoading = true;
     try {
-      const response = await fetch(`${appBase}assets/data/world-countries.geojson`);
+      const response = await fetch(`${appBase}assets/data/world-countries.geojson?v=${encodeURIComponent(boot.worldVersion || "")}`);
       if (!response.ok) throw new Error("World map could not be loaded.");
       worldMapData = await response.json();
       const frame = document.querySelector(".preview-frame");
