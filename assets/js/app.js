@@ -1843,7 +1843,15 @@
   }
 
   function updateAndSave(fullRender) {
-    if (fullRender) render();
+    if (fullRender) {
+      const sidebar = document.querySelector(".sidebar");
+      const scrollTop = sidebar ? sidebar.scrollTop : 0;
+      const pageX = window.scrollX || 0, pageY = window.scrollY || 0;
+      render();
+      const replacement = document.querySelector(".sidebar");
+      if (replacement) replacement.scrollTop = scrollTop;
+      if (typeof window.scrollTo === "function") window.scrollTo(pageX, pageY);
+    }
     else {
       const frame = document.querySelector(".preview-frame");
       if (frame) frame.innerHTML = renderVisualization();
