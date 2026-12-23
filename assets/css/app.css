@@ -180,16 +180,31 @@ label {
   min-width: 78px;
 }
 
-.start-repository {
+.start-links {
   position: absolute;
   left: 18px;
-  bottom: 28px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.start-repository,
+.start-refresh {
   color: var(--muted);
   font-size: 12px;
   text-decoration: none;
 }
 
-.start-repository:hover {
+.start-refresh {
+  border: 0;
+  background: transparent;
+  min-height: 36px;
+  padding: 0;
+}
+
+.start-repository:hover,
+.start-refresh:hover {
   color: var(--ink);
   text-decoration: underline;
 }
@@ -1035,9 +1050,9 @@ label {
     bottom: 14px;
   }
 
-  .start-repository {
+  .start-links {
     left: 14px;
-    bottom: 24px;
+    bottom: 14px;
   }
 
   .topbar {
