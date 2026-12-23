@@ -903,7 +903,7 @@
           <div class="start-identity">
             <span class="brand-mark" aria-hidden="true"></span>
             <h1>Dataflow</h1>
-            <p>Open source. 100% free, forever. No login. Encrypt your data. Stay in control.</p>
+            <p>Open source. 100% free, forever. No login.<br>Encrypt your data. Stay in control.</p>
             <button class="start-create" data-start-empty>${esc(t("creating"))}</button>
           </div>
         </section>
