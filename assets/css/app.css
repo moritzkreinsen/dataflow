@@ -342,6 +342,12 @@ label {
   overflow: hidden;
 }
 
+@media (min-width: 861px) {
+  .workspace[data-active-tab="upload"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
 .sidebar {
   border-right: 1px solid var(--line);
   background: #ffffff;
@@ -356,7 +362,24 @@ label {
   padding: 24px;
   min-height: 0;
   height: 100%;
-  overflow: hidden;
+  overflow: auto;
+}
+
+.workflow-actions {
+  width: min(100%, 980px);
+  margin: 16px auto 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.workflow-actions button {
+  min-width: 100px;
+}
+
+.workflow-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .section {
