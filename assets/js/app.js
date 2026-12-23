@@ -958,7 +958,7 @@
   }
 
   function tabButton(id, step, label) {
-    return `<button class="tab ${activeTab === id ? "active" : ""}" data-tab="${id}"><span class="tab-step">${esc(step)}</span><span>${esc(label)}</span></button>`;
+    return `<button class="tab ${activeTab === id ? "active" : ""}" data-tab="${id}" aria-label="${esc(step)} ${esc(label)}" title="${esc(label)}"><span class="tab-step" aria-hidden="true">${esc(step)}</span><span class="tab-label" aria-hidden="true">${esc(label)}</span></button>`;
   }
 
   function statusText() {
