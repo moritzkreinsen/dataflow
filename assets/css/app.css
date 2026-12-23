@@ -1062,3 +1062,26 @@ label {
     justify-content: start;
   }
 }
+
+@media (max-width: 1120px) {
+  .tabs {
+    flex-wrap: nowrap;
+  }
+
+  .tabs .tab {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .tabs .tab.active {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .tabs .tab-label {
+    display: none;
+  }
+}
