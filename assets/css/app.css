@@ -460,6 +460,27 @@ label {
   font-size: 12px;
 }
 
+.data-editor input {
+  width: 100%;
+  min-width: 120px;
+  border-color: transparent;
+  border-radius: 2px;
+  background: transparent;
+  padding: 5px 6px;
+  font-size: 12px;
+}
+
+.data-editor input:focus {
+  border-color: var(--accent);
+  background: #fff;
+  outline: 1px solid var(--accent);
+}
+
+.data-editor th,
+.data-editor td {
+  padding: 2px;
+}
+
 .data-table th,
 .data-table td {
   border-bottom: 1px solid #ecede8;

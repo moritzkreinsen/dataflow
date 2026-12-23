@@ -101,6 +101,8 @@
   Object.assign(translations.en, { fixedDecimals: "Show fixed decimal places", heatmapColors: "Heatmap color scale", heatmapTheme: "Theme color", heatmapRyg: "Red–yellow–green", heatmapCustom: "Custom color scale", heatmapInterpolation: "Color mapping", heatmapContinuous: "Continuous", heatmapSteps: "Discrete steps", heatmapThreshold: "Threshold", heatmapStopColor: "Color", heatmapAddStop: "Add color stop", heatmapRemoveStop: "Remove color stop", heatmapInvalidStops: "Enter two to eight color stops with valid, strictly increasing thresholds.", heatmapStopHint: "Values outside the thresholds use the nearest endpoint color. In discrete mode, each color starts at its threshold.", heatmapLegend: "Show color scale" });
   Object.assign(translations.de, { refreshApp: "App aktualisieren", refreshAppHint: "App-Dateien neu laden; gespeicherte Projekte bleiben erhalten." });
   Object.assign(translations.en, { refreshApp: "Refresh app", refreshAppHint: "Reload app files; saved projects are preserved." });
+  Object.assign(translations.de, { editData: "Daten bearbeiten", editColumn: "Spaltenname", editCell: "Zeile {row}, {column}", addDataRow: "Zeile hinzufügen", addDataColumn: "Spalte hinzufügen", transposeData: "Zeilen und Spalten vertauschen", transposeInvalid: "Zum Transponieren müssen alle Werte der ersten Spalte eindeutig und nicht leer sein und dürfen nicht dem ersten Spaltennamen entsprechen.", invalidColumnName: "Der Spaltenname darf nicht leer oder bereits vorhanden sein.", lockedDataEdit: "Bitte die Daten zuerst entschlüsseln." });
+  Object.assign(translations.en, { editData: "Edit data", editColumn: "Column name", editCell: "Row {row}, {column}", addDataRow: "Add row", addDataColumn: "Add column", transposeData: "Transpose rows and columns", transposeInvalid: "To transpose, all values in the first column must be unique, nonempty, and different from the first column name.", invalidColumnName: "The column name must be nonempty and unique.", lockedDataEdit: "Unlock the data before editing." });
 
   const sampleRows = [
     { Jahr: "2020", Produkt: "Atlas", Umsatz: 42, Region: "Europa", Ort: "Berlin", Anteil: 18, Lat: 52.52, Lon: 13.405 },
@@ -582,6 +584,7 @@
   let state = clone(defaults);
   let token = boot.token || "";
   let activeTab = "upload";
+  let dataEditorPage = 1;
   let saving = false;
   let saveTimer = null;
   let lastSavedAt = "";
@@ -986,6 +989,10 @@
 
   function renderUpload() {
     const rows = state.data.rows || [];
+    const locked = state.security.encrypted && !sessionPassword;
+    const pageSize = 50, pages = Math.max(1, Math.ceil(rows.length / pageSize));
+    dataEditorPage = Math.max(1, Math.min(dataEditorPage, pages));
+    const start = (dataEditorPage - 1) * pageSize;
     return `
       <div class="panel">
         <h2 class="panel-title">${esc(t("uploadData"))}</h2>
@@ -1003,13 +1010,22 @@
       </div>
       <div class="panel">
         <h2 class="panel-title">${esc(t("rowsColumns", { rows: rows.length, columns: columns().length }))}</h2>
-        <div class="data-table-wrap">${renderDataTable(rows.slice(0, 50))}</div>
+        ${locked ? `<div class="notice">${esc(t("lockedDataEdit"))}</div>` : renderDataEditor(rows.slice(start, start + pageSize), start)}
+        <div class="small-actions"><button type="button" data-add-data-column${locked ? " disabled" : ""}>${esc(t("addDataColumn"))}</button><button type="button" data-add-data-row${locked || !columns().length ? " disabled" : ""}>${esc(t("addDataRow"))}</button><button type="button" data-transpose-data${locked || !rows.length || !columns().length ? " disabled" : ""}>${esc(t("transposeData"))}</button></div>
+        ${pages > 1 ? `<nav class="table-pagination" aria-label="${esc(t("pagination"))}"><button type="button" data-editor-page="${dataEditorPage - 1}"${dataEditorPage === 1 ? " disabled" : ""}>${esc(t("previous"))}</button><span>${esc(t("page", { page: dataEditorPage, pages }))}</span><button type="button" data-editor-page="${dataEditorPage + 1}"${dataEditorPage === pages ? " disabled" : ""}>${esc(t("next"))}</button></nav>` : ""}
       </div>
       <div class="panel">
         <h2 class="panel-title">${esc(t("passwordProtection"))}</h2>
         ${renderEncryptionPanel()}
       </div>
     `;
+  }
+
+  function renderDataEditor(rows, start) {
+    if (!columns().length) return `<div class="empty-state">${esc(t("noData"))}</div>`;
+    const headers = columns().map((column, index) => `<th scope="col"><input data-edit-column="${index}" aria-label="${esc(t("editColumn"))} ${index + 1}" value="${esc(column)}"></th>`).join("");
+    const body = rows.map((row, index) => `<tr>${columns().map((column, ci) => `<td><input data-edit-row="${start + index}" data-edit-cell-column="${ci}" aria-label="${esc(t("editCell", { row: start + index + 1, column }))}" value="${esc(row[column] ?? "")}"></td>`).join("")}</tr>`).join("");
+    return `<div class="data-table-wrap data-editor"><table class="data-table"><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
   function renderEncryptionPanel() {
@@ -1702,6 +1718,56 @@
       });
     }
 
+    document.querySelectorAll("[data-edit-row]").forEach((input) => {
+      input.addEventListener("input", () => {
+        if (state.security.encrypted && !sessionPassword) return;
+        const row = state.data.rows[Number(input.dataset.editRow)];
+        const column = columns()[Number(input.dataset.editCellColumn)];
+        if (!row || column === undefined) return;
+        Object.defineProperty(row, column, { value: input.value, writable: true, enumerable: true, configurable: true });
+        updateAndSave(false);
+      });
+    });
+    document.querySelectorAll("[data-edit-column]").forEach((input) => {
+      input.addEventListener("change", () => {
+        if (state.security.encrypted && !sessionPassword) return;
+        const index = Number(input.dataset.editColumn);
+        if (!renameDataColumn(index, input.value)) { input.value = columns()[index] || ""; alert(t("invalidColumnName")); return; }
+        updateAndSave(true);
+      });
+    });
+    document.querySelectorAll("[data-editor-page]").forEach((button) => button.addEventListener("click", () => {
+      dataEditorPage = Number(button.dataset.editorPage) || 1;
+      updateAndSave(true);
+    }));
+    const addDataColumn = document.querySelector("[data-add-data-column]");
+    if (addDataColumn) addDataColumn.addEventListener("click", () => {
+      if (state.security.encrypted && !sessionPassword) return;
+      let index = columns().length + 1, name = `${t("column")} ${index}`;
+      while (columns().includes(name)) name = `${t("column")} ${++index}`;
+      state.data.columns.push(name);
+      state.data.rows.forEach((row) => Object.defineProperty(row, name, { value: "", writable: true, enumerable: true, configurable: true }));
+      updateAndSave(true);
+    });
+    const addDataRow = document.querySelector("[data-add-data-row]");
+    if (addDataRow) addDataRow.addEventListener("click", () => {
+      if ((state.security.encrypted && !sessionPassword) || !columns().length) return;
+      state.data.rows.push(Object.fromEntries(columns().map((column) => [column, ""])));
+      dataEditorPage = Math.ceil(state.data.rows.length / 50);
+      updateAndSave(true);
+    });
+    const transpose = document.querySelector("[data-transpose-data]");
+    if (transpose) transpose.addEventListener("click", () => {
+      if (state.security.encrypted && !sessionPassword) return;
+      const transposed = transposeData(state.data);
+      if (!transposed) { alert(t("transposeInvalid")); return; }
+      state.data = transposed;
+      autoMapColumns(transposed.columns);
+      state.chart.tableColumns = null;
+      dataEditorPage = 1;
+      updateAndSave(true);
+    });
+
     const encryptButton = document.querySelector("[data-encrypt-data]");
     if (encryptButton) {
       encryptButton.addEventListener("click", async () => {
@@ -2016,8 +2082,9 @@
     try {
       const rows = name.toLowerCase().endsWith(".json") ? parseJsonRows(text) : parseDelimited(text);
       if (!rows.length) throw new Error("No rows");
-      const cols = Object.keys(rows[0]);
+      const cols = rows.columns || Object.keys(rows[0]);
       state.data = { rows, columns: cols };
+      dataEditorPage = 1;
       autoMapColumns(cols);
       activeTab = "visualize";
       render();
@@ -2071,9 +2138,12 @@
     pushRow();
 
     const headers = (rows.shift() || []).map((header, index) => header.trim() || `${t("column")} ${index + 1}`);
-    return rows
+    if (new Set(headers).size !== headers.length) throw new Error("Duplicate column names");
+    const parsedRows = rows
       .filter((items) => items.some((value) => String(value).trim() !== ""))
       .map((items) => Object.fromEntries(headers.map((header, index) => [header, cast(items[index] ?? "")])));
+    Object.defineProperty(parsedRows, "columns", { value: headers });
+    return parsedRows;
   }
 
   function detectDelimiter(text) {
@@ -2086,6 +2156,40 @@
     const trimmed = String(value).trim();
     const normalized = trimmed.replace(/\s/g, "").replace(",", ".");
     return trimmed !== "" && /^-?\d+([.,]\d+)?$/.test(trimmed) ? Number(normalized) : trimmed;
+  }
+
+  function renameDataColumn(index, proposed) {
+    const old = columns()[index], name = String(proposed).trim();
+    if (old === undefined || !name || (name !== old && columns().includes(name))) return false;
+    if (name === old) return true;
+    state.data.rows.forEach((row) => {
+      const value = Object.hasOwn(row, old) ? row[old] : "";
+      delete row[old];
+      Object.defineProperty(row, name, { value, writable: true, enumerable: true, configurable: true });
+    });
+    state.data.columns[index] = name;
+    ["x", "y", "y2", "group", "lat", "lon", "label", "mapRegion", "scatterGroup", "scatterSize", "confidenceLower", "confidenceUpper", "backgroundColumn", "tableSort", "tableHighlightColumn"].forEach((key) => {
+      if (state.chart[key] === old) state.chart[key] = name;
+    });
+    ["seriesColumns", "splitColumns", "tableColumns"].forEach((key) => {
+      if (Array.isArray(state.chart[key])) state.chart[key] = state.chart[key].map((column) => column === old ? name : column);
+    });
+    (state.chart.dualExtraSeries || []).forEach((series) => { if (series.column === old) series.column = name; });
+    (state.chart.tableColumnStyles || []).forEach((style) => {
+      if (style.column === old) style.column = name;
+      if (style.colorBy === old) style.colorBy = name;
+    });
+    return true;
+  }
+
+  function transposeData(data) {
+    const cols = data.columns || [], rows = data.rows || [];
+    if (cols.length < 2 || !rows.length) return null;
+    const first = cols[0], headers = rows.map((row) => String(row[first] ?? ""));
+    if (headers.some((value) => !value.trim() || value === first) || new Set(headers).size !== headers.length) return null;
+    const newColumns = [first, ...headers];
+    const newRows = cols.slice(1).map((column) => Object.fromEntries([[first, column], ...rows.map((row, index) => [headers[index], Object.hasOwn(row, column) ? row[column] : ""])]));
+    return { columns: newColumns, rows: newRows };
   }
 
   function autoMapColumns(cols) {

@@ -19,8 +19,12 @@ file, or pasting its contents. The first CSV/TSV row becomes the column header.
 Dataflow detects decimal commas as well as decimal points and maps likely
 category, numeric, latitude, longitude, and label columns automatically.
 
-The preview includes a compact data table. Re-importing data updates the
-project configuration while retaining the project link.
+The data table allows editing cells and column names directly, and adding rows
+or columns. Changes are saved with the existing project. The table shows 50
+rows per page. Transposing uses the first column as the new column names; its
+values must be nonempty and unique, and cannot equal the first column name.
+Re-importing data updates the project configuration while retaining the project
+link. An encrypted project must be unlocked before its data can be edited.
 
 ### Password protection
 
