@@ -889,10 +889,11 @@
           </nav>
           <div class="topbar-actions"><div class="status" data-status>${saving ? t("saving") : statusText()}</div>${languageSwitch()}</div>
         </header>
-        <div class="workspace">
+        <div class="workspace" data-active-tab="${esc(activeTab)}">
           <aside class="sidebar">${renderSidebar()}</aside>
           <section class="preview-pane">
             <div class="preview-frame">${renderVisualization()}</div>
+            ${renderWorkflowNavigation()}
           </section>
         </div>
       </main>
@@ -984,6 +985,13 @@
 
   function tabButton(id, step, label) {
     return `<button class="tab ${activeTab === id ? "active" : ""}" data-tab="${id}" aria-label="${esc(step)} ${esc(label)}" title="${esc(label)}"><span class="tab-step" aria-hidden="true">${esc(step)}</span><span class="tab-label" aria-hidden="true">${esc(label)}</span></button>`;
+  }
+
+  function renderWorkflowNavigation() {
+    const steps = ["upload", "visualize", "annotate", "publish"];
+    const index = steps.indexOf(activeTab);
+    const button = (target, label, primary = false) => `<button type="button"${primary ? ' class="primary"' : ""}${target ? ` data-tab="${target}"` : " disabled"}>${esc(label)}</button>`;
+    return `<nav class="workflow-actions" aria-label="${esc(t("workflow"))}">${button(steps[index - 1], t("previous"))}${button(steps[index + 1], t("next"), true)}</nav>`;
   }
 
   function statusText() {
@@ -1524,6 +1532,7 @@
       button.addEventListener("click", () => {
         activeTab = button.dataset.tab;
         render();
+        if (window.innerWidth <= 860 && typeof window.scrollTo === "function") window.scrollTo(0, 0);
       });
     });
 
