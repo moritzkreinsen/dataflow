@@ -83,6 +83,10 @@
   Object.assign(translations.en, { pngSettings: "Export settings", exportMargin: "Margin (px)", exportScale: "Scale factor", exportSize: "PNG output size", downloadPdf: "Download PDF", pdfHint: "PDF contains the visualization as a high-resolution image. The scale factor controls image resolution." });
   Object.assign(translations.de, { axisFontSize: "Schriftgröße Achsenbeschriftung", valueFontSize: "Schriftgröße Werte" });
   Object.assign(translations.en, { axisFontSize: "Axis label font size", valueFontSize: "Value label font size" });
+  Object.assign(translations.de, { lineWidth: "Linienstärke (px)", markerSize: "Punktgröße (Basisradius, px)", xTitleGap: "Abstand unterer Achsentitel (px)", yTitleGap: "Abstand linker Achsentitel (px)" });
+  Object.assign(translations.en, { lineWidth: "Line width (px)", markerSize: "Marker size (base radius, px)", xTitleGap: "Bottom axis title spacing (px)", yTitleGap: "Left axis title spacing (px)" });
+  Object.assign(translations.de, { y2TitleGap: "Abstand rechter Achsentitel (px)" });
+  Object.assign(translations.en, { y2TitleGap: "Right axis title spacing (px)" });
   Object.assign(translations.de, { htmlPngHint: "Die aktuelle gefilterte Tabellenseite wird vollständig exportiert. Externe Bilder benötigen eine CORS-Freigabe.", pngSizeAutomatic: "Wird beim Export ermittelt", pngExportError: "PNG-Export nicht möglich: " });
   Object.assign(translations.en, { htmlPngHint: "The current filtered table page is exported in full. External images require CORS permission.", pngSizeAutomatic: "Calculated during export", pngExportError: "PNG export failed: " });
   Object.assign(translations.de, { xScaleMode: "X-Achse", categoricalAxis: "Kategorien", dateAxis: "Datum (JJJJ-MM-TT)", invalidDateAxis: "Alle X-Werte müssen gültige ISO-Daten im Format JJJJ-MM-TT sein." });
@@ -486,6 +490,11 @@
       fixedDecimals: false,
       axisFontSize: 11,
       valueFontSize: 11,
+      lineWidth: 3,
+      markerSize: 4,
+      xTitleGap: 0,
+      yTitleGap: 0,
+      y2TitleGap: 0,
       heatmapPalette: "theme",
       heatmapInterpolation: "continuous",
       heatmapShowLegend: true,
@@ -1216,6 +1225,8 @@
       </div>
       ${state.chart.xAxisLabelMode === "custom" ? `<label>${esc(t("xAxisText"))}<input data-bind="chart.xAxisLabel" value="${esc(state.chart.xAxisLabel || "")}" placeholder="${esc(t("xAxisPlaceholder"))}"></label>` : ""}
       ${state.chart.yAxisLabelMode === "custom" ? `<label>${esc(t("yAxisText"))}<input data-bind="chart.yAxisLabel" value="${esc(state.chart.yAxisLabel || "")}" placeholder="${esc(t("yAxisPlaceholder"))}"></label>` : ""}
+      ${!["dot", "waterfall"].includes(state.chart.type) && !state.chart.smallMultiples ? `<div class="field-row"><label>${esc(t("xTitleGap"))}<input type="number" min="-12" max="40" data-bind="chart.xTitleGap" value="${esc(state.chart.xTitleGap)}"></label><label>${esc(t("yTitleGap"))}<input type="number" min="-12" max="40" data-bind="chart.yTitleGap" value="${esc(state.chart.yTitleGap)}"></label></div>` : ""}
+      ${state.chart.type === "dual" ? `<label>${esc(t("y2TitleGap"))}<input type="number" min="-12" max="40" data-bind="chart.y2TitleGap" value="${esc(state.chart.y2TitleGap)}"></label>` : ""}
     </div>`;
   }
 
@@ -1245,6 +1256,8 @@
 
   function renderVisualizeAppearance(type) {
     const controls = [];
+    if (["line", "area", "dual", "scatter", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("lineWidth"))}<input type="number" min="0.5" max="12" step="0.5" data-bind="chart.lineWidth" value="${esc(state.chart.lineWidth)}"></label>`);
+    if (["line", "area", "dual", "scatter", "dot", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("markerSize"))}<input type="number" min="1" max="16" step="0.5" data-bind="chart.markerSize" value="${esc(state.chart.markerSize)}"></label>`);
     if (!["table", "cards", "map", "pie", "seats"].includes(type)) controls.push(`<label>${esc(t("axisFontSize"))}<input type="number" min="8" max="24" data-bind="chart.axisFontSize" value="${esc(state.chart.axisFontSize)}"></label><label>${esc(t("valueFontSize"))}<input type="number" min="8" max="24" data-bind="chart.valueFontSize" value="${esc(state.chart.valueFontSize)}"></label>`);
     if (type === "area" && !state.chart.smallMultiples) controls.push(`<label>${esc(t("areaStackMode"))}<select data-bind="chart.areaStackMode">${option("overlay", t("areaOverlay"), state.chart.areaStackMode)}${option("stacked", t("areaStacked"), state.chart.areaStackMode)}${option("percent", t("areaPercent"), state.chart.areaStackMode)}</select></label>${state.chart.areaStackMode !== "overlay" ? `<p class="hint">${esc(t("areaStackHint"))}</p>` : ""}`);
     if (["bar", "barHorizontal", "line", "area", "pie"].includes(type)) {
@@ -2643,8 +2656,12 @@
     const legendHeight = state.chart.showLegend && (groups.length > 1 || hasBackground) ? 34 : 0;
     const xAxisTitle = axisTitle("x");
     const yAxisTitle = axisTitle("y");
-    const yAxisTitleSpace = yAxisTitle ? 28 : 0;
-    const xAxisTitleSpace = xAxisTitle ? 24 : 0;
+    const horizontal = type === "barHorizontal" || (type === "bar" && state.chart.horizontal);
+    const leftTitle = horizontal ? xAxisTitle : yAxisTitle;
+    const bottomTitle = horizontal ? yAxisTitle : xAxisTitle;
+    const yAxisTitleSpace = leftTitle ? 28 + Math.max(0, axisGap("y")) : 0;
+    const labelExtra = bottomTitle && !horizontal ? axisTitleLabelExtra(xValues, width - pad * 2 - 38 - yAxisTitleSpace) : 0;
+    const xAxisTitleSpace = bottomTitle ? 24 + Math.max(0, axisGap("x")) + labelExtra : 0;
     const plot = {
       x: pad + 38 + yAxisTitleSpace,
       y: 20,
@@ -2667,7 +2684,6 @@
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
-    const horizontal = type === "barHorizontal" || (type === "bar" && state.chart.horizontal);
     const grid = state.chart.showGrid ? gridLinesRange(plot, min, max, fg, horizontal ? "x" : "y", stackedAreaEnabled() && state.chart.areaStackMode === "percent") : "";
     const showZero = ["bar", "barHorizontal"].includes(type) && state.chart.lollipop && !isStackedSeries();
     const zero = horizontal ? plot.x + scaleRange(0, min, max, plot.w) : plot.y + plot.h - scaleRange(0, min, max, plot.h);
@@ -2745,7 +2761,10 @@
     const height = Number(state.style.height) || 440;
     const pad = Number(state.style.chartPadding) || 34;
     const xTitle = axisTitle("x"), yTitle = axisTitle("y");
-    const plot = { x: pad + 38 + (yTitle ? 28 : 0), y: 20, w: width - pad * 2 - 38 - (yTitle ? 28 : 0), h: height - pad - 46 - (xTitle ? 24 : 0) - (state.chart.showLegend && groups.length > 1 ? 34 : 0) };
+    const leftSpace = yTitle ? 28 + Math.max(0, axisGap("y")) : 0;
+    const plotWidth = width - pad * 2 - 38 - leftSpace;
+    const bottomSpace = xTitle ? 24 + Math.max(0, axisGap("x")) + axisTitleLabelExtra(xValues, plotWidth) : 0;
+    const plot = { x: pad + 38 + leftSpace, y: 20, w: plotWidth, h: height - pad - 46 - bottomSpace - (state.chart.showLegend && groups.length > 1 ? 34 : 0) };
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
     const colors = chartColors();
@@ -2765,9 +2784,9 @@
       points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
       const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
       if (state.chart.showLabels) points.forEach((point, i) => { if (point) labels.push(lineLabelCandidate(point, i, points.length, gi, groups.length)); });
-      const markers = state.chart.showSymbols ? points.map((point, index) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="4" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(point[2])}</title></circle>` : "").join("") : "";
+      const markers = state.chart.showSymbols ? points.map((point, index) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(point[2])}</title></circle>` : "").join("") : "";
       const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length], true) : "";
-      return `${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="3"/>${markers}`;
+      return `${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>${markers}`;
     }).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg)}</svg>`;
   }
@@ -2804,8 +2823,9 @@
   }
 
   function horizontalAxisTitles(plot, fg, xAxisTitle, yAxisTitle) {
-    const categoryTitle = xAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(xAxisTitle)}</text>` : "";
-    const valueTitle = yAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 44}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(yAxisTitle)}</text>` : "";
+    const left = 18 - Math.min(0, axisGap("y"));
+    const categoryTitle = xAxisTitle ? `<text x="${left}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${left} ${plot.y + plot.h / 2})">${esc(xAxisTitle)}</text>` : "";
+    const valueTitle = yAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 44 + axisGap("x")}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(yAxisTitle)}</text>` : "";
     return categoryTitle + valueTitle;
   }
 
@@ -2822,12 +2842,19 @@
       return `<text x="${cx}" y="${plot.y + plot.h + 24}"${rotate} font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(dated ? x : shorten(x, step < 54 ? 16 : 12))}</text>`;
     }).join("");
     const xTitle = xAxisTitle
-      ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 48}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>`
+      ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 48 + axisGap("x") + axisTitleLabelExtra(xValues, plot.w)}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>`
       : "";
     const yTitle = yAxisTitle
-      ? `<text x="${plot.x - 42}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${plot.x - 42} ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>`
+      ? `<text x="${plot.x - 42 - axisGap("y")}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${plot.x - 42 - axisGap("y")} ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>`
       : "";
     return categories + `<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>` + xTitle + yTitle;
+  }
+
+  function axisTitleLabelExtra(values, width) {
+    const size = labelFontSize("axisFontSize");
+    const rotated = width / Math.max(1, values.length) < 54;
+    const maxLength = Math.max(0, ...values.map((value) => Math.min(16, String(value).length)));
+    return Math.max(0, Math.ceil((rotated ? maxLength * size * 0.32 : size) - 11));
   }
 
   function labelLayer(candidates, bounds, fg) {
@@ -2859,6 +2886,10 @@
     return Math.max(8, Math.min(24, Number(state.chart[key]) || 11));
   }
 
+  function lineWidth() { return Math.max(0.5, Math.min(12, Number(state.chart.lineWidth) || 3)); }
+  function markerRadius() { return Math.max(1, Math.min(16, Number(state.chart.markerSize) || 4)); }
+  function axisGap(axis) { return Math.max(-12, Math.min(40, Number(state.chart[`${axis}TitleGap`]) || 0)); }
+
   function verticalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent) {
     const step = plot.w / Math.max(1, xValues.length);
     const gap = Math.min(18, step * 0.22);
@@ -2882,7 +2913,7 @@
         const x = plot.x + step * xi + gap / 2 + (stacked ? 0 : gi * barW) + (backgroundComparisonEnabled() ? barW * 0.22 : 0);
         const y = Math.min(startY, endY);
         const title = `${esc(group)}: ${format(value)}`;
-        out += lollipop ? `<line class="lollipop-stem" x1="${x + barW / 2}" y1="${startY}" x2="${x + barW / 2}" y2="${endY}" stroke="${colors[gi % colors.length]}" stroke-width="2"/><circle class="lollipop-dot" cx="${x + barW / 2}" cy="${endY}" r="${Math.max(2, Math.min(6, barW * 0.32))}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : `<rect x="${x}" y="${y}" width="${Math.max(1, barW * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
+        out += lollipop ? `<line class="lollipop-stem" x1="${x + barW / 2}" y1="${startY}" x2="${x + barW / 2}" y2="${endY}" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/><circle class="lollipop-dot" cx="${x + barW / 2}" cy="${endY}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : `<rect x="${x}" y="${y}" width="${Math.max(1, barW * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
         if (state.chart.showLabels) {
           const inside = !lollipop && h >= 22;
           const labelY = lollipop ? endY + (value < 0 ? 17 : -9) : inside ? y + Math.min(h - 6, h / 2 + 4) : Math.max(plot.y + 11, y - 4);
@@ -2914,7 +2945,7 @@
         const y = plot.y + index * step + 3 + (stacked ? 0 : gi * groupHeight) + (backgroundComparisonEnabled() ? groupHeight * 0.22 : 0);
         if (state.chart.showLabels) labels.push({ x: stacked ? (start + end) / 2 : end + (value < 0 ? -18 : 18), y: y + groupHeight * (backgroundComparisonEnabled() ? 0.28 : 0.5) + 4, text: percent ? `${format(value)} %` : format(value), offsets: [[0, 0], [0, -12], [0, 12]] });
         const title = `${esc(category)} / ${esc(group)}: ${format(value)}${percent ? " %" : ""}`;
-        return lollipop ? `<line class="lollipop-stem" x1="${start}" y1="${y + groupHeight / 2}" x2="${end}" y2="${y + groupHeight / 2}" stroke="${colors[gi % colors.length]}" stroke-width="2"/><circle class="lollipop-dot" cx="${end}" cy="${y + groupHeight / 2}" r="${Math.max(2, Math.min(6, groupHeight * 0.32))}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : `<rect x="${Math.min(start, end)}" y="${y}" width="${Math.abs(end - start)}" height="${Math.max(1, groupHeight * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
+        return lollipop ? `<line class="lollipop-stem" x1="${start}" y1="${y + groupHeight / 2}" x2="${end}" y2="${y + groupHeight / 2}" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/><circle class="lollipop-dot" cx="${end}" cy="${y + groupHeight / 2}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : `<rect x="${Math.min(start, end)}" y="${y}" width="${Math.abs(end - start)}" height="${Math.max(1, groupHeight * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
       }).join("");
     }).join("");
     return bars + labelLayer(labels, plot, fg);
@@ -2956,10 +2987,10 @@
       const d = paths.join(" ");
       const zeroY = plot.y + plot.h - scaleRange(0, min, max, plot.h);
       const area = type === "area" ? segments.filter((segment) => segment.length).map((segment, i) => `<path d="${paths[i]} L${segment[segment.length - 1][0]},${zeroY} L${segment[0][0]},${zeroY} Z" fill="${colors[gi % colors.length]}" opacity="0.16"/>`).join("") : "";
-      const dots = state.chart.showSymbols ? points.filter(Boolean).map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(p[2])}</title></circle>`).join("") : "";
+      const dots = state.chart.showSymbols ? points.filter(Boolean).map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(p[2])}</title></circle>`).join("") : "";
       if (state.chart.showLabels) points.forEach((point, index) => { if (point) labels.push(lineLabelCandidate(point, index, points.length, gi, groups.length)); });
       const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length]) : "";
-      return `${area}${band}<path d="${d}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+      return `${area}${band}<path d="${d}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
     }).join("");
     return lines + labelLayer(labels, plot, fg);
   }
@@ -2981,7 +3012,7 @@
         const top = segment.map((point) => [point.x, point.top]);
         const bottom = segment.slice().reverse().map((point) => [point.x, point.bottom]);
         const path = (line) => state.chart.curve ? smoothLinePath(line) : line.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ");
-        return `<path class="stacked-area" d="${path(top)} ${path(bottom).replace(/^M/, "L")} Z" fill="${color}" fill-opacity="0.7" stroke="${color}" stroke-width="1"/>`;
+        return `<path class="stacked-area" d="${path(top)} ${path(bottom).replace(/^M/, "L")} Z" fill="${color}" fill-opacity="0.7" stroke="${color}" stroke-width="${lineWidth()}"/>`;
       }).join("");
       const markers = points.map((point) => {
         if (!point) return "";
@@ -2989,7 +3020,7 @@
         const title = `${xValues[point.index]} / ${groups[gi]}: ${format(point.cell.value)}${share}`;
         if (state.chart.showLabels && point.cell.value !== 0) labels.push({ x: point.x, y: (point.top + point.bottom) / 2 + 4, text: percent ? `${number.format(point.cell.share)} %` : format(point.cell.value), offsets: [[0, 0], [0, -13], [0, 13]] });
         const visible = state.chart.showSymbols || isolated.has(point.index);
-        return `<circle cx="${point.x}" cy="${point.top}" r="${visible ? 4 : 6}" fill="${color}" opacity="${visible ? 1 : 0}"><title>${esc(title)}</title></circle>`;
+        return `<circle cx="${point.x}" cy="${point.top}" r="${visible ? markerRadius() : Math.max(6, markerRadius())}" fill="${color}" opacity="${visible ? 1 : 0}"><title>${esc(title)}</title></circle>`;
       }).join("");
       markerLayers.push(markers);
       return paths;
@@ -3135,7 +3166,7 @@
           const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
           const area = state.chart.type === "area" ? segments.filter((segment) => segment.length).map((segment) => { const line = state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" "); return `<path d="${line} L${segment[segment.length - 1][0]},${zero} L${segment[0][0]},${zero} Z" fill="${colors[gi % colors.length]}" opacity="0.18"/>`; }).join("") : "";
           const band = intervals[gi] ? confidencePath(intervals[gi], xValues, inner, min, max, colors[gi % colors.length], logarithmic) : "";
-          marks = `${area}${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="2"/>${points.map((point, index) => point && state.chart.showSymbols ? `<circle cx="${point[0]}" cy="${point[1]}" r="3" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
+          marks = `${area}${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>${points.map((point, index) => point && state.chart.showSymbols ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
         }
         if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg);
         const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
@@ -3232,7 +3263,10 @@
     const xTitle = axisTitle("x");
     const yTitle = axisTitle("y");
     const y2Title = String(state.chart.y2AxisLabel || state.chart.y2 || "");
-    const plot = { x: 76 + (yTitle ? 20 : 0), y: 20, w: width - 152 - (yTitle ? 20 : 0) - (y2Title ? 20 : 0), h: height - 78 - (xTitle ? 22 : 0) };
+    const leftSpace = yTitle ? Math.max(0, axisGap("y")) : 0;
+    const bottomSpace = xTitle ? Math.max(0, axisGap("x")) : 0;
+    const rightSpace = y2Title ? Math.max(0, axisGap("y2")) : 0;
+    const plot = { x: 76 + (yTitle ? 20 : 0) + leftSpace, y: 20, w: width - 152 - (yTitle ? 20 : 0) - (y2Title ? 20 : 0) - leftSpace - rightSpace, h: height - 78 - (xTitle ? 22 : 0) - bottomSpace };
     const primaryValues = primary.map((row) => row.value);
     const secondaryValues = primary.map((row) => secondaryByCategory.get(row.x) ?? null);
     const seriesConfig = [{ column: state.chart.y, type: types[0], axis: "left", values: primaryValues }, { column: state.chart.y2, type: types[1], axis: "right", values: secondaryValues }, ...additional.map((entry) => ({ ...entry, values: primary.map((row) => entry.values.get(row.x) ?? null) }))];
@@ -3277,15 +3311,17 @@
       const validSegments = segments.filter((segment) => segment.length);
       const path = validSegments.map((segment) => segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
       const area = type === "area" ? validSegments.map((segment) => `<path d="${segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")} L${segment[segment.length - 1][0]},${zeroY} L${segment[0][0]},${zeroY} Z" fill="${color}" opacity="0.18"/>`).join("") : "";
-      const line = type === "points" ? "" : `<path d="${path}" fill="none" stroke="${color}" stroke-width="3"/>`;
-      const markers = points.map((point) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="4" fill="${color}"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], axis)}</title></circle>` : "").join("");
+      const line = type === "points" ? "" : `<path d="${path}" fill="none" stroke="${color}" stroke-width="${lineWidth()}"/>`;
+      const markers = points.map((point) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${color}"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], axis)}</title></circle>` : "").join("");
       return area + line + markers;
     });
     const categoryLabels = primary.map((row, index) => `<text x="${plot.x + index * step + step / 2}" y="${plot.y + plot.h + 21}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(row.x, 12))}</text>`).join("");
     const xAxis = `<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>`;
-    const xLabel = xTitle ? `<text x="${plot.x + plot.w / 2}" y="${height - 8}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xTitle)}</text>` : "";
-    const leftLabel = yTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
-    const rightLabel = y2Title ? `<text x="${width - 16}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(90 ${width - 16} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
+    const xLabel = xTitle ? `<text x="${plot.x + plot.w / 2}" y="${height - 8 + Math.min(0, axisGap("x"))}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xTitle)}</text>` : "";
+    const leftX = 18 - Math.min(0, axisGap("y"));
+    const leftLabel = yTitle ? `<text x="${leftX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${leftX} ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
+    const rightX = width - 16 + Math.min(0, axisGap("y2"));
+    const rightLabel = y2Title ? `<text x="${rightX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(90 ${rightX} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg)}</svg>`;
   }
 
@@ -3334,7 +3370,7 @@
       const x = plot.x + scaleRange(row.value, min, max, plot.w);
       const y = plot.y + yStep * categoryIndex + yStep / 2 + groupOffset;
       if (state.chart.showLabels) labels.push({ x: x + 18, y: y + 4, text: format(row.value), offsets: [[0, 0], [0, -13], [0, 13], [14, 0]] });
-      return `<circle cx="${x}" cy="${y}" r="6" fill="${colors[groupIndex % colors.length]}"><title>${esc(row.x)} / ${esc(row.group)}: ${format(row.value)}</title></circle>`;
+      return `<circle cx="${x}" cy="${y}" r="${markerRadius()}" fill="${colors[groupIndex % colors.length]}"><title>${esc(row.x)} / ${esc(row.group)}: ${format(row.value)}</title></circle>`;
     }).join("");
     const categoryLabels = categories.map((category, index) => `<text x="${plot.x - 10}" y="${plot.y + yStep * index + yStep / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(category, 18))}</text>`).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
@@ -3370,7 +3406,10 @@
     const rows = comparisonRows();
     const width = Number(state.style.width) || 860;
     const height = Math.max(Number(state.style.height) || 440, 90 + rows.length * 38);
-    const plot = { x: 140, y: 28, w: Math.max(50, width - 190), h: height - 90 };
+    const xTitle = axisTitle("x"), yTitle = axisTitle("y");
+    const leftSpace = xTitle ? Math.max(0, axisGap("y")) : 0;
+    const bottomSpace = yTitle ? Math.max(0, axisGap("x")) : 0;
+    const plot = { x: 140 + leftSpace, y: 28, w: Math.max(50, width - 190 - leftSpace), h: height - 90 - bottomSpace };
     const min = Math.min(0, ...rows.flatMap((row) => [row.start, row.end]));
     const max = Math.max(0, ...rows.flatMap((row) => [row.start, row.end]));
     const colors = chartColors();
@@ -3390,9 +3429,9 @@
       } else if (state.chart.type === "arrow") {
         const direction = end >= start ? 1 : -1;
         const arrowLength = Math.min(8, Math.abs(end - start));
-        mark = `<line x1="${start}" x2="${end}" y1="${cy}" y2="${cy}" stroke="${colors[0]}" stroke-width="3"/><path d="M${end},${cy} l${-direction * arrowLength},-5 v10 Z" fill="${colors[0]}"/><circle cx="${start}" cy="${cy}" r="3" fill="${colors[0]}"/>`;
+        mark = `<line x1="${start}" x2="${end}" y1="${cy}" y2="${cy}" stroke="${colors[0]}" stroke-width="${lineWidth()}"/><path d="M${end},${cy} l${-direction * arrowLength},-5 v10 Z" fill="${colors[0]}"/><circle cx="${start}" cy="${cy}" r="${markerRadius()}" fill="${colors[0]}"/>`;
       } else {
-        mark = `<line x1="${start}" x2="${end}" y1="${cy}" y2="${cy}" stroke="${colors[0]}" stroke-width="4"/><circle cx="${start}" cy="${cy}" r="5" fill="${colors[0]}"/><circle cx="${end}" cy="${cy}" r="5" fill="${colors[1 % colors.length]}"/>`;
+        mark = `<line x1="${start}" x2="${end}" y1="${cy}" y2="${cy}" stroke="${colors[0]}" stroke-width="${lineWidth()}"/><circle cx="${start}" cy="${cy}" r="${markerRadius()}" fill="${colors[0]}"/><circle cx="${end}" cy="${cy}" r="${markerRadius()}" fill="${colors[1 % colors.length]}"/>`;
       }
       if (state.chart.showLabels) {
         const diff = row.end - row.start;
@@ -3401,8 +3440,6 @@
       }
       return `<g><title>${esc(row.name)}: ${esc(state.chart.y)} ${format(row.start)}; ${esc(state.chart.y2)} ${format(row.end)}</title><text x="${plot.x - 10}" y="${cy + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(row.name, 20))}</text>${mark}</g>`;
     }).join("");
-    const xTitle = axisTitle("x");
-    const yTitle = axisTitle("y");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}<line x1="${zero}" x2="${zero}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.35"/>${body}${labelLayer(labels, plot, fg)}${horizontalAxisTitles(plot, fg, xTitle, yTitle)}</svg>`;
   }
 
@@ -3557,12 +3594,13 @@
     const tx = logX ? Math.log10 : (value) => value, ty = logY ? Math.log10 : (value) => value;
     const groups = unique(rows.map((row) => row.group));
     const showLegend = Boolean(state.chart.scatterGroup && state.chart.showLegend && groups.length > 1);
-    const plot = { x: 82, y: 26, w: width - 122, h: height - 108 - (showLegend ? 34 : 0) };
+    const xAxisTitle = axisTitle("x"), yAxisTitle = axisTitle("y");
+    const leftSpace = yAxisTitle ? Math.max(0, axisGap("y")) : 0;
+    const bottomSpace = xAxisTitle ? Math.max(0, axisGap("x")) : 0;
+    const plot = { x: 82 + leftSpace, y: 26, w: width - 122 - leftSpace, h: height - 108 - (showLegend ? 34 : 0) - bottomSpace };
     const maxSize = Math.max(0, ...rows.map((row) => row.size ?? 0));
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
-    const xAxisTitle = axisTitle("x");
-    const yAxisTitle = axisTitle("y");
     const labels = [];
     const trends = state.chart.scatterTrend === "none" ? "" : scatterRegressions(rows).map((line) => {
       const predict = (x) => line.meanY + line.slope * (x - line.meanX);
@@ -3578,12 +3616,12 @@
       const color = state.chart.scatterTrend === "groups" && state.chart.scatterGroup ? colors[groups.indexOf(line.group) % colors.length] : fg;
       const slopeText = new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumSignificantDigits: 4 }).format(line.slope);
       const title = `${t("trendLabel")}${line.group ? ` (${line.group})` : ""}; n=${line.count}; ${t("trendSlope")}: ${slopeText}${line.r2 === null ? "" : `; R²=${line.r2.toFixed(3)}`}`;
-      return `<line class="scatter-trend" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="2" stroke-dasharray="6 4"><title>${esc(title)}</title></line>`;
+      return `<line class="scatter-trend" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${lineWidth()}" stroke-dasharray="6 4"><title>${esc(title)}</title></line>`;
     }).join("");
     const points = rows.map((row) => {
       const x = plot.x + scaleRange(tx(row.x), tx(minX), tx(maxX), plot.w);
       const y = plot.y + plot.h - scaleRange(ty(row.y), ty(minY), ty(maxY), plot.h);
-      const radius = row.size === null || !state.chart.scatterSize ? 5 : Math.max(2, maxSize ? Math.sqrt(row.size / maxSize) * 18 : 0);
+      const radius = (row.size === null || !state.chart.scatterSize ? 5 : Math.max(2, maxSize ? Math.sqrt(row.size / maxSize) * 18 : 0)) * markerRadius() / 4;
       if (state.chart.showLabels) labels.push({ x: x + 12, y: y - radius - 4, text: format(row.y), offsets: [[0, 0], [-24, 0], [0, 15], [0, -15], [20, 12]] });
       const description = `${row.label ? `${row.label}: ` : ""}${format(row.x)} / ${format(row.y)}${row.group ? ` (${row.group})` : ""}${row.size !== null ? `, ${format(row.size)}` : ""}`;
       return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${colors[groups.indexOf(row.group) % colors.length]}" opacity="0.78"><title>${esc(description)}</title></circle>`;
@@ -3599,8 +3637,8 @@
     return `<svg viewBox="0 0 ${width} ${height}" role="img">
       ${xTicks}${yTicks}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       <line x1="${plot.x}" y1="${plot.y}" x2="${plot.x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
-      ${xAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 42}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
-      ${yAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>` : ""}
+      ${xAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 42 + axisGap("x")}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
+      ${yAxisTitle ? `<text x="${18 - Math.min(0, axisGap("y"))}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${18 - Math.min(0, axisGap("y"))} ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>` : ""}
       ${trends}${points}${labelLayer(labels, plot, fg)}${showLegend ? legend(groups, colors, width, height, fg) : ""}
     </svg>`;
   }
@@ -3673,10 +3711,11 @@
     const { xValues, groups, matrix } = state.chart.seriesLayout === "wide" ? groupedData() : logSeriesData();
     const xAxisValues = heatmapAxisValues(xValues), yAxisValues = heatmapAxisValues(groups);
     const width = Number(state.style.width) || 860, height = Number(state.style.height) || 440;
-    const pad = 80, top = 20, xAxisTitle = axisTitle("x");
+    const top = 20, xAxisTitle = axisTitle("x");
     const yAxisTitle = state.chart.yAxisLabelMode === "column" && state.chart.seriesLayout === "long" ? state.chart.group || "" : axisTitle("y");
+    const pad = 80 + (yAxisTitle ? Math.max(0, axisGap("y")) : 0);
     const custom = state.chart.heatmapPalette !== "theme", showLegend = custom && state.chart.heatmapShowLegend;
-    const plotHeight = Math.max(40, height - top - 32 - (xAxisTitle ? 24 : 0) - (showLegend ? 48 : 0));
+    const plotHeight = Math.max(40, height - top - 32 - (xAxisTitle ? 24 + Math.max(0, axisGap("x")) : 0) - (showLegend ? 48 : 0));
     const cellW = (width - pad - 20) / Math.max(1, xValues.length), cellH = plotHeight / Math.max(1, groups.length);
     const max = Math.max(1, ...matrix.flat().filter(Number.isFinite).map(Math.abs));
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor, cells = [], labels = [];
@@ -3692,7 +3731,7 @@
     const xStride = Math.max(1, Math.ceil(42 / cellW)), yStride = Math.max(1, Math.ceil(15 / cellH));
     const xLabels = xAxisValues.map((value, i) => i % xStride ? "" : `<text x="${pad + i * cellW + cellW / 2}" y="${top + plotHeight + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, Math.max(4, Math.floor(cellW * xStride / 7))))}</text>`).join("");
     const yLabels = yAxisValues.map((value, i) => i % yStride ? "" : `<text x="${pad - 8}" y="${top + i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, 10))}</text>`).join("");
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${cells.join("")}${labels.join("")}${xLabels}${yLabels}${xAxisTitle ? `<text x="${pad + (width - pad - 20) / 2}" y="${top + plotHeight + 38}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="18" y="${top + plotHeight / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${top + plotHeight / 2})">${esc(yAxisTitle)}</text>` : ""}${showLegend ? heatmapLegend(width, height, fg) : ""}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${cells.join("")}${labels.join("")}${xLabels}${yLabels}${xAxisTitle ? `<text x="${pad + (width - pad - 20) / 2}" y="${top + plotHeight + 38 + axisGap("x")}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="${18 - Math.min(0, axisGap("y"))}" y="${top + plotHeight / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${18 - Math.min(0, axisGap("y"))} ${top + plotHeight / 2})">${esc(yAxisTitle)}</text>` : ""}${showLegend ? heatmapLegend(width, height, fg) : ""}</svg>`;
   }
 
   function renderMap() {
