@@ -1,5 +1,5 @@
 :root {
-  --bg: #fafafa;
+  --bg: #ffffff;
   --panel: #ffffff;
   --ink: #151515;
   --muted: #666b73;
@@ -344,7 +344,7 @@ label {
 
 .sidebar {
   border-right: 1px solid var(--line);
-  background: #fdfdfd;
+  background: #ffffff;
   padding: 18px;
   min-height: 0;
   height: 100%;
