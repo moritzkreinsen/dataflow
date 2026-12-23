@@ -2272,7 +2272,10 @@
   }
 
   function renderChart() {
-    return addChartAnnotations(renderChartContent());
+    const markup = addChartAnnotations(renderChartContent());
+    const extra = Number(markup.match(/data-legend-extra="([\d.]+)"/)?.[1]) || 0;
+    if (!extra) return markup;
+    return markup.replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (_, width, height) => `viewBox="0 0 ${width} ${Number(height) + extra}"`);
   }
 
   function addChartAnnotations(markup) {
@@ -3049,22 +3052,47 @@
     return { x, y, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13], [12, 0], [-12, 0]] };
   }
 
-  function legend(groups, colors, width, height, fg) {
-    if (!state.chart.showLegend || groups.length < 2) return "";
-    let x = 0;
-    let y = 0;
-    const items = groups.map((group, index) => {
-      const text = shorten(group, 16);
-      const itemWidth = Math.min(150, 24 + text.length * 7);
-      if (x && x + itemWidth > width - 44) {
-        x = 0;
-        y -= 18;
+  function legend(groups, colors, width, height, fg, force = false) {
+    if ((!force && !state.chart.showLegend) || groups.length < (force ? 1 : 2)) return "";
+    const available = Math.max(32, width - 44);
+    const maxChars = Math.max(1, Math.floor((available - 24) / 13));
+    const entries = groups.map((group, index) => {
+      const words = String(group).split(/\s+/u).filter(Boolean);
+      const lines = [];
+      let line = "";
+      for (const word of words) {
+        const parts = Array.from(word);
+        while (parts.length) {
+          const room = maxChars - Array.from(line).length - (line ? 1 : 0);
+          if (room < 1 || (line && parts.length > room)) { lines.push(line); line = ""; continue; }
+          const part = parts.splice(0, room).join("");
+          line += (line ? " " : "") + part;
+          if (parts.length) { lines.push(line); line = ""; }
+        }
       }
-      const item = `<rect x="${x}" y="${y - 10}" width="11" height="11" fill="${colors[index % colors.length]}" rx="2"/><text x="${x + 17}" y="${y}" font-size="12" fill="${fg}" opacity="0.72">${esc(text)}</text>`;
-      x += itemWidth;
-      return item;
+      if (line || !lines.length) lines.push(line);
+      return { index, lines, width: Math.min(available, 24 + Math.max(...lines.map((text) => Array.from(text).length)) * 13) };
+    });
+    const rows = [];
+    let row = { entries: [], width: 0, height: 18 };
+    entries.forEach((entry) => {
+      if (row.entries.length && row.width + entry.width > available) { rows.push(row); row = { entries: [], width: 0, height: 18 }; }
+      entry.x = row.width;
+      row.entries.push(entry);
+      row.width += entry.width;
+      row.height = Math.max(row.height, entry.lines.length * 16 + 2);
+    });
+    rows.push(row);
+    let y = 0, lastBaseline = 0;
+    const items = rows.map((current) => {
+      const content = current.entries.map((entry) => {
+        lastBaseline = Math.max(lastBaseline, y + (entry.lines.length - 1) * 16);
+        return `<rect x="${entry.x}" y="${y - 10}" width="11" height="11" fill="${colors[entry.index % colors.length]}" rx="2"/>${entry.lines.map((line, index) => `<text x="${entry.x + 17}" y="${y + index * 16}" font-size="12" fill="${fg}" opacity="0.72">${esc(line)}</text>`).join("")}`;
+      }).join("");
+      y += current.height;
+      return content;
     }).join("");
-    return `<g transform="translate(22 ${height - 22})">${items}</g>`;
+    return `<g data-legend-extra="${lastBaseline}" transform="translate(22 ${height - 22})">${items}</g>`;
   }
 
   function renderPie() {
@@ -3072,7 +3100,7 @@
     const width = Number(state.style.width) || 860;
     const height = Number(state.style.height) || 440;
     const radius = Math.min(width, height) * 0.32;
-    const cx = width * 0.38;
+    const cx = width * 0.5;
     const cy = height * 0.5;
     const total = data.reduce((sum, d) => sum + Math.max(0, d.value), 0) || 1;
     const colors = chartColors();
@@ -3085,7 +3113,7 @@
       angle = next;
       return `<path d="${path}" fill="${colors[index % colors.length]}"><title>${esc(d.x)}: ${format(d.value)}</title></path>`;
     }).join("");
-    const labels = data.map((d, index) => `<rect x="${width * 0.68}" y="${height * 0.2 + index * 24}" width="12" height="12" rx="2" fill="${colors[index % colors.length]}"/><text x="${width * 0.68 + 18}" y="${height * 0.2 + index * 24 + 11}" font-size="13" fill="${fg}">${esc(shorten(d.x, 22))} ${format(d.value)}</text>`).join("");
+    const labels = legend(data.map((d) => `${d.x} ${format(d.value)}`), colors, width, height, fg, true);
     return `<svg viewBox="0 0 ${width} ${height}" role="img">${slices}${labels}</svg>`;
   }
 
@@ -4175,7 +4203,10 @@
     const scale = Number.isFinite(scaleValue) ? Math.max(1, Math.min(4, scaleValue)) : 1;
     const originalWidth = Number(state.style.width) || 860;
     const chartWidth = Math.max(1, originalWidth - 64);
-    const naturalHeight = state.chart.type === "splitBars" ? splitChartHeight(splitData().xValues.length) : Number(state.style.height) || 440;
+    const chart = document.querySelector(".chart-host svg");
+    const viewBox = chart && chart.getAttribute && chart.getAttribute("viewBox");
+    const viewBoxParts = viewBox && viewBox.trim().split(/\s+/).map(Number);
+    const naturalHeight = viewBoxParts && viewBoxParts.length === 4 && viewBoxParts[3] > 0 ? viewBoxParts[3] : state.chart.type === "splitBars" ? splitChartHeight(splitData().xValues.length) : Number(state.style.height) || 440;
     const chartHeight = naturalHeight * chartWidth / originalWidth;
     const width = chartWidth + margin * 2;
     const titleSize = Number(state.style.titleSize) || 28;
