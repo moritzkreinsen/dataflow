@@ -3898,7 +3898,7 @@
     return ((90 - lat) / 180) * height;
   }
 
-  function renderTableViz() {
+  function renderTableViz(exportAll = false) {
     const limit = Number(state.chart.tableLimit) || 100;
     const allRows = tableRows().slice(0, limit);
     const query = String(state.chart.tableSearch || "").trim().toLocaleLowerCase(language());
@@ -3906,7 +3906,7 @@
     const pageSize = Math.max(1, Number(state.chart.tablePageSize) || 10);
     const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
     const page = Math.min(Math.max(1, Number(state.chart.tablePage) || 1), pages);
-    const visibleRows = state.chart.tablePagination ? filtered.slice((page - 1) * pageSize, page * pageSize) : filtered;
+    const visibleRows = state.chart.tablePagination && !exportAll ? filtered.slice((page - 1) * pageSize, page * pageSize) : filtered;
     const search = state.chart.tableSearchable ? `<label class="table-search"><span class="visually-hidden">${esc(t("searchTable"))}</span><input data-table-search type="search" value="${esc(state.chart.tableSearch || "")}" placeholder="${esc(t("searchTable"))}"></label>` : "";
     const pager = state.chart.tablePagination && filtered.length > pageSize ? `<nav class="table-pagination" aria-label="${esc(t("pagination"))}"><button data-table-page="${page - 1}"${page === 1 ? " disabled" : ""}>${esc(t("previous"))}</button><span>${esc(t("page", { page, pages }))}</span><button data-table-page="${page + 1}"${page === pages ? " disabled" : ""}>${esc(t("next"))}</button></nav>` : "";
     return `<div class="table-visualization-shell">${search}${renderDataTable(visibleRows, state.chart.tableColumns, true)}${pager}</div>`;
@@ -3970,6 +3970,7 @@
     if (!stage || !stage.querySelector(".chart-host") || stage.querySelector(".empty-state")) throw new Error(t("previewAfterUpload"));
     const settings = pngExportDimensions();
     const clone = stage.cloneNode(true);
+    if (state.chart.type === "table") clone.querySelector(".chart-host").innerHTML = renderTableViz(true);
     clone.querySelectorAll(".table-search, .table-pagination, .chart-tooltip").forEach((element) => element.remove());
     clone.querySelectorAll(".data-table-wrap, .chart-host").forEach((element) => { element.style.maxHeight = "none"; element.style.overflow = "visible"; });
     clone.querySelectorAll(".data-table.sticky-first").forEach((element) => element.classList.remove("sticky-first"));

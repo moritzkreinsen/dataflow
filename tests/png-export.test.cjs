@@ -59,6 +59,7 @@ async function testHtmlExport() {
   const sticky = { classList: { remove(value) { this.removed = value; } } };
   const clone = {
     style: {}, clientWidth: 860, scrollWidth: 860, offsetWidth: 860,
+    querySelector: () => ({}),
     querySelectorAll: (selector) => ({
       ".data-table-wrap, .chart-host": [table],
       ".data-table.sticky-first": [sticky],
