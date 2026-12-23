@@ -81,6 +81,8 @@
   Object.assign(translations.en, { downloadTikz: "Download TikZ", copyTikz: "Copy TikZ", tikzCaption: "Include placeholder caption and label", tikzHint: "Requires the LaTeX packages tikz and graphicx. Unsupported characters are shown as Unicode codes. External images require CORS permission and are simplified.", tikzError: "TikZ export failed: " });
   Object.assign(translations.de, { pngSettings: "Exporteinstellungen", exportMargin: "Rand (px)", exportScale: "Skalierungsfaktor", exportSize: "PNG-Ausgabegröße", downloadPdf: "PDF herunterladen", pdfHint: "PDF enthält die Visualisierung als hochauflösendes Bild. Der Skalierungsfaktor bestimmt die Bildauflösung." });
   Object.assign(translations.en, { pngSettings: "Export settings", exportMargin: "Margin (px)", exportScale: "Scale factor", exportSize: "PNG output size", downloadPdf: "Download PDF", pdfHint: "PDF contains the visualization as a high-resolution image. The scale factor controls image resolution." });
+  Object.assign(translations.de, { axisFontSize: "Schriftgröße Achsenbeschriftung", valueFontSize: "Schriftgröße Werte" });
+  Object.assign(translations.en, { axisFontSize: "Axis label font size", valueFontSize: "Value label font size" });
   Object.assign(translations.de, { htmlPngHint: "Die aktuelle gefilterte Tabellenseite wird vollständig exportiert. Externe Bilder benötigen eine CORS-Freigabe.", pngSizeAutomatic: "Wird beim Export ermittelt", pngExportError: "PNG-Export nicht möglich: " });
   Object.assign(translations.en, { htmlPngHint: "The current filtered table page is exported in full. External images require CORS permission.", pngSizeAutomatic: "Calculated during export", pngExportError: "PNG export failed: " });
   Object.assign(translations.de, { xScaleMode: "X-Achse", categoricalAxis: "Kategorien", dateAxis: "Datum (JJJJ-MM-TT)", invalidDateAxis: "Alle X-Werte müssen gültige ISO-Daten im Format JJJJ-MM-TT sein." });
@@ -482,6 +484,8 @@
       multipleScale: "shared",
       decimalPlaces: 2,
       fixedDecimals: false,
+      axisFontSize: 11,
+      valueFontSize: 11,
       heatmapPalette: "theme",
       heatmapInterpolation: "continuous",
       heatmapShowLegend: true,
@@ -1241,6 +1245,7 @@
 
   function renderVisualizeAppearance(type) {
     const controls = [];
+    if (!["table", "cards", "map", "pie", "seats"].includes(type)) controls.push(`<label>${esc(t("axisFontSize"))}<input type="number" min="8" max="24" data-bind="chart.axisFontSize" value="${esc(state.chart.axisFontSize)}"></label><label>${esc(t("valueFontSize"))}<input type="number" min="8" max="24" data-bind="chart.valueFontSize" value="${esc(state.chart.valueFontSize)}"></label>`);
     if (type === "area" && !state.chart.smallMultiples) controls.push(`<label>${esc(t("areaStackMode"))}<select data-bind="chart.areaStackMode">${option("overlay", t("areaOverlay"), state.chart.areaStackMode)}${option("stacked", t("areaStacked"), state.chart.areaStackMode)}${option("percent", t("areaPercent"), state.chart.areaStackMode)}</select></label>${state.chart.areaStackMode !== "overlay" ? `<p class="hint">${esc(t("areaStackHint"))}</p>` : ""}`);
     if (["bar", "barHorizontal", "line", "area", "pie"].includes(type)) {
       controls.push(toggle("chart.smallMultiples", t("multiples")));
@@ -2476,7 +2481,7 @@
       return min === max ? [min, max + 1] : [min, max];
     };
     const shared = axisRange(allValues);
-    const rowLabels = xValues.map((value, index) => `<text x="${labelWidth - 8}" y="${plotY + (index + 0.5) * rowHeight + 4}" text-anchor="end" font-size="11" fill="${fg}">${esc(shorten(value, Math.max(4, Math.floor((labelWidth - 16) / 6))))}<title>${esc(value)}</title></text>`).join("");
+    const rowLabels = xValues.map((value, index) => `<text x="${labelWidth - 8}" y="${plotY + (index + 0.5) * rowHeight + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(value, Math.max(4, Math.floor((labelWidth - 16) / 6))))}<title>${esc(value)}</title></text>`).join("");
     const panels = groups.map((group, gi) => {
       const x = labelWidth + gi * (panelWidth + gap), reversed = state.chart.splitMirror && groups.length === 2 && gi === 0;
       const [min, max] = state.chart.splitScale === "independent" ? axisRange(matrix[gi].filter(Number.isFinite)) : shared;
@@ -2749,7 +2754,7 @@
       const ratio = i / 4;
       const y = plot.y + plot.h * (1 - ratio);
       const value = 10 ** (logMin + (logMax - logMin) * ratio);
-      return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.62">${format(value)}</text>`;
+      return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${format(value)}</text>`;
     }).join("") : "";
     const transformed = matrix.map((row) => row.map((value) => value === null ? null : Math.log10(value) - logMin));
     const labels = [];
@@ -2782,7 +2787,7 @@
       const y = plot.y + plot.h - (plot.h * i / 4);
       out += `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>`;
       const value = max * i / 4;
-      out += `<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.62">${percent ? `${format(value)} %` : format(value)}</text>`;
+      out += `<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${percent ? `${format(value)} %` : format(value)}</text>`;
     }
     return out;
   }
@@ -2799,14 +2804,14 @@
   }
 
   function horizontalAxisTitles(plot, fg, xAxisTitle, yAxisTitle) {
-    const categoryTitle = xAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(xAxisTitle)}</text>` : "";
-    const valueTitle = yAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 44}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(yAxisTitle)}</text>` : "";
+    const categoryTitle = xAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(xAxisTitle)}</text>` : "";
+    const valueTitle = yAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 44}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(yAxisTitle)}</text>` : "";
     return categoryTitle + valueTitle;
   }
 
   function axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle) {
     const step = plot.w / Math.max(1, xValues.length);
-    const stride = Math.max(1, Math.ceil(xValues.length / Math.max(2, Math.floor(plot.w / 64))));
+    const stride = Math.max(1, Math.ceil(xValues.length / Math.max(2, Math.floor(plot.w / (64 * labelFontSize("axisFontSize") / 11)))));
     const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
     let previousTick = -Infinity;
     const categories = xValues.map((x, index) => {
@@ -2814,13 +2819,13 @@
       if (dated ? cx - previousTick < 72 : index % stride && index !== xValues.length - 1) return "";
       previousTick = cx;
       const rotate = step < 54 ? ` transform="rotate(-35 ${cx} ${plot.y + plot.h + 24})" text-anchor="end"` : " text-anchor=\"middle\"";
-      return `<text x="${cx}" y="${plot.y + plot.h + 24}"${rotate} font-size="11" fill="${muted}">${esc(dated ? x : shorten(x, step < 54 ? 16 : 12))}</text>`;
+      return `<text x="${cx}" y="${plot.y + plot.h + 24}"${rotate} font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(dated ? x : shorten(x, step < 54 ? 16 : 12))}</text>`;
     }).join("");
     const xTitle = xAxisTitle
-      ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 48}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>`
+      ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 48}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>`
       : "";
     const yTitle = yAxisTitle
-      ? `<text x="${plot.x - 42}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 ${plot.x - 42} ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>`
+      ? `<text x="${plot.x - 42}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${plot.x - 42} ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>`
       : "";
     return categories + `<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>` + xTitle + yTitle;
   }
@@ -2829,10 +2834,11 @@
     if (state.chart.labelDensity === "none") return "";
     const placed = [];
     const margin = 3;
+    const fontSize = labelFontSize("valueFontSize");
     return candidates.map((candidate) => {
       const text = String(candidate.text ?? "");
-      const width = Math.max(12, text.length * 6.1);
-      const height = 12;
+      const width = Math.max(12, text.length * fontSize * 0.56);
+      const height = fontSize * 1.1;
       const allOffsets = candidate.offsets || [[0, 0]];
       const offsets = state.chart.labelDensity === "all" ? allOffsets : [allOffsets[0]];
       for (const offset of offsets) {
@@ -2842,11 +2848,15 @@
         const collides = placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
         if (!collides) {
           placed.push(box);
-          return `<text x="${x}" y="${y}" text-anchor="middle" font-size="11" font-weight="650" fill="${fg}">${esc(text)}</text>`;
+          return `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="650" fill="${fg}">${esc(text)}</text>`;
         }
       }
       return "";
     }).join("");
+  }
+
+  function labelFontSize(key) {
+    return Math.max(8, Math.min(24, Number(state.chart[key]) || 11));
   }
 
   function verticalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent) {
@@ -2892,7 +2902,7 @@
       const groupHeight = Math.max(1, (step - 6) / (stacked ? 1 : Math.max(1, groups.length)));
       let positive = 0;
       let negative = 0;
-      const categoryLabel = `<text x="${plot.x - 8}" y="${plot.y + index * step + step / 2 + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.72">${esc(shorten(category, 14))}</text>`;
+      const categoryLabel = `<text x="${plot.x - 8}" y="${plot.y + index * step + step / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.72">${esc(shorten(category, 14))}</text>`;
       return categoryLabel + groups.map((group, gi) => {
         const value = matrix[gi][index];
         if (value === null) return "";
@@ -3242,7 +3252,7 @@
       const y = plot.y + plot.h - plot.h * ratio;
       const primaryValue = minPrimary + (maxPrimary - minPrimary) * ratio;
       const secondaryValue = minSecondary + (maxSecondary - minSecondary) * ratio;
-      return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${muted}">${formatDual(primaryValue, 0)}</text><text x="${plot.x + plot.w + 8}" y="${y + 4}" font-size="11" fill="${muted}">${formatDual(secondaryValue, 1)}</text>`;
+      return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${formatDual(primaryValue, 0)}</text><text x="${plot.x + plot.w + 8}" y="${y + 4}" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${formatDual(secondaryValue, 1)}</text>`;
     }).join("") : "";
     const labels = [];
     const barSeries = seriesConfig.filter((entry) => entry.type === "bar");
@@ -3271,18 +3281,18 @@
       const markers = points.map((point) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="4" fill="${color}"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], axis)}</title></circle>` : "").join("");
       return area + line + markers;
     });
-    const categoryLabels = primary.map((row, index) => `<text x="${plot.x + index * step + step / 2}" y="${plot.y + plot.h + 21}" text-anchor="middle" font-size="11" fill="${muted}">${esc(shorten(row.x, 12))}</text>`).join("");
+    const categoryLabels = primary.map((row, index) => `<text x="${plot.x + index * step + step / 2}" y="${plot.y + plot.h + 21}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(row.x, 12))}</text>`).join("");
     const xAxis = `<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>`;
-    const xLabel = xTitle ? `<text x="${plot.x + plot.w / 2}" y="${height - 8}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xTitle)}</text>` : "";
-    const leftLabel = yTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
-    const rightLabel = y2Title ? `<text x="${width - 16}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(90 ${width - 16} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
+    const xLabel = xTitle ? `<text x="${plot.x + plot.w / 2}" y="${height - 8}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xTitle)}</text>` : "";
+    const leftLabel = yTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
+    const rightLabel = y2Title ? `<text x="${width - 16}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(90 ${width - 16} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg)}</svg>`;
   }
 
   function dualLine(points, color, fg, label, showValues) {
     if (!points.length) return "";
     const d = points.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ");
-    const labels = showValues ? points.map((point, index) => `<text x="${point[0]}" y="${Math.max(12, point[1] - 9 - (index % 2) * 12)}" text-anchor="middle" font-size="11" font-weight="650" fill="${fg}">${format(point[2])}</text>`).join("") : "";
+    const labels = showValues ? points.map((point, index) => `<text x="${point[0]}" y="${Math.max(12, point[1] - 9 - (index % 2) * 12)}" text-anchor="middle" font-size="${labelFontSize("valueFontSize")}" font-weight="650" fill="${fg}">${format(point[2])}</text>`).join("") : "";
     return `<path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${points.map((point) => `<circle cx="${point[0]}" cy="${point[1]}" r="4" fill="${color}"><title>${esc(label)}: ${format(point[2])}</title></circle>`).join("")}${labels}`;
   }
 
@@ -3326,7 +3336,7 @@
       if (state.chart.showLabels) labels.push({ x: x + 18, y: y + 4, text: format(row.value), offsets: [[0, 0], [0, -13], [0, 13], [14, 0]] });
       return `<circle cx="${x}" cy="${y}" r="6" fill="${colors[groupIndex % colors.length]}"><title>${esc(row.x)} / ${esc(row.group)}: ${format(row.value)}</title></circle>`;
     }).join("");
-    const categoryLabels = categories.map((category, index) => `<text x="${plot.x - 10}" y="${plot.y + yStep * index + yStep / 2 + 4}" text-anchor="end" font-size="11" fill="${muted}">${esc(shorten(category, 18))}</text>`).join("");
+    const categoryLabels = categories.map((category, index) => `<text x="${plot.x - 10}" y="${plot.y + yStep * index + yStep / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(category, 18))}</text>`).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
       ${grid}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       ${categoryLabels}${points}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg)}
@@ -3389,7 +3399,7 @@
         const display = state.chart.comparisonLabels === "difference" ? format(diff) : state.chart.comparisonLabels === "percent" ? (row.start === 0 ? "–" : `${format(diff / Math.abs(row.start) * 100)} %`) : `${format(row.start)} / ${format(row.end)}`;
         labels.push({ x: (start + end) / 2, y: cy - 10, text: display, offsets: [[0, 0], [0, -13], [0, 13]] });
       }
-      return `<g><title>${esc(row.name)}: ${esc(state.chart.y)} ${format(row.start)}; ${esc(state.chart.y2)} ${format(row.end)}</title><text x="${plot.x - 10}" y="${cy + 4}" text-anchor="end" font-size="11" fill="${fg}">${esc(shorten(row.name, 20))}</text>${mark}</g>`;
+      return `<g><title>${esc(row.name)}: ${esc(state.chart.y)} ${format(row.start)}; ${esc(state.chart.y2)} ${format(row.end)}</title><text x="${plot.x - 10}" y="${cy + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(row.name, 20))}</text>${mark}</g>`;
     }).join("");
     const xTitle = axisTitle("x");
     const yTitle = axisTitle("y");
@@ -3429,7 +3439,7 @@
       const labelY = step.value >= 0 ? y - 5 : y + h + 13;
       if (state.chart.showLabels) labels.push({ x: x + barWidth / 2, y: Math.max(plot.y + 11, Math.min(plot.y + plot.h - 3, labelY)), text: format(step.total ? step.end : step.value), offsets: [[0, 0], [0, -13], [0, 13]] });
       const connector = !step.total && index < steps.length - 1 ? `<line x1="${x + barWidth}" y1="${endY}" x2="${plot.x + (index + 1) * stepWidth + (stepWidth - barWidth) / 2}" y2="${endY}" stroke="${muted}" stroke-dasharray="3 3" opacity="0.65"/>` : "";
-      return `${connector}<rect x="${x}" y="${y}" width="${barWidth}" height="${h}" rx="${state.style.rounded}" fill="${fill}"><title>${esc(step.x)}: ${format(step.total ? step.end : step.value)}</title></rect><text x="${x + barWidth / 2}" y="${plot.y + plot.h + 20}" text-anchor="middle" font-size="11" fill="${muted}">${esc(shorten(step.x, 12))}</text>`;
+      return `${connector}<rect x="${x}" y="${y}" width="${barWidth}" height="${h}" rx="${state.style.rounded}" fill="${fill}"><title>${esc(step.x)}: ${format(step.total ? step.end : step.value)}</title></rect><text x="${x + barWidth / 2}" y="${plot.y + plot.h + 20}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(step.x, 12))}</text>`;
     }).join("");
     const zeroY = plot.y + plot.h - scaleRange(0, min, max, plot.h);
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
@@ -3451,10 +3461,10 @@
       const tick = percent ? `${percentFormat.format(value)} %` : format(value);
       if (direction === "x") {
         const x = plot.x + scaleRange(value, min, max, plot.w);
-        out += `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/><text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="11" fill="${fg}" opacity="0.62">${tick}</text>`;
+        out += `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/><text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
       } else {
         const y = plot.y + plot.h - scaleRange(value, min, max, plot.h);
-        out += `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.62">${tick}</text>`;
+        out += `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
       }
     }
     return out;
@@ -3580,17 +3590,17 @@
     }).join("");
     const xTicks = scatterTicks(minX, maxX, logX).map(({ ratio, value }) => {
       const x = plot.x + ratio * plot.w;
-      return `${state.chart.showGrid ? `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="11" fill="${fg}">${esc(scatterTick(value))}</text>`;
+      return `${state.chart.showGrid ? `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(scatterTick(value))}</text>`;
     }).join("");
     const yTicks = scatterTicks(minY, maxY, logY).map(({ ratio, value }) => {
       const y = plot.y + plot.h * (1 - ratio);
-      return `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${fg}">${esc(scatterTick(value))}</text>`;
+      return `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(scatterTick(value))}</text>`;
     }).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img">
       ${xTicks}${yTicks}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       <line x1="${plot.x}" y1="${plot.y}" x2="${plot.x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
-      ${xAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 42}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
-      ${yAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>` : ""}
+      ${xAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 42}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
+      ${yAxisTitle ? `<text x="18" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>` : ""}
       ${trends}${points}${labelLayer(labels, plot, fg)}${showLegend ? legend(groups, colors, width, height, fg) : ""}
     </svg>`;
   }
@@ -3676,13 +3686,13 @@
       const color = custom ? heatmapColor(value) : chartColors()[0];
       const opacity = custom ? 1 : 0.12 + Math.abs(value) / max * 0.78;
       const text = format(value);
-      if (state.chart.showLabels && text.length * 6.1 + 6 <= w && h >= 18) labels.push(labelLayer([{ x: x + w / 2, y: y + h / 2 + 4, text }], { x, y, w, h }, custom ? heatmapTextColor(color) : fg));
+      if (state.chart.showLabels && text.length * labelFontSize("valueFontSize") * 0.56 + 6 <= w && h >= labelFontSize("valueFontSize") + 7) labels.push(labelLayer([{ x: x + w / 2, y: y + h / 2 + 4, text }], { x, y, w, h }, custom ? heatmapTextColor(color) : fg));
       cells.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${color}" opacity="${opacity}"><title>${esc(yAxisValues[gi])} / ${esc(xAxisValues[xi])}: ${esc(text)}</title></rect>`);
     }));
     const xStride = Math.max(1, Math.ceil(42 / cellW)), yStride = Math.max(1, Math.ceil(15 / cellH));
-    const xLabels = xAxisValues.map((value, i) => i % xStride ? "" : `<text x="${pad + i * cellW + cellW / 2}" y="${top + plotHeight + 18}" text-anchor="middle" font-size="11" fill="${fg}" opacity="0.68">${esc(shorten(value, Math.max(4, Math.floor(cellW * xStride / 7))))}</text>`).join("");
-    const yLabels = yAxisValues.map((value, i) => i % yStride ? "" : `<text x="${pad - 8}" y="${top + i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="11" fill="${fg}" opacity="0.68">${esc(shorten(value, 10))}</text>`).join("");
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${cells.join("")}${labels.join("")}${xLabels}${yLabels}${xAxisTitle ? `<text x="${pad + (width - pad - 20) / 2}" y="${top + plotHeight + 38}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="18" y="${top + plotHeight / 2}" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${top + plotHeight / 2})">${esc(yAxisTitle)}</text>` : ""}${showLegend ? heatmapLegend(width, height, fg) : ""}</svg>`;
+    const xLabels = xAxisValues.map((value, i) => i % xStride ? "" : `<text x="${pad + i * cellW + cellW / 2}" y="${top + plotHeight + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, Math.max(4, Math.floor(cellW * xStride / 7))))}</text>`).join("");
+    const yLabels = yAxisValues.map((value, i) => i % yStride ? "" : `<text x="${pad - 8}" y="${top + i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, 10))}</text>`).join("");
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${cells.join("")}${labels.join("")}${xLabels}${yLabels}${xAxisTitle ? `<text x="${pad + (width - pad - 20) / 2}" y="${top + plotHeight + 38}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="18" y="${top + plotHeight / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 18 ${top + plotHeight / 2})">${esc(yAxisTitle)}</text>` : ""}${showLegend ? heatmapLegend(width, height, fg) : ""}</svg>`;
   }
 
   function renderMap() {

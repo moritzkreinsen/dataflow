@@ -58,6 +58,13 @@ for (const type of ["interval", "arrow", "bullet", "bar", "barHorizontal", "line
   assert.match(svg, /<svg/);
   assert.doesNotMatch(svg, /(?:NaN|Infinity|undefined)/, `${type} contains invalid geometry`);
 }
+state.chart.type = "bar";
+state.chart.axisFontSize = 17;
+state.chart.valueFontSize = 19;
+assert.match(renderChart(), /font-size="17"/);
+assert.match(renderChart(), /font-size="19"/);
+state.chart.axisFontSize = 11;
+state.chart.valueFontSize = 11;
 state.chart.type = "barHorizontal";
 state.chart.stackedPercent = true;
 assert.match(renderChart(), /%/);
