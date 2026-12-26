@@ -943,6 +943,22 @@ label {
   flex-wrap: wrap;
 }
 
+.duplicate-project {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.duplicate-button {
+  color: #983b3b;
+  background: #fff4f3;
+  border-color: #e8c5c2;
+  font-size: 12px;
+}
+
+.duplicate-button:hover {
+  background: #fbe9e7;
+}
+
 .empty-state {
   border: 1px dashed var(--line-strong);
   padding: 32px;
