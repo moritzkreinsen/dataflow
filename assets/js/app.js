@@ -2763,7 +2763,7 @@
       ${grid}${zeroLine}
       ${horizontal ? horizontalAxisTitles(plot, fg, xAxisTitle, yAxisTitle) : axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle)}
       ${body}
-      ${hasBackground ? legend([state.chart.y, state.chart.backgroundColumn], colors, width, height, fg) : legend(groups, colors, width, height, fg)}
+      ${hasBackground ? legend([state.chart.y, state.chart.backgroundColumn], colors, width, height, fg, false, legendAxisStart(plot, leftTitle, horizontal ? xValues.map((value) => shorten(value, 14)) : [format(min), format(max)], horizontal)) : legend(groups, colors, width, height, fg, false, legendAxisStart(plot, leftTitle, horizontal ? xValues.map((value) => shorten(value, 14)) : [format(min), format(max)], horizontal))}
     </svg>`;
   }
 
@@ -2852,7 +2852,7 @@
       const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length], true) : "";
       return `${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>${markers}`;
     }).join("");
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg)}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg, false, legendAxisStart(plot, yTitle, [format(min), format(max)]))}</svg>`;
   }
 
   function configuredAxisRange(min, max, key = "axis") {
@@ -3117,26 +3117,46 @@
     return { x, y, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13], [12, 0], [-12, 0]] };
   }
 
-  function legend(groups, colors, width, height, fg, force = false) {
+  let legendMeasureContext;
+  function legendTextWidth(text, size = 12) {
+    if (legendMeasureContext === undefined) {
+      try { legendMeasureContext = document.createElement("canvas").getContext("2d"); } catch { legendMeasureContext = null; }
+    }
+    if (legendMeasureContext && typeof legendMeasureContext.measureText === "function") {
+      legendMeasureContext.font = `${size}px ${fontStack()}`;
+      return legendMeasureContext.measureText(String(text)).width;
+    }
+    return Array.from(String(text)).length * size * 0.6;
+  }
+
+  function legendAxisStart(plot, title, labels, horizontal = false) {
+    const size = labelFontSize("axisFontSize");
+    const titleX = horizontal ? 18 - Math.min(0, axisGap("y")) : plot.x - 42 - axisGap("y");
+    const x = title ? titleX - size / 2 : plot.x - 8 - Math.max(0, ...labels.map((label) => legendTextWidth(label, size)));
+    return Math.max(4, x);
+  }
+
+  function legend(groups, colors, width, height, fg, force = false, start = 22) {
     if ((!force && !state.chart.showLegend) || groups.length < (force ? 1 : 2)) return "";
-    const available = Math.max(32, width - 44);
-    const maxChars = Math.max(1, Math.floor((available - 24) / 13));
+    const available = Math.max(32, width - start - 22);
+    const maxTextWidth = Math.max(1, available - 37);
     const entries = groups.map((group, index) => {
       const words = String(group).split(/\s+/u).filter(Boolean);
       const lines = [];
       let line = "";
       for (const word of words) {
         const parts = Array.from(word);
+        if (line && legendTextWidth(`${line} ${word}`) > maxTextWidth) { lines.push(line); line = ""; }
         while (parts.length) {
-          const room = maxChars - Array.from(line).length - (line ? 1 : 0);
-          if (room < 1 || (line && parts.length > room)) { lines.push(line); line = ""; continue; }
-          const part = parts.splice(0, room).join("");
-          line += (line ? " " : "") + part;
-          if (parts.length) { lines.push(line); line = ""; }
+          const separator = line ? " " : "";
+          if (legendTextWidth(line + separator + parts.join("")) <= maxTextWidth) { line += separator + parts.join(""); break; }
+          let part = "";
+          while (parts.length && (!part || legendTextWidth(part + parts[0]) <= maxTextWidth)) part += parts.shift();
+          lines.push(part);
         }
       }
       if (line || !lines.length) lines.push(line);
-      return { index, lines, width: Math.min(available, 24 + Math.max(...lines.map((text) => Array.from(text).length)) * 13) };
+      return { index, lines, width: Math.min(available, 37 + Math.max(...lines.map((text) => legendTextWidth(text)))) };
     });
     const rows = [];
     let row = { entries: [], width: 0, height: 18 };
@@ -3157,7 +3177,7 @@
       y += current.height;
       return content;
     }).join("");
-    return `<g data-legend-extra="${lastBaseline}" transform="translate(22 ${height - 22})">${items}</g>`;
+    return `<g data-legend-extra="${lastBaseline}" transform="translate(${start} ${height - 22})">${items}</g>`;
   }
 
   function renderPie() {
@@ -3427,7 +3447,7 @@
     const leftLabel = yTitle ? `<text x="${leftX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${leftX} ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
     const rightX = width - 16 + Math.min(0, axisGap("y2"));
     const rightLabel = y2Title ? `<text x="${rightX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(90 ${rightX} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg)}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg, false, yTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [formatDual(minPrimary, 0), formatDual(maxPrimary, 0)]))}</svg>`;
   }
 
   function dualLine(points, color, fg, label, showValues) {
@@ -3482,7 +3502,7 @@
     const categoryLabels = categories.map((category, index) => `<text x="${plot.x - 10}" y="${plot.y + yStep * index + yStep / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(category, 18))}</text>`).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
       ${grid}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
-      ${categoryLabels}${points}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg)}
+      ${categoryLabels}${points}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg, false, legendAxisStart(plot, "", categories.map((value) => shorten(value, 18))))}
     </svg>`;
   }
 
@@ -3752,7 +3772,7 @@
       <line x1="${plot.x}" y1="${plot.y}" x2="${plot.x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       ${xAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 42 + axisGap("x")}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
       ${yAxisTitle ? `<text x="${18 - Math.min(0, axisGap("y"))}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${18 - Math.min(0, axisGap("y"))} ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>` : ""}
-      ${trends}${points}${labelLayer(labels, plot, fg)}${showLegend ? legend(groups, colors, width, height, fg) : ""}
+      ${trends}${points}${labelLayer(labels, plot, fg)}${showLegend ? legend(groups, colors, width, height, fg, false, yAxisTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [scatterTick(minY), scatterTick(maxY)])) : ""}
     </svg>`;
   }
 
