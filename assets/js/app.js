@@ -87,6 +87,8 @@
   Object.assign(translations.en, { lineWidth: "Line width (px)", markerSize: "Marker size (base radius, px)", xTitleGap: "Bottom axis title spacing (px)", yTitleGap: "Left axis title spacing (px)" });
   Object.assign(translations.de, { y2TitleGap: "Abstand rechter Achsentitel (px)" });
   Object.assign(translations.en, { y2TitleGap: "Right axis title spacing (px)" });
+  Object.assign(translations.de, { duplicateProject: "Projekt duplizieren", duplicateFailed: "Projekt konnte nicht dupliziert werden: ", duplicatePopup: "Bitte erlaube ein neues Browser-Tab, um das Projekt zu duplizieren." });
+  Object.assign(translations.en, { duplicateProject: "Duplicate project", duplicateFailed: "Could not duplicate project: ", duplicatePopup: "Please allow a new browser tab to duplicate the project." });
   Object.assign(translations.de, { gridHorizontal: "Horizontale Gitternetzlinien", gridVertical: "Vertikale Gitternetzlinien" });
   Object.assign(translations.en, { gridHorizontal: "Horizontal grid lines", gridVertical: "Vertical grid lines" });
   Object.assign(translations.de, { axisSettings: "Achsenskalierung", valueAxisSettings: "Wertachse", leftAxisSettings: "Linke Wertachse", rightAxisSettings: "Rechte Wertachse", tickValues: "Eigene Achsenmarkierungen", tickHint: "Leer: automatisch. Werte durch Semikolon trennen, z. B. 0; 0,25; 0,5.", invalidTicks: "Achsenmarkierungen müssen gültig, aufsteigend und innerhalb des Achsenbereichs sein.", dateAxisSettings: "Datumsachse", dateTickHint: "Leer: automatisch. ISO-Daten durch Semikolon trennen, z. B. 2020-01-01; 2021-01-01." });
@@ -841,13 +843,13 @@
     );
   }
 
-  async function encryptRows(password) {
+  async function encryptRows(password, data = state.data) {
     if (!cryptoAvailable()) throw new Error(t("cryptoUnavailable"));
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const iterations = 210000;
     const key = await deriveEncryptionKey(password, salt, iterations);
-    const encoded = new TextEncoder().encode(JSON.stringify(state.data));
+    const encoded = new TextEncoder().encode(JSON.stringify(data));
     const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoded));
     return {
       encrypted: true,
@@ -1427,6 +1429,7 @@
         <h2 class="panel-title">${esc(t("privacy"))}</h2>
         <p class="hint">${esc(t("privacyHint", { domain: currentDomain() }))}</p>
       </div>
+      <div class="duplicate-project"><button type="button" class="duplicate-button" data-duplicate-project>${esc(t("duplicateProject"))}</button></div>
     `;
   }
 
@@ -1889,6 +1892,8 @@
 
     const saveNow = document.querySelector("[data-save-now]");
     if (saveNow) saveNow.addEventListener("click", () => saveProject(true));
+    const duplicateButton = document.querySelector("[data-duplicate-project]");
+    if (duplicateButton) duplicateButton.addEventListener("click", duplicateProject);
 
     const homeButton = document.querySelector("[data-go-home]");
     if (homeButton) {
@@ -2036,6 +2041,30 @@
   function queueSave() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => saveProject(false), 650);
+  }
+
+  async function duplicateProject() {
+    const target = window.open("about:blank", "_blank");
+    if (!target) { window.alert(t("duplicatePopup")); return; }
+    target.opener = null;
+    try {
+      const project = clone(state);
+      if (project.security.encrypted) {
+        if (sessionPassword) project.security = await encryptRows(sessionPassword, project.data);
+        project.data = { rows: [], columns: [] };
+      }
+      const response = await fetch(apiUrl("?action=create"), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(project)
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok || !/^[A-Za-z0-9_-]+$/.test(payload.token || "")) throw new Error(payload.error || "Create failed");
+      const url = new URL(appBase, location.href);
+      url.searchParams.set("p", payload.token);
+      target.location.href = url.href;
+    } catch (error) {
+      target.close();
+      window.alert(t("duplicateFailed") + error.message);
+    }
   }
 
   async function saveProject() {
