@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}), querySelector: () => null }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -500,4 +500,10 @@ assert.match(renderChart(), /2022-06-01/);
 assert.match(renderChart(), />3<\/text>/);
 state.chart.dateXTicks = "2022-01-01; 2020-01-01";
 assert.match(renderChart(), /class="empty-state"/);
+state.chart.showLegend = true;
+const legendSpacing = context.chartTest.legend(["Longer label", "Next label"], ["red", "blue"], 860, 440, "black", false, 70);
+assert.match(legendSpacing, /translate\(70 418\)/);
+const legendRects = Array.from(legendSpacing.matchAll(/<rect x="([\d.]+)"/g), (match) => Number(match[1]));
+assert.ok(Math.abs(legendRects[1] - (17 + "Longer label".length * 7.2 + 20)) < 0.001);
+assert.ok(context.chartTest.legendAxisStart({ x: 100 }, "", ["1234"]) > 22);
 console.log("Chart rendering regression tests passed.");
