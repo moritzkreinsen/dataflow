@@ -87,6 +87,10 @@
   Object.assign(translations.en, { lineWidth: "Line width (px)", markerSize: "Marker size (base radius, px)", xTitleGap: "Bottom axis title spacing (px)", yTitleGap: "Left axis title spacing (px)" });
   Object.assign(translations.de, { y2TitleGap: "Abstand rechter Achsentitel (px)" });
   Object.assign(translations.en, { y2TitleGap: "Right axis title spacing (px)" });
+  Object.assign(translations.de, { categoryAxis: "Kategorieachse", categoryXAxis: "Kategorien der X-Achse", categoryYAxis: "Kategorien der Y-Achse", categoryStart: "Erste Kategorie", categoryEnd: "Letzte Kategorie", categoryAutomatic: "Automatisch", categoryTickMode: "Kategorien beschriften", categoryTickAuto: "Automatisch", categoryTickCustom: "Eigene Auswahl", categoryRangeHint: "Der Bereich begrenzt nur die Darstellung; die gespeicherten Daten bleiben unverändert.", categoryRangeInvalid: "Der gewählte Kategorienbereich ist ungültig. Bitte Anfang und Ende erneut auswählen." });
+  Object.assign(translations.en, { categoryAxis: "Category axis", categoryXAxis: "X-axis categories", categoryYAxis: "Y-axis categories", categoryStart: "First category", categoryEnd: "Last category", categoryAutomatic: "Automatic", categoryTickMode: "Category labels", categoryTickAuto: "Automatic", categoryTickCustom: "Custom selection", categoryRangeHint: "The range affects only the visualization; stored data remains unchanged.", categoryRangeInvalid: "The selected category range is invalid. Please select the first and last categories again." });
+  Object.assign(translations.de, { categoryUnavailable: "Nicht verfügbar" });
+  Object.assign(translations.en, { categoryUnavailable: "Unavailable" });
   Object.assign(translations.de, { matrixHeatmap: "Matrix-Heatmap", matrixRow: "Zeilenlabel", matrixColumn: "Spaltenlabel", matrixColor: "Farbwert", matrixText: "Textbeschriftung", matrixMode: "Farbzuordnung", matrixNumeric: "Numerische Farbskala", matrixCategories: "Kategorien", matrixDirect: "Hex-Farbwerte", matrixLower: "Nur unteres Dreieck", matrixAngle: "Spaltenlabels drehen", matrixCellSize: "Zellgröße (px)", matrixColorAssignments: "Farben der Kategorien", matrixInvalid: "Bitte gültige Spalten für Zeilenlabel, Spaltenlabel und Farbwert auswählen.", matrixDuplicate: "Jede Zeilen-/Spaltenkombination darf nur einmal vorkommen.", matrixInvalidColor: "Farbwerte müssen zur gewählten Farbzuordnung passen.", matrixTooLarge: "Die Matrix ist für die gewählte Zell- oder Schriftgröße zu groß." });
   Object.assign(translations.en, { matrixHeatmap: "Matrix heatmap", matrixRow: "Row label", matrixColumn: "Column label", matrixColor: "Color value", matrixText: "Text label", matrixMode: "Color mapping", matrixNumeric: "Numeric color scale", matrixCategories: "Categories", matrixDirect: "Hex colors", matrixLower: "Lower triangle only", matrixAngle: "Rotate column labels", matrixCellSize: "Cell size (px)", matrixColorAssignments: "Category colors", matrixInvalid: "Select valid row label, column label and color value columns.", matrixDuplicate: "Each row and column combination must occur only once.", matrixInvalidColor: "Color values must match the selected color mapping.", matrixTooLarge: "The matrix is too large for the selected cell or font size." });
   Object.assign(translations.de, { duplicateProject: "Projekt duplizieren", duplicateFailed: "Projekt konnte nicht dupliziert werden: ", duplicatePopup: "Bitte erlaube ein neues Browser-Tab, um das Projekt zu duplizieren." });
@@ -537,6 +541,14 @@
       dateXMin: "",
       dateXMax: "",
       dateXTicks: "",
+      categoryXFrom: "",
+      categoryXTo: "",
+      categoryXTicksMode: "auto",
+      categoryXTicks: [],
+      categoryYFrom: "",
+      categoryYTo: "",
+      categoryYTicksMode: "auto",
+      categoryYTicks: [],
       axisScale: "linear",
       annotations: [],
       comparisonLabels: "both",
@@ -1289,8 +1301,29 @@
   function renderAxisScaleControls(type) {
     const axes = type === "scatter" ? [["scatterX", t("xAxis"), false], ["scatterY", t("yAxis"), false]] : type === "dual" ? [["dualLeft", t("leftAxisSettings"), false], ["dualRight", t("rightAxisSettings"), false]] : ["bar", "barHorizontal", "splitBars", "line", "area", "dot", "waterfall", "interval", "arrow", "bullet"].includes(type) ? [["axis", t("valueAxisSettings"), false]] : [];
     if (["line", "area"].includes(type) && state.chart.xScaleMode === "date") axes.unshift(["dateX", t("dateAxisSettings"), true]);
-    if (!axes.length) return "";
-    return `<div class="panel"><h2 class="panel-title">${esc(t("axisSettings"))}</h2>${axes.map(([key, title, date]) => `<h3 class="panel-title">${esc(title)}</h3><div class="field-row">${["Min", "Max"].map((bound) => `<label>${esc(t(bound === "Min" ? "axisMin" : "axisMax"))}<input type="${date ? "date" : "number"}"${date ? "" : ' step="any"'} data-bind="chart.${key}${bound}" value="${esc(state.chart[`${key}${bound}`] ?? "")}"></label>`).join("")}</div><label>${esc(t("tickValues"))}<input type="text" data-bind="chart.${key}Ticks" value="${esc(state.chart[`${key}Ticks`] || "")}"></label><p class="hint">${esc(t(date ? "dateTickHint" : "tickHint"))}</p>`).join("")}<p class="hint">${esc(t("axisRangeHint"))}</p></div>`;
+    const categoryAxes = availableCategoryAxes(type);
+    if (!axes.length && !categoryAxes.length) return "";
+    return `<div class="panel"><h2 class="panel-title">${esc(t("axisSettings"))}</h2>${categoryAxes.map((axis) => renderCategoryAxisControls(axis, type)).join("")}${axes.map(([key, title, date]) => `<h3 class="panel-title">${esc(title)}</h3><div class="field-row">${["Min", "Max"].map((bound) => `<label>${esc(t(bound === "Min" ? "axisMin" : "axisMax"))}<input type="${date ? "date" : "number"}"${date ? "" : ' step="any"'} data-bind="chart.${key}${bound}" value="${esc(state.chart[`${key}${bound}`] ?? "")}"></label>`).join("")}</div><label>${esc(t("tickValues"))}<input type="text" data-bind="chart.${key}Ticks" value="${esc(state.chart[`${key}Ticks`] || "")}"></label><p class="hint">${esc(t(date ? "dateTickHint" : "tickHint"))}</p>`).join("")}${axes.length ? `<p class="hint">${esc(t("axisRangeHint"))}</p>` : ""}</div>`;
+  }
+
+  function availableCategoryAxes(type) {
+    if (["heatmap", "matrixHeatmap"].includes(type)) return ["X", "Y"];
+    if (["bar", "barHorizontal", "splitBars", "line", "area", "dot", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type) && !(["line", "area"].includes(type) && state.chart.xScaleMode === "date")) return ["X"];
+    return [];
+  }
+
+  function renderCategoryAxisControls(axis, type) {
+    const values = categoryAxisValues(axis), key = `category${axis}`;
+    const bounds = ["From", "To"].map((bound) => {
+      const current = state.chart[`${key}${bound}`] || "";
+      const unavailable = current && !values.some((value) => JSON.stringify(value) === current) ? option(current, `${t("categoryUnavailable")}: ${current}`, current) : "";
+      return `<label>${esc(t(bound === "From" ? "categoryStart" : "categoryEnd"))}<select data-bind="chart.${key}${bound}"><option value="">${esc(t("categoryAutomatic"))}</option>${unavailable}${values.map((value) => option(JSON.stringify(value), value || "(∅)", current)).join("")}</select></label>`;
+    }).join("");
+    const mode = state.chart[`${key}TicksMode`] || "auto";
+    const selected = Array.isArray(state.chart[`${key}Ticks`]) ? state.chart[`${key}Ticks`] : [];
+    const checks = mode === "custom" ? `<div class="table-columns category-tick-list">${values.map((value, index) => `<label class="check-option"><input type="checkbox" data-category-axis="${axis}" data-category-index="${index}"${selected.includes(value) ? " checked" : ""}><span>${esc(value || "(∅)")}</span></label>`).join("")}</div>` : "";
+    const heading = ["heatmap", "matrixHeatmap"].includes(type) ? t(axis === "X" ? "categoryXAxis" : "categoryYAxis") : t("categoryAxis");
+    return `<h3 class="panel-title">${esc(heading)}</h3><div class="field-row">${bounds}</div><label>${esc(t("categoryTickMode"))}<select data-bind="chart.${key}TicksMode">${option("auto", t("categoryTickAuto"), mode)}${option("custom", t("categoryTickCustom"), mode)}</select></label>${checks}<p class="hint">${esc(t("categoryRangeHint"))}</p>`;
   }
 
   function renderHeatmapColorControls() {
@@ -1608,6 +1641,10 @@
       input.addEventListener(event, () => {
         let value = input.type === "checkbox" ? input.checked : input.value;
         const previousHeatmapPalette = state.chart.heatmapPalette;
+        if (/^chart\.category[XY]TicksMode$/.test(input.dataset.bind) && value === "custom") {
+          const axis = input.dataset.bind.match(/category([XY])/)[1];
+          state.chart[`category${axis}Ticks`] = categoryAxisValues(axis);
+        }
         if (input.type === "number" && !/^chart\.(?:axis|scatter[XY]|dualLeft|dualRight)(?:Min|Max)$/.test(input.dataset.bind)) value = Number(value);
         set(input.dataset.bind, value);
         if (input.dataset.bind === "style.dark") {
@@ -1645,6 +1682,8 @@
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.axisScale" ||
           input.dataset.bind === "chart.xScaleMode" ||
+          /^chart\.category[XY]TicksMode$/.test(input.dataset.bind) ||
+          ["chart.x", "chart.y", "chart.y2", "chart.sort", "chart.aggregate", "chart.matrixRow", "chart.matrixColumn", "chart.matrixLower", "chart.waterfallTotal"].includes(input.dataset.bind) ||
           input.dataset.bind === "chart.matrixColorMode" ||
           input.dataset.bind === "chart.matrixColor" ||
           input.dataset.bind === "chart.scatterGroup" ||
@@ -1659,6 +1698,15 @@
         updateAndSave(true);
       });
     });
+
+    document.querySelectorAll("[data-category-axis]").forEach((input) => input.addEventListener("change", () => {
+      const axis = input.dataset.categoryAxis, value = categoryAxisValues(axis)[Number(input.dataset.categoryIndex)];
+      if (value === undefined) return;
+      const key = `category${axis}Ticks`, selected = new Set(state.chart[key] || []);
+      if (input.checked) selected.add(value); else selected.delete(value);
+      state.chart[key] = Array.from(selected);
+      updateAndSave(false);
+    }));
 
     document.querySelectorAll("[data-matrix-color]").forEach((input) => input.addEventListener("input", () => {
       const value = matrixCategories()[Number(input.dataset.matrixColor)];
@@ -2457,7 +2505,10 @@
     if (confidenceProblem()) return t("invalidConfidence");
     if (backgroundComparisonEnabled() && (!isNumericColumn(state.chart.backgroundColumn) || state.chart.backgroundColumn === state.chart.y || state.chart.aggregate === "count")) return t("backgroundComparisonError");
     if ((state.chart.type === "heatmap" || (state.chart.type === "matrixHeatmap" && state.chart.matrixColorMode === "numeric")) && state.chart.heatmapPalette !== "theme" && !validHeatmapStops()) return t("heatmapInvalidStops");
-    if (state.chart.type === "matrixHeatmap") return matrixDataProblem();
+    if (state.chart.type === "matrixHeatmap") {
+      const problem = matrixDataProblem();
+      if (problem) return problem;
+    }
     if (state.chart.type === "splitBars") {
       const selected = (state.chart.splitColumns || []).filter((column) => column !== state.chart.x && columns().includes(column) && isNumericColumn(column));
       if (selected.length < 2 || selected.length > 6) return t("splitInvalid");
@@ -2523,6 +2574,10 @@
       });
       if (!validCoordinates) return t("invalidCoordinates");
     }
+    for (const axis of availableCategoryAxes(state.chart.type)) {
+      const values = categoryAxisValues(axis);
+      if (values.length && !categoryRange(axis, values)) return t("categoryRangeInvalid");
+    }
     return "";
   }
 
@@ -2587,6 +2642,60 @@
     return Array.from(new Set(items.map((item) => String(item))));
   }
 
+  function matrixAxisValues() {
+    const rows = unique(state.data.rows.map((row) => String(row[state.chart.matrixRow] ?? "").trim()));
+    const cols = unique(state.data.rows.map((row) => String(row[state.chart.matrixColumn] ?? "").trim()));
+    const same = rows.length === cols.length && rows.every((name) => cols.includes(name));
+    const shared = state.chart.matrixLower ? unique([...rows, ...cols]) : null;
+    return { X: shared || (same ? rows : cols), Y: shared || rows };
+  }
+
+  function categoryAxisValues(axis) {
+    const type = state.chart.type;
+    if (!state.data.rows.length) return [];
+    if (type === "matrixHeatmap") return matrixAxisValues()[axis];
+    if (type === "heatmap") {
+      const data = state.chart.seriesLayout === "wide" ? groupedData() : logSeriesData();
+      return axis === "X" ? data.xValues : data.groups;
+    }
+    if (axis !== "X") return [];
+    if (type === "splitBars") return splitData().xValues;
+    if (type === "dual") return aggregateColumnByCategory(state.chart.y).map((row) => row.x);
+    if (["interval", "arrow", "bullet"].includes(type)) return comparisonRows().map((row) => row.name);
+    if (type === "waterfall") return aggregateRows({ useGroup: false }).slice(0, 24).map((row) => row.x).concat(state.chart.waterfallTotal ? [t("waterfallTotal")] : []);
+    const data = ["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? logSeriesData() : groupedData();
+    return data.xValues;
+  }
+
+  function categoryRange(axis, values) {
+    const key = `category${axis}`;
+    const resolve = (bound, fallback) => {
+      const encoded = state.chart[`${key}${bound}`];
+      if (!encoded) return fallback;
+      try { return values.indexOf(JSON.parse(encoded)); } catch { return -1; }
+    };
+    const first = resolve("From", 0), last = resolve("To", values.length - 1);
+    return first < 0 || last < first || last >= values.length ? null : [first, last];
+  }
+
+  function categorySlice(axis, values) {
+    const range = categoryRange(axis, values);
+    return range ? values.slice(range[0], range[1] + 1) : values;
+  }
+
+  function categoryTickVisible(axis, value) {
+    const key = `category${axis}`;
+    return state.chart[`${key}TicksMode`] !== "custom" || (Array.isArray(state.chart[`${key}Ticks`]) && state.chart[`${key}Ticks`].includes(String(value)));
+  }
+
+  function categoryFilterData(data, includeY = false) {
+    const selectedX = new Set(categorySlice("X", data.xValues));
+    const selectedY = new Set(includeY ? categorySlice("Y", data.groups) : data.groups);
+    const indexes = data.xValues.map((value, index) => selectedX.has(value) ? index : -1).filter((index) => index >= 0);
+    const rowIndexes = data.groups.map((value, index) => selectedY.has(value) ? index : -1).filter((index) => index >= 0);
+    return { xValues: indexes.map((index) => data.xValues[index]), groups: rowIndexes.map((index) => data.groups[index]), matrix: rowIndexes.map((row) => indexes.map((col) => data.matrix[row][col])) };
+  }
+
   function splitData() {
     const groups = (state.chart.splitColumns || []).filter((column) => column !== state.chart.x && columns().includes(column) && isNumericColumn(column));
     const xValues = unique(state.data.rows.map((row, index) => row[state.chart.x] ?? `${t("row")} ${index + 1}`));
@@ -2614,7 +2723,7 @@
   }
 
   function renderSplitBars() {
-    const { xValues, groups, matrix } = splitData();
+    const { xValues, groups, matrix } = categoryFilterData(splitData());
     const width = Number(state.style.width) || 860, height = splitChartHeight(xValues.length);
     const labelWidth = Math.min(140, width * 0.19), right = 18, gap = 14;
     const panelWidth = (width - labelWidth - right - gap * (groups.length - 1)) / groups.length;
@@ -2631,7 +2740,7 @@
     const ranges = matrix.map((series) => state.chart.splitScale === "independent" ? configuredAxisRange(...axisRange(series.filter(Number.isFinite))) : shared);
     if (ranges.some((range) => !range)) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
     if (ranges.some((range) => configuredTicks("axisTicks", ...range) === null)) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
-    const rowLabels = xValues.map((value, index) => `<text x="${labelWidth - 8}" y="${plotY + (index + 0.5) * rowHeight + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(value, Math.max(4, Math.floor((labelWidth - 16) / 6))))}<title>${esc(value)}</title></text>`).join("");
+    const rowLabels = xValues.map((value, index) => categoryTickVisible("X", value) ? `<text x="${labelWidth - 8}" y="${plotY + (index + 0.5) * rowHeight + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(value, Math.max(4, Math.floor((labelWidth - 16) / 6))))}<title>${esc(value)}</title></text>` : "").join("");
     const panels = groups.map((group, gi) => {
       const x = labelWidth + gi * (panelWidth + gap), reversed = state.chart.splitMirror && groups.length === 2 && gi === 0;
       const [min, max] = ranges[gi];
@@ -2657,7 +2766,7 @@
         if (state.chart.showLabels && panelWidth >= 64) labelCandidates.push({ x: (zero + end) / 2, y: y + barHeight / 2 + 4, text: format(value), offsets: [[0, 0], [0, -13], [0, 13]] });
         return `<rect class="split-bar" x="${Math.min(zero, end)}" y="${y}" width="${Math.max(1, Math.abs(end - zero))}" height="${barHeight}" fill="${colors[gi % colors.length]}" rx="${state.style.rounded}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(value)}</title></rect>`;
       }).join("");
-      return `<text x="${x + panelWidth / 2}" y="20" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(4, Math.floor(panelWidth / 7))))}<title>${esc(group)}</title></text>${categoryGrid({ x, y: plotY, w: panelWidth, h: plotHeight }, xValues.length, "horizontal")}${ticks}<line x1="${pos(0)}" x2="${pos(0)}" y1="${plotY}" y2="${plotY + plotHeight}" stroke="${fg}" opacity="0.35"/>${bars}${labelLayer(labelCandidates, { x, y: plotY, w: panelWidth, h: plotHeight }, fg)}`;
+      return `<text x="${x + panelWidth / 2}" y="20" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(4, Math.floor(panelWidth / 7))))}<title>${esc(group)}</title></text>${categoryGridForValues({ x, y: plotY, w: panelWidth, h: plotHeight }, xValues, "horizontal")}${ticks}<line x1="${pos(0)}" x2="${pos(0)}" y1="${plotY}" y2="${plotY + plotHeight}" stroke="${fg}" opacity="0.35"/>${bars}${labelLayer(labelCandidates, { x, y: plotY, w: panelWidth, h: plotHeight }, fg)}`;
     }).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${rowLabels}${panels}</svg>`;
   }
@@ -2809,12 +2918,13 @@
     const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
     const range = dated ? dateAxisRange(values) : null;
     const ticks = range && configuredTicks("dateXTicks", ...range, false, true);
-    const positions = ticks ? ticks.map((tick) => (12 + tick.ratio * (plot.w - 24)) / plot.w) : values.map((_, index) => (xPosition(values, index, plot) - plot.x) / plot.w);
+    const positions = ticks ? ticks.map((tick) => (12 + tick.ratio * (plot.w - 24)) / plot.w) : values.map((value, index) => !dated && !categoryTickVisible("X", value) ? null : (xPosition(values, index, plot) - plot.x) / plot.w).filter((value) => value !== null);
     return categoryGrid(plot, positions.length, "vertical", positions);
   }
 
   function renderXYChart(type) {
-    const { xValues, groups, matrix } = temporalData(["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? logSeriesData() : groupedData());
+    const rawData = temporalData(["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? logSeriesData() : groupedData());
+    const { xValues, groups, matrix } = ["line", "area"].includes(type) && state.chart.xScaleMode === "date" ? rawData : categoryFilterData(rawData);
     const areaLayers = stackedAreaEnabled() ? stackedAreaData(matrix, state.chart.areaStackMode === "percent") : [];
     const backgroundValues = backgroundComparisonValues(xValues);
     const hasBackground = backgroundComparisonEnabled();
@@ -2865,7 +2975,7 @@
     if (hasBackground) body = backgroundBars(xValues, backgroundValues, plot, min, max, colors[1 % colors.length], horizontal) + body;
 
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
-      ${horizontal ? categoryGrid(plot, xValues.length, "horizontal") : xCategoryGrid(plot, xValues)}${grid}${zeroLine}
+      ${horizontal ? categoryGridForValues(plot, xValues, "horizontal") : xCategoryGrid(plot, xValues)}${grid}${zeroLine}
       ${horizontal ? horizontalAxisTitles(plot, fg, xAxisTitle, yAxisTitle) : axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle)}
       ${body}
       ${hasBackground ? legend([state.chart.y, state.chart.backgroundColumn], colors, width, height, fg, false, legendAxisStart(plot, leftTitle, horizontal ? xValues.map((value) => shorten(value, 14)) : [format(min), format(max)], horizontal)) : legend(groups, colors, width, height, fg, false, legendAxisStart(plot, leftTitle, horizontal ? xValues.map((value) => shorten(value, 14)) : [format(min), format(max)], horizontal))}
@@ -2920,7 +3030,8 @@
   }
 
   function renderLogLine() {
-    const { xValues, groups, matrix } = temporalData(logSeriesData());
+    const rawData = temporalData(logSeriesData());
+    const { xValues, groups, matrix } = state.chart.xScaleMode === "date" ? rawData : categoryFilterData(rawData);
     const intervals = confidenceMatrix(xValues, groups);
     const values = matrix.flat().filter((value) => value !== null).concat(intervals.flat(2).filter(Number.isFinite));
     const range = logAxisRange(values);
@@ -3009,7 +3120,8 @@
     const categories = categoryValues.map((x, index) => {
       const cx = customDates ? (dateRange[0] === dateRange[1] ? plot.x + plot.w / 2 : plot.x + 12 + (dateValue(x) - dateRange[0]) / (dateRange[1] - dateRange[0]) * (plot.w - 24)) : xPosition(xValues, index, plot);
       if (customDates) return `<text x="${cx}" y="${plot.y + plot.h + 24}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(x)}</text>`;
-      if (dated ? cx - previousTick < 72 : index % stride && index !== xValues.length - 1) return "";
+      if (!dated && !categoryTickVisible("X", x)) return "";
+      if (dated ? cx - previousTick < 72 : state.chart.categoryXTicksMode !== "custom" && index % stride && index !== xValues.length - 1) return "";
       previousTick = cx;
       const rotate = step < 54 ? ` transform="rotate(-35 ${cx} ${plot.y + plot.h + 24})" text-anchor="end"` : " text-anchor=\"middle\"";
       return `<text x="${cx}" y="${plot.y + plot.h + 24}"${rotate} font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(dated ? x : shorten(x, step < 54 ? 16 : 12))}</text>`;
@@ -3086,6 +3198,15 @@
     }).join("");
   }
 
+  function categoryTickPositions(values, axis = "X") {
+    return values.map((value, index) => categoryTickVisible(axis, value) ? (index + 0.5) / Math.max(1, values.length) : null).filter((value) => value !== null);
+  }
+
+  function categoryGridForValues(plot, values, direction) {
+    const positions = categoryTickPositions(values);
+    return categoryGrid(plot, positions.length, direction, positions);
+  }
+
   function verticalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent) {
     const step = plot.w / Math.max(1, xValues.length);
     const gap = Math.min(18, step * 0.22);
@@ -3129,7 +3250,7 @@
       const groupHeight = Math.max(1, (step - 6) / (stacked ? 1 : Math.max(1, groups.length)));
       let positive = 0;
       let negative = 0;
-      const categoryLabel = `<text x="${plot.x - 8}" y="${plot.y + index * step + step / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.72">${esc(shorten(category, 14))}</text>`;
+      const categoryLabel = categoryTickVisible("X", category) ? `<text x="${plot.x - 8}" y="${plot.y + index * step + step / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.72">${esc(shorten(category, 14))}</text>` : "";
       return categoryLabel + groups.map((group, gi) => {
         const value = matrix[gi][index];
         if (value === null) return "";
@@ -3341,7 +3462,8 @@
         return found ? found.value : null;
       })) };
     })() : logarithmic || (["line", "area"].includes(state.chart.type) && state.chart.seriesLayout === "long") ? logSeriesData() : groupedData();
-    const { xValues, groups, matrix } = temporalData(data);
+    const rawData = temporalData(data);
+    const { xValues, groups, matrix } = state.chart.type === "pie" || (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date") ? rawData : categoryFilterData(rawData);
     const intervals = confidenceMatrix(xValues, groups);
     const width = Number(state.style.width) || 860;
     const columnsCount = Math.max(1, Math.min(4, Math.floor(Number(state.chart.multipleColumns) || 2), groups.length || 1));
@@ -3400,10 +3522,10 @@
           if (value === null) return "";
           const end = inner.x + scaleRange(value, min, max, inner.w);
           const y = inner.y + (index + 0.5) * step;
-          return `<text x="${inner.x - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="${fg}">${esc(shorten(xValues[index], 5))}</text><rect x="${Math.min(zero, end)}" y="${y - step * 0.3}" width="${Math.abs(end - zero)}" height="${Math.max(1, step * 0.6)}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(value)}</title></rect>`;
+          return `${categoryTickVisible("X", xValues[index]) ? `<text x="${inner.x - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="${fg}">${esc(shorten(xValues[index], 5))}</text>` : ""}<rect x="${Math.min(zero, end)}" y="${y - step * 0.3}" width="${Math.abs(end - zero)}" height="${Math.max(1, step * 0.6)}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(value)}</title></rect>`;
         }).join("");
         if (state.chart.showLabels) marks += labelLayer(values.map((value, index) => value === null ? null : ({ x: inner.x + scaleRange(value, min, max, inner.w), y: inner.y + (index + 0.5) * step, text: format(value), offsets: [[0, 0], [0, -13], [0, 13]] })).filter(Boolean), inner, fg);
-        marks = `${categoryGrid(inner, xValues.length, "horizontal")}${gridLinesRange(inner, min, max, fg, "x")}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
+        marks = `${categoryGridForValues(inner, xValues, "horizontal")}${gridLinesRange(inner, min, max, fg, "x")}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
       } else {
         const step = inner.w / Math.max(1, xValues.length);
         const zero = logarithmic ? inner.y + inner.h : inner.y + inner.h - scaleRange(0, min, max, inner.h);
@@ -3427,7 +3549,8 @@
         const ticks = tickValues.map((value, index) => {
           const x = customDates ? (dateRange[0] === dateRange[1] ? inner.x + inner.w / 2 : inner.x + 12 + (dateValue(value) - dateRange[0]) / (dateRange[1] - dateRange[0]) * (inner.w - 24)) : xPosition(xValues, index, inner);
           if (customDates) return `<text x="${x}" y="${inner.y + inner.h + 16}" text-anchor="middle" font-size="9" fill="${fg}">${esc(value)}</text>`;
-          if (dated ? x - lastTick < 64 : index % stride) return "";
+          if (!dated && !categoryTickVisible("X", value)) return "";
+          if (dated ? x - lastTick < 64 : state.chart.categoryXTicksMode !== "custom" && index % stride) return "";
           lastTick = x;
           return `<text x="${x}" y="${inner.y + inner.h + 16}" text-anchor="middle" font-size="${dated ? 9 : 10}" fill="${fg}">${esc(dated ? value : shorten(value, 8))}</text>`;
         }).join("");
@@ -3506,7 +3629,9 @@
   }
 
   function renderDualAxis() {
-    const primary = aggregateColumnByCategory(state.chart.y);
+    const allPrimary = aggregateColumnByCategory(state.chart.y);
+    const selectedCategories = new Set(categorySlice("X", allPrimary.map((row) => row.x)));
+    const primary = allPrimary.filter((row) => selectedCategories.has(row.x));
     const secondaryByCategory = new Map(aggregateColumnByCategory(state.chart.y2).map((row) => [row.x, row.value]));
     const types = dualSeriesTypes();
     const additional = (state.chart.dualExtraSeries || []).filter((entry) => entry && columns().includes(entry.column) && isNumericColumn(entry.column)).map((entry) => ({ column: entry.column, type: ["bar", "line", "area", "points"].includes(entry.type) ? entry.type : "line", axis: entry.axis === "right" ? "right" : "left", values: new Map(aggregateColumnByCategory(entry.column).map((row) => [row.x, row.value])) }));
@@ -3568,14 +3693,14 @@
       const markers = points.map((point) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${color}"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], axis)}</title></circle>` : "").join("");
       return area + line + markers;
     });
-    const categoryLabels = primary.map((row, index) => `<text x="${plot.x + index * step + step / 2}" y="${plot.y + plot.h + 21}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(row.x, 12))}</text>`).join("");
+    const categoryLabels = primary.map((row, index) => categoryTickVisible("X", row.x) ? `<text x="${plot.x + index * step + step / 2}" y="${plot.y + plot.h + 21}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(row.x, 12))}</text>` : "").join("");
     const xAxis = `<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>`;
     const xLabel = xTitle ? `<text x="${plot.x + plot.w / 2}" y="${height - 8 + Math.min(0, axisGap("x"))}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xTitle)}</text>` : "";
     const leftX = 18 - Math.min(0, axisGap("y"));
     const leftLabel = yTitle ? `<text x="${leftX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${leftX} ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
     const rightX = width - 16 + Math.min(0, axisGap("y2"));
     const rightLabel = y2Title ? `<text x="${rightX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(90 ${rightX} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${categoryGrid(plot, primary.length, "vertical")}${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg, false, yTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [formatDual(minPrimary, 0), formatDual(maxPrimary, 0)]))}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${categoryGridForValues(plot, primary.map((row) => row.x), "vertical")}${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg, false, yTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [formatDual(minPrimary, 0), formatDual(maxPrimary, 0)]))}</svg>`;
   }
 
   function dualLine(points, color, fg, label, showValues) {
@@ -3600,7 +3725,7 @@
   }
 
   function renderDotPlot() {
-    const grouped = groupedData();
+    const grouped = categoryFilterData(groupedData());
     const data = grouped.xValues.flatMap((x, xi) => grouped.groups.map((group, gi) => ({ x, group, value: grouped.matrix[gi][xi] }))).filter((row) => row.value !== null);
     const categories = unique(data.map((row) => row.x));
     const groups = unique(data.map((row) => row.group));
@@ -3627,9 +3752,9 @@
       if (state.chart.showLabels) labels.push({ x: x + 18, y: y + 4, text: format(row.value), offsets: [[0, 0], [0, -13], [0, 13], [14, 0]] });
       return `<circle cx="${x}" cy="${y}" r="${markerRadius()}" fill="${colors[groupIndex % colors.length]}"><title>${esc(row.x)} / ${esc(row.group)}: ${format(row.value)}</title></circle>`;
     }).join("");
-    const categoryLabels = categories.map((category, index) => `<text x="${plot.x - 10}" y="${plot.y + yStep * index + yStep / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(category, 18))}</text>`).join("");
+    const categoryLabels = categories.map((category, index) => categoryTickVisible("X", category) ? `<text x="${plot.x - 10}" y="${plot.y + yStep * index + yStep / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(category, 18))}</text>` : "").join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
-      ${categoryGrid(plot, categories.length, "horizontal")}${grid}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
+      ${categoryGridForValues(plot, categories, "horizontal")}${grid}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       ${categoryLabels}${points}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg, false, legendAxisStart(plot, "", categories.map((value) => shorten(value, 18))))}
     </svg>`;
   }
@@ -3658,7 +3783,9 @@
   }
 
   function renderComparisonChart() {
-    const rows = comparisonRows();
+    const allRows = comparisonRows();
+    const selectedCategories = new Set(categorySlice("X", allRows.map((row) => row.name)));
+    const rows = allRows.filter((row) => selectedCategories.has(row.name));
     const width = Number(state.style.width) || 860;
     const height = Math.max(Number(state.style.height) || 440, 90 + rows.length * 38);
     const xTitle = axisTitle("x"), yTitle = axisTitle("y");
@@ -3697,9 +3824,9 @@
         const display = state.chart.comparisonLabels === "difference" ? format(diff) : state.chart.comparisonLabels === "percent" ? (row.start === 0 ? "–" : `${format(diff / Math.abs(row.start) * 100)} %`) : `${format(row.start)} / ${format(row.end)}`;
         labels.push({ x: (start + end) / 2, y: cy - 10, text: display, offsets: [[0, 0], [0, -13], [0, 13]] });
       }
-      return `<g><title>${esc(row.name)}: ${esc(state.chart.y)} ${format(row.start)}; ${esc(state.chart.y2)} ${format(row.end)}</title><text x="${plot.x - 10}" y="${cy + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(row.name, 20))}</text>${mark}</g>`;
+      return `<g><title>${esc(row.name)}: ${esc(state.chart.y)} ${format(row.start)}; ${esc(state.chart.y2)} ${format(row.end)}</title>${categoryTickVisible("X", row.name) ? `<text x="${plot.x - 10}" y="${cy + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(row.name, 20))}</text>` : ""}${mark}</g>`;
     }).join("");
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${categoryGrid(plot, rows.length, "horizontal")}${grid}<line x1="${zero}" x2="${zero}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.35"/>${body}${labelLayer(labels, plot, fg)}${horizontalAxisTitles(plot, fg, xTitle, yTitle)}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${categoryGridForValues(plot, rows.map((row) => row.name), "horizontal")}${grid}<line x1="${zero}" x2="${zero}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.35"/>${body}${labelLayer(labels, plot, fg)}${horizontalAxisTitles(plot, fg, xTitle, yTitle)}</svg>`;
   }
 
   function renderWaterfall() {
@@ -3717,12 +3844,14 @@
       return { ...row, start, end: cumulative };
     });
     const total = cumulative;
-    const allValues = [0, ...steps.flatMap((step) => [step.start, step.end])];
+    const allItems = state.chart.waterfallTotal ? [...steps, { x: t("waterfallTotal"), value: total, start: 0, end: total, total: true }] : steps;
+    const selectedCategories = new Set(categorySlice("X", allItems.map((item) => item.x)));
+    const items = allItems.filter((item) => selectedCategories.has(item.x));
+    const allValues = [0, ...items.flatMap((step) => [step.start, step.end])];
     const range = configuredAxisRange(Math.min(...allValues), Math.max(1, ...allValues));
     if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
     const [min, max] = range;
     if (configuredTicks("axisTicks", min, max) === null) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
-    const items = state.chart.waterfallTotal ? [...steps, { x: t("waterfallTotal"), value: total, start: 0, end: total, total: true }] : steps;
     const stepWidth = plot.w / Math.max(1, items.length);
     const barWidth = Math.max(4, stepWidth * 0.66);
     const grid = gridLinesRange(plot, min, max, fg, "y");
@@ -3736,12 +3865,12 @@
       const fill = step.total ? colors[0] : step.value >= 0 ? colors[3 % colors.length] : colors[1 % colors.length];
       const labelY = step.value >= 0 ? y - 5 : y + h + 13;
       if (state.chart.showLabels) labels.push({ x: x + barWidth / 2, y: Math.max(plot.y + 11, Math.min(plot.y + plot.h - 3, labelY)), text: format(step.total ? step.end : step.value), offsets: [[0, 0], [0, -13], [0, 13]] });
-      const connector = !step.total && index < steps.length - 1 ? `<line x1="${x + barWidth}" y1="${endY}" x2="${plot.x + (index + 1) * stepWidth + (stepWidth - barWidth) / 2}" y2="${endY}" stroke="${muted}" stroke-dasharray="3 3" opacity="0.65"/>` : "";
-      return `${connector}<rect x="${x}" y="${y}" width="${barWidth}" height="${h}" rx="${state.style.rounded}" fill="${fill}"><title>${esc(step.x)}: ${format(step.total ? step.end : step.value)}</title></rect><text x="${x + barWidth / 2}" y="${plot.y + plot.h + 20}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(step.x, 12))}</text>`;
+      const connector = !step.total && index < items.length - 1 && !items[index + 1].total ? `<line x1="${x + barWidth}" y1="${endY}" x2="${plot.x + (index + 1) * stepWidth + (stepWidth - barWidth) / 2}" y2="${endY}" stroke="${muted}" stroke-dasharray="3 3" opacity="0.65"/>` : "";
+      return `${connector}<rect x="${x}" y="${y}" width="${barWidth}" height="${h}" rx="${state.style.rounded}" fill="${fill}"><title>${esc(step.x)}: ${format(step.total ? step.end : step.value)}</title></rect>${categoryTickVisible("X", step.x) ? `<text x="${x + barWidth / 2}" y="${plot.y + plot.h + 20}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(step.x, 12))}</text>` : ""}`;
     }).join("");
     const zeroY = plot.y + plot.h - scaleRange(0, min, max, plot.h);
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
-      ${categoryGrid(plot, items.length, "vertical")}${grid}<line x1="${plot.x}" y1="${zeroY}" x2="${plot.x + plot.w}" y2="${zeroY}" stroke="${fg}" opacity="0.32"/>${bars}${labelLayer(labels, plot, fg)}
+      ${categoryGridForValues(plot, items.map((item) => item.x), "vertical")}${grid}<line x1="${plot.x}" y1="${zeroY}" x2="${plot.x + plot.w}" y2="${zeroY}" stroke="${fg}" opacity="0.32"/>${bars}${labelLayer(labels, plot, fg)}
     </svg>`;
   }
 
@@ -3960,11 +4089,8 @@
 
   function renderMatrixHeatmap() {
     const { matrixRow, matrixColumn, matrixColor, matrixText, matrixColorMode } = state.chart;
-    const rows = unique(state.data.rows.map((row) => String(row[matrixRow]).trim()));
-    const columnsList = unique(state.data.rows.map((row) => String(row[matrixColumn]).trim()));
-    const sameLabels = rows.length === columnsList.length && rows.every((name) => columnsList.includes(name));
-    const shared = state.chart.matrixLower ? unique([...rows, ...columnsList]) : null;
-    const rowNames = shared || rows, columnNames = shared || (sameLabels ? rows : columnsList);
+    const axes = matrixAxisValues();
+    const rowNames = categorySlice("Y", axes.Y), columnNames = categorySlice("X", axes.X);
     const entries = new Map(state.data.rows.map((row) => [JSON.stringify([String(row[matrixRow]).trim(), String(row[matrixColumn]).trim()]), row]));
     const numericValues = state.data.rows.map((row) => String(row[matrixColor] ?? "").trim()).filter(Boolean).map(parseNumber).filter(Number.isFinite);
     const minimum = Math.min(...numericValues), maximum = Math.max(...numericValues);
@@ -3981,13 +4107,14 @@
     const height = Math.ceil(top + rowNames.length * cell + (numericLegend ? 70 : categoricalLegend ? 45 : 24));
     if (width > 12000 || height > 12000 || rowNames.length * columnNames.length > 90000) return `<div class="empty-state">${esc(t("matrixTooLarge"))}</div>`;
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
-    const axisText = rowNames.map((name, index) => `<text x="${left - 8}" y="${top + index * cell + cell / 2 + font * 0.35}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(name)}</text>`).join("") + columnNames.map((name, index) => {
+    const axisText = rowNames.map((name, index) => categoryTickVisible("Y", name) ? `<text x="${left - 8}" y="${top + index * cell + cell / 2 + font * 0.35}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(name)}</text>` : "").join("") + columnNames.map((name, index) => {
+      if (!categoryTickVisible("X", name)) return "";
       const x = left + index * cellW + cellW / 2, y = top - 7;
       return angle ? `<text x="${x}" y="${y}" transform="rotate(-${angle} ${x} ${y})" text-anchor="start" font-size="${font}" fill="${fg}">${esc(name)}</text>` : `<text x="${x}" y="${y}" text-anchor="middle" font-size="${font}" fill="${fg}">${esc(name)}</text>`;
     }).join("");
     const baseColor = /^#[0-9a-f]{6}$/i.test(chartColors()[0]) ? chartColors()[0] : "#1b73e8";
     const cells = rowNames.map((rowName, rowIndex) => columnNames.map((columnName, columnIndex) => {
-      if (state.chart.matrixLower && columnIndex > rowIndex) return "";
+      if (state.chart.matrixLower && axes.X.indexOf(columnName) > axes.Y.indexOf(rowName)) return "";
       const entry = entries.get(JSON.stringify([rowName, columnName]));
       const value = entry ? String(entry[matrixColor] ?? "").trim() : "";
       const label = entry && matrixText ? String(entry[matrixText] ?? "") : "";
@@ -4034,7 +4161,7 @@
   }
 
   function renderHeatmap() {
-    const { xValues, groups, matrix } = state.chart.seriesLayout === "wide" ? groupedData() : logSeriesData();
+    const { xValues, groups, matrix } = categoryFilterData(state.chart.seriesLayout === "wide" ? groupedData() : logSeriesData(), true);
     const xAxisValues = heatmapAxisValues(xValues), yAxisValues = heatmapAxisValues(groups);
     const width = Number(state.style.width) || 860, height = Number(state.style.height) || 440;
     const top = 20, xAxisTitle = axisTitle("x");
@@ -4055,8 +4182,8 @@
       cells.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${color}" opacity="${opacity}"><title>${esc(yAxisValues[gi])} / ${esc(xAxisValues[xi])}: ${esc(text)}</title></rect>`);
     }));
     const xStride = Math.max(1, Math.ceil(42 / cellW)), yStride = Math.max(1, Math.ceil(15 / cellH));
-    const xLabels = xAxisValues.map((value, i) => i % xStride ? "" : `<text x="${pad + i * cellW + cellW / 2}" y="${top + plotHeight + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, Math.max(4, Math.floor(cellW * xStride / 7))))}</text>`).join("");
-    const yLabels = yAxisValues.map((value, i) => i % yStride ? "" : `<text x="${pad - 8}" y="${top + i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, 10))}</text>`).join("");
+    const xLabels = xAxisValues.map((value, i) => !categoryTickVisible("X", xValues[i]) || (state.chart.categoryXTicksMode !== "custom" && i % xStride) ? "" : `<text x="${pad + i * cellW + cellW / 2}" y="${top + plotHeight + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, Math.max(4, Math.floor(cellW * xStride / 7))))}</text>`).join("");
+    const yLabels = yAxisValues.map((value, i) => !categoryTickVisible("Y", groups[i]) || (state.chart.categoryYTicksMode !== "custom" && i % yStride) ? "" : `<text x="${pad - 8}" y="${top + i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, 10))}</text>`).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${cells.join("")}${labels.join("")}${xLabels}${yLabels}${xAxisTitle ? `<text x="${pad + (width - pad - 20) / 2}" y="${top + plotHeight + 38 + axisGap("x")}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="${18 - Math.min(0, axisGap("y"))}" y="${top + plotHeight / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${18 - Math.min(0, axisGap("y"))} ${top + plotHeight / 2})">${esc(yAxisTitle)}</text>` : ""}${showLegend ? heatmapLegend(width, height, fg) : ""}</svg>`;
   }
 

@@ -806,6 +806,11 @@ label {
   padding-top: 2px;
 }
 
+.category-tick-list {
+  max-height: 220px;
+  overflow: auto;
+}
+
 .check-option {
   display: flex;
   align-items: center;
