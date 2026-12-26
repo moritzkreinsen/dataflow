@@ -87,6 +87,8 @@
   Object.assign(translations.en, { lineWidth: "Line width (px)", markerSize: "Marker size (base radius, px)", xTitleGap: "Bottom axis title spacing (px)", yTitleGap: "Left axis title spacing (px)" });
   Object.assign(translations.de, { y2TitleGap: "Abstand rechter Achsentitel (px)" });
   Object.assign(translations.en, { y2TitleGap: "Right axis title spacing (px)" });
+  Object.assign(translations.de, { axisSettings: "Achsenskalierung", valueAxisSettings: "Wertachse", leftAxisSettings: "Linke Wertachse", rightAxisSettings: "Rechte Wertachse", tickValues: "Eigene Achsenmarkierungen", tickHint: "Leer: automatisch. Werte durch Semikolon trennen, z. B. 0; 0,25; 0,5.", invalidTicks: "Achsenmarkierungen müssen gültig, aufsteigend und innerhalb des Achsenbereichs sein.", dateAxisSettings: "Datumsachse", dateTickHint: "Leer: automatisch. ISO-Daten durch Semikolon trennen, z. B. 2020-01-01; 2021-01-01." });
+  Object.assign(translations.en, { axisSettings: "Axis scales", valueAxisSettings: "Value axis", leftAxisSettings: "Left value axis", rightAxisSettings: "Right value axis", tickValues: "Custom ticks", tickHint: "Leave blank for automatic ticks. Separate values with semicolons, e.g. 0; 0.25; 0.5.", invalidTicks: "Ticks must be valid, increasing, and inside the axis range.", dateAxisSettings: "Date axis", dateTickHint: "Leave blank for automatic ticks. Separate ISO dates with semicolons, e.g. 2020-01-01; 2021-01-01." });
   Object.assign(translations.de, { htmlPngHint: "Die aktuelle gefilterte Tabellenseite wird vollständig exportiert. Externe Bilder benötigen eine CORS-Freigabe.", pngSizeAutomatic: "Wird beim Export ermittelt", pngExportError: "PNG-Export nicht möglich: " });
   Object.assign(translations.en, { htmlPngHint: "The current filtered table page is exported in full. External images require CORS permission.", pngSizeAutomatic: "Calculated during export", pngExportError: "PNG export failed: " });
   Object.assign(translations.de, { xScaleMode: "X-Achse", categoricalAxis: "Kategorien", dateAxis: "Datum (JJJJ-MM-TT)", invalidDateAxis: "Alle X-Werte müssen gültige ISO-Daten im Format JJJJ-MM-TT sein." });
@@ -504,6 +506,18 @@
       valueSuffix: "",
       axisMin: "",
       axisMax: "",
+      axisTicks: "",
+      scatterXTicks: "",
+      scatterYTicks: "",
+      dualLeftMin: "",
+      dualLeftMax: "",
+      dualLeftTicks: "",
+      dualRightMin: "",
+      dualRightMax: "",
+      dualRightTicks: "",
+      dateXMin: "",
+      dateXMax: "",
+      dateXTicks: "",
       axisScale: "linear",
       annotations: [],
       comparisonLabels: "both",
@@ -1112,6 +1126,7 @@
       ${type === "heatmap" ? renderHeatmapColorControls() : ""}
       ${type === "map" ? renderMapDesignControls() : ""}
       ${axisTypes.includes(type) ? renderAxisControls() : ""}
+      ${renderAxisScaleControls(type)}
       ${["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet", "pie", "heatmap", "cards"].includes(type) ? renderNumberControls(type) : ""}
       ${renderVisualizeAppearance(type)}
     `;
@@ -1239,11 +1254,17 @@
   }
 
   function renderNumberControls(type) {
-    const range = ["bar", "barHorizontal", "line", "area"].includes(type) ? `<div class="field-row"><label>${esc(t("axisMin"))}<input type="number" step="any" data-bind="chart.axisMin" value="${esc(state.chart.axisMin)}"></label><label>${esc(t("axisMax"))}<input type="number" step="any" data-bind="chart.axisMax" value="${esc(state.chart.axisMax)}"></label></div><div class="hint">${esc(t("axisRangeHint"))}</div>` : "";
     const units = type === "dual" ? "" : `<div class="field-row"><label>${esc(t("valuePrefix"))}<input data-bind="chart.valuePrefix" value="${esc(state.chart.valuePrefix)}"></label><label>${esc(t("valueSuffix"))}<input data-bind="chart.valueSuffix" value="${esc(state.chart.valueSuffix)}"></label></div>`;
     const scale = type === "line" ? `<label>${esc(t("axisScale"))}<select data-bind="chart.axisScale">${option("linear", t("linearScale"), state.chart.axisScale)}${option("log", t("logScale"), state.chart.axisScale)}</select></label>` : "";
-    const scatterAxes = type === "scatter" ? ["X", "Y"].map((axis) => `<label>${esc(t(`scatter${axis}Scale`))}<select data-bind="chart.scatter${axis}Scale">${option("linear", t("linearScale"), state.chart[`scatter${axis}Scale`])}${option("log", t("logScale"), state.chart[`scatter${axis}Scale`])}</select></label><div class="field-row">${["Min", "Max"].map((bound) => `<label>${esc(t(`scatter${axis}${bound}`))}<input type="number" step="any" data-bind="chart.scatter${axis}${bound}" value="${esc(state.chart[`scatter${axis}${bound}`])}"></label>`).join("")}</div>`).join("") + `<div class="hint">${esc(t("axisRangeHint"))}</div>` : "";
-    return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${toggle("chart.fixedDecimals", t("fixedDecimals"))}${units}${scale}${range}${scatterAxes}</div>`;
+    const scatterAxes = type === "scatter" ? ["X", "Y"].map((axis) => `<label>${esc(t(`scatter${axis}Scale`))}<select data-bind="chart.scatter${axis}Scale">${option("linear", t("linearScale"), state.chart[`scatter${axis}Scale`])}${option("log", t("logScale"), state.chart[`scatter${axis}Scale`])}</select></label>`).join("") : "";
+    return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.decimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.decimalPlaces))).join("")}</select></label>${toggle("chart.fixedDecimals", t("fixedDecimals"))}${units}${scale}${scatterAxes}</div>`;
+  }
+
+  function renderAxisScaleControls(type) {
+    const axes = type === "scatter" ? [["scatterX", t("xAxis"), false], ["scatterY", t("yAxis"), false]] : type === "dual" ? [["dualLeft", t("leftAxisSettings"), false], ["dualRight", t("rightAxisSettings"), false]] : ["bar", "barHorizontal", "line", "area", "dot", "waterfall", "interval", "arrow", "bullet"].includes(type) ? [["axis", t("valueAxisSettings"), false]] : [];
+    if (["line", "area"].includes(type) && state.chart.xScaleMode === "date") axes.unshift(["dateX", t("dateAxisSettings"), true]);
+    if (!axes.length) return "";
+    return `<div class="panel"><h2 class="panel-title">${esc(t("axisSettings"))}</h2>${axes.map(([key, title, date]) => `<h3 class="panel-title">${esc(title)}</h3><div class="field-row">${["Min", "Max"].map((bound) => `<label>${esc(t(bound === "Min" ? "axisMin" : "axisMax"))}<input type="${date ? "date" : "number"}"${date ? "" : ' step="any"'} data-bind="chart.${key}${bound}" value="${esc(state.chart[`${key}${bound}`] ?? "")}"></label>`).join("")}</div><label>${esc(t("tickValues"))}<input type="text" data-bind="chart.${key}Ticks" value="${esc(state.chart[`${key}Ticks`] || "")}"></label><p class="hint">${esc(t(date ? "dateTickHint" : "tickHint"))}</p>`).join("")}<p class="hint">${esc(t("axisRangeHint"))}</p></div>`;
   }
 
   function renderHeatmapColorControls() {
@@ -1541,7 +1562,7 @@
       input.addEventListener(event, () => {
         let value = input.type === "checkbox" ? input.checked : input.value;
         const previousHeatmapPalette = state.chart.heatmapPalette;
-        if (input.type === "number" && !["chart.axisMin", "chart.axisMax", "chart.scatterXMin", "chart.scatterXMax", "chart.scatterYMin", "chart.scatterYMax"].includes(input.dataset.bind)) value = Number(value);
+        if (input.type === "number" && !/^chart\.(?:axis|scatter[XY]|dualLeft|dualRight)(?:Min|Max)$/.test(input.dataset.bind)) value = Number(value);
         set(input.dataset.bind, value);
         if (input.dataset.bind === "style.dark") {
           state.style.textColor = value ? "#f7f7f1" : "#151515";
@@ -1577,6 +1598,7 @@
           input.dataset.bind === "chart.areaStackMode" ||
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.axisScale" ||
+          input.dataset.bind === "chart.xScaleMode" ||
           input.dataset.bind === "chart.scatterGroup" ||
           input.dataset.bind === "chart.tableHighlightColumn"
         );
@@ -2337,6 +2359,11 @@
 
   function chartDataProblem() {
     if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date" && state.data.rows.some((row) => dateValue(row[state.chart.x]) === null)) return t("invalidDateAxis");
+    if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date") {
+      const range = dateAxisRange(state.data.rows.map((row) => row[state.chart.x]));
+      if (!range) return t("invalidRange");
+      if (configuredTicks("dateXTicks", ...range, false, true) === null) return t("invalidTicks");
+    }
     if (confidenceProblem()) return t("invalidConfidence");
     if (backgroundComparisonEnabled() && (!isNumericColumn(state.chart.backgroundColumn) || state.chart.backgroundColumn === state.chart.y || state.chart.aggregate === "count")) return t("backgroundComparisonError");
     if (state.chart.type === "heatmap" && state.chart.heatmapPalette !== "theme" && !validHeatmapStops()) return t("heatmapInvalidStops");
@@ -2377,7 +2404,9 @@
       if (state.chart.scatterTrend !== "none" && !scatterRegressions(points).length) return t("trendInsufficient");
       if (state.chart.scatterTrend === "groups" && state.chart.scatterGroup && scatterRegressions(points).length !== unique(points.map((point) => point.group)).length) return t("trendInsufficient");
       if (points.some((point) => point.size !== null && point.size < 0)) return t("scatterInvalidSize");
-      if (!scatterAxisRange(points.map((point) => point.x), "X") || !scatterAxisRange(points.map((point) => point.y), "Y")) return state.chart.scatterXScale === "log" || state.chart.scatterYScale === "log" ? t("invalidLog") : t("invalidRange");
+      const xRange = scatterAxisRange(points.map((point) => point.x), "X"), yRange = scatterAxisRange(points.map((point) => point.y), "Y");
+      if (!xRange || !yRange) return state.chart.scatterXScale === "log" || state.chart.scatterYScale === "log" ? t("invalidLog") : t("invalidRange");
+      if (configuredTicks("scatterXTicks", ...xRange, state.chart.scatterXScale === "log") === null || configuredTicks("scatterYTicks", ...yRange, state.chart.scatterYScale === "log") === null) return t("invalidTicks");
     }
     if (["interval", "arrow", "bullet"].includes(state.chart.type)) {
       if (!isNumericColumn(state.chart.y) || !isNumericColumn(state.chart.y2)) return t("missingComparison");
@@ -2649,9 +2678,31 @@
     return { xValues: order.map((index) => data.xValues[index]), groups: data.groups, matrix: data.matrix.map((series) => order.map((index) => series[index])) };
   }
 
+  function configuredTicks(key, min, max, logarithmic = false, date = false) {
+    const raw = String(state.chart[key] ?? "").trim();
+    if (!raw) return undefined;
+    const parts = raw.split(";").map((part) => part.trim());
+    if (parts.length > 100 || parts.some((part) => !part)) return null;
+    const values = parts.map((part) => date ? dateValue(part) : parseNumber(part));
+    if (values.some((value, index) => !Number.isFinite(value) || value < min || value > max || (logarithmic && value <= 0) || (index && value <= values[index - 1]))) return null;
+    const transform = logarithmic ? Math.log10 : (value) => value;
+    const low = transform(min), high = transform(max);
+    return values.map((value, index) => ({ value, label: date ? parts[index] : null, ratio: high === low ? 0.5 : (transform(value) - low) / (high - low) }));
+  }
+
+  function dateAxisRange(values) {
+    const dates = values.map(dateValue);
+    if (!dates.length || dates.some((value) => value === null)) return null;
+    const first = Math.min(...dates), last = Math.max(...dates);
+    const rawMin = String(state.chart.dateXMin || "").trim(), rawMax = String(state.chart.dateXMax || "").trim();
+    const min = rawMin ? dateValue(rawMin) : first, max = rawMax ? dateValue(rawMax) : last;
+    if (min === null || max === null || min > first || max < last || min > max || (min === max && (rawMin || rawMax))) return null;
+    return [min, max];
+  }
+
   function xPosition(values, index, plot) {
     if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date") {
-      const first = dateValue(values[0]), last = dateValue(values[values.length - 1]);
+      const [first, last] = dateAxisRange(values) || [dateValue(values[0]), dateValue(values[values.length - 1])];
       return first === last ? plot.x + plot.w / 2 : plot.x + 12 + (dateValue(values[index]) - first) / (last - first) * (plot.w - 24);
     }
     return plot.x + (index + 0.5) * plot.w / Math.max(1, values.length);
@@ -2693,10 +2744,11 @@
     const range = configuredAxisRange(min, max);
     if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
     [min, max] = range;
+    if (configuredTicks("axisTicks", min, max) === null) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
-    const grid = state.chart.showGrid ? gridLinesRange(plot, min, max, fg, horizontal ? "x" : "y", stackedAreaEnabled() && state.chart.areaStackMode === "percent") : "";
+    const grid = gridLinesRange(plot, min, max, fg, horizontal ? "x" : "y", stackedAreaEnabled() && state.chart.areaStackMode === "percent");
     const showZero = ["bar", "barHorizontal"].includes(type) && state.chart.lollipop && !isStackedSeries();
     const zero = horizontal ? plot.x + scaleRange(0, min, max, plot.w) : plot.y + plot.h - scaleRange(0, min, max, plot.h);
     const zeroLine = !showZero ? "" : horizontal ? `<line x1="${zero}" x2="${zero}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.45"/>` : `<line x1="${plot.x}" x2="${plot.x + plot.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.45"/>`;
@@ -2769,6 +2821,8 @@
     const range = logAxisRange(values);
     if (!range) return `<div class="empty-state">${esc(t("invalidLog"))}</div>`;
     const [min, max] = range;
+    const ticks = configuredTicks("axisTicks", min, max, true);
+    if (ticks === null) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
     const width = Number(state.style.width) || 860;
     const height = Number(state.style.height) || 440;
     const pad = Number(state.style.chartPadding) || 34;
@@ -2781,12 +2835,10 @@
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
     const colors = chartColors();
     const logMin = Math.log10(min), logMax = Math.log10(max);
-    const grid = state.chart.showGrid ? Array.from({ length: 5 }, (_, i) => {
-      const ratio = i / 4;
+    const grid = (ticks || Array.from({ length: 5 }, (_, i) => ({ ratio: i / 4, value: 10 ** (logMin + (logMax - logMin) * i / 4) }))).map(({ ratio, value }) => {
       const y = plot.y + plot.h * (1 - ratio);
-      const value = 10 ** (logMin + (logMax - logMin) * ratio);
-      return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${format(value)}</text>`;
-    }).join("") : "";
+      return `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${format(value)}</text>`;
+    }).join("");
     const transformed = matrix.map((row) => row.map((value) => value === null ? null : Math.log10(value) - logMin));
     const labels = [];
     const step = plot.w / Math.max(1, xValues.length);
@@ -2803,9 +2855,9 @@
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg)}</svg>`;
   }
 
-  function configuredAxisRange(min, max) {
-    const rawMin = String(state.chart.axisMin ?? "").trim();
-    const rawMax = String(state.chart.axisMax ?? "").trim();
+  function configuredAxisRange(min, max, key = "axis") {
+    const rawMin = String(state.chart[`${key}Min`] ?? "").trim();
+    const rawMax = String(state.chart[`${key}Max`] ?? "").trim();
     const nextMin = rawMin === "" ? min : parseNumber(rawMin);
     const nextMax = rawMax === "" ? max : parseNumber(rawMax);
     if (!Number.isFinite(nextMin) || !Number.isFinite(nextMax) || nextMin >= nextMax || nextMin > min || nextMax < max) return null;
@@ -2846,8 +2898,12 @@
     const stride = Math.max(1, Math.ceil(xValues.length / Math.max(2, Math.floor(plot.w / (64 * labelFontSize("axisFontSize") / 11)))));
     const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
     let previousTick = -Infinity;
-    const categories = xValues.map((x, index) => {
-      const cx = xPosition(xValues, index, plot);
+    const dateRange = dated ? dateAxisRange(xValues) : null;
+    const customDates = dateRange && configuredTicks("dateXTicks", ...dateRange, false, true);
+    const categoryValues = customDates ? customDates.map((tick) => tick.label) : xValues;
+    const categories = categoryValues.map((x, index) => {
+      const cx = customDates ? (dateRange[0] === dateRange[1] ? plot.x + plot.w / 2 : plot.x + 12 + (dateValue(x) - dateRange[0]) / (dateRange[1] - dateRange[0]) * (plot.w - 24)) : xPosition(xValues, index, plot);
+      if (customDates) return `<text x="${cx}" y="${plot.y + plot.h + 24}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(x)}</text>`;
       if (dated ? cx - previousTick < 72 : index % stride && index !== xValues.length - 1) return "";
       previousTick = cx;
       const rotate = step < 54 ? ` transform="rotate(-35 ${cx} ${plot.y + plot.h + 24})" text-anchor="end"` : " text-anchor=\"middle\"";
@@ -3158,6 +3214,14 @@
     const sharedMin = Math.min(0, ...allValues);
     const sharedMax = Math.max(0, ...allValues) || 1;
     if (!logarithmic && state.chart.type !== "pie" && !configuredAxisRange(sharedMin, sharedMax)) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    const linearRanges = matrix.map((series, index) => {
+      const observed = series.filter((value) => value !== null && Number.isFinite(value)).concat((intervals[index] || []).flat().filter(Number.isFinite));
+      const min = state.chart.multipleScale === "independent" ? Math.min(0, ...observed) : sharedMin;
+      const max = state.chart.multipleScale === "independent" ? Math.max(0, ...observed) || 1 : sharedMax;
+      return state.chart.type === "pie" ? [min, max] : configuredAxisRange(min, max);
+    });
+    if (!logarithmic && linearRanges.some((range) => !range)) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    if (state.chart.type !== "pie" && (logarithmic ? panelLogRanges : linearRanges).some((range) => configuredTicks("axisTicks", ...range, logarithmic) === null)) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
     const panels = groups.map((group, gi) => {
       const ox = (gi % columnsCount) * panelWidth;
       const oy = Math.floor(gi / columnsCount) * panelHeight;
@@ -3166,7 +3230,7 @@
       const valid = values.filter((value) => value !== null && Number.isFinite(value)).concat((intervals[gi] || []).flat().filter(Number.isFinite));
       const autoMin = state.chart.multipleScale === "independent" ? Math.min(0, ...valid) : sharedMin;
       const autoMax = state.chart.multipleScale === "independent" ? Math.max(0, ...valid) || 1 : sharedMax;
-      const [min, max] = logarithmic ? panelLogRanges[gi] : state.chart.type === "pie" ? [autoMin, autoMax] : configuredAxisRange(autoMin, autoMax);
+      const [min, max] = logarithmic ? panelLogRanges[gi] : linearRanges[gi];
       let marks = "";
       if (state.chart.type === "pie") {
         const total = valid.reduce((sum, value) => sum + value, 0);
@@ -3191,7 +3255,7 @@
           return `<text x="${inner.x - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="${fg}">${esc(shorten(xValues[index], 5))}</text><rect x="${Math.min(zero, end)}" y="${y - step * 0.3}" width="${Math.abs(end - zero)}" height="${Math.max(1, step * 0.6)}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(value)}</title></rect>`;
         }).join("");
         if (state.chart.showLabels) marks += labelLayer(values.map((value, index) => value === null ? null : ({ x: inner.x + scaleRange(value, min, max, inner.w), y: inner.y + (index + 0.5) * step, text: format(value), offsets: [[0, 0], [0, -13], [0, 13]] })).filter(Boolean), inner, fg);
-        marks = `${state.chart.showGrid ? gridLinesRange(inner, min, max, fg, "x") : ""}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
+        marks = `${gridLinesRange(inner, min, max, fg, "x")}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
       } else {
         const step = inner.w / Math.max(1, xValues.length);
         const zero = logarithmic ? inner.y + inner.h : inner.y + inner.h - scaleRange(0, min, max, inner.h);
@@ -3209,18 +3273,21 @@
         const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
         let lastTick = -Infinity;
         const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
-        const ticks = xValues.map((value, index) => {
-          const x = xPosition(xValues, index, inner);
+        const dateRange = dated ? dateAxisRange(xValues) : null;
+        const customDates = dateRange && configuredTicks("dateXTicks", ...dateRange, false, true);
+        const tickValues = customDates ? customDates.map((tick) => tick.label) : xValues;
+        const ticks = tickValues.map((value, index) => {
+          const x = customDates ? (dateRange[0] === dateRange[1] ? inner.x + inner.w / 2 : inner.x + 12 + (dateValue(value) - dateRange[0]) / (dateRange[1] - dateRange[0]) * (inner.w - 24)) : xPosition(xValues, index, inner);
+          if (customDates) return `<text x="${x}" y="${inner.y + inner.h + 16}" text-anchor="middle" font-size="9" fill="${fg}">${esc(value)}</text>`;
           if (dated ? x - lastTick < 64 : index % stride) return "";
           lastTick = x;
           return `<text x="${x}" y="${inner.y + inner.h + 16}" text-anchor="middle" font-size="${dated ? 9 : 10}" fill="${fg}">${esc(dated ? value : shorten(value, 8))}</text>`;
         }).join("");
-        const grid = logarithmic ? Array.from({ length: 5 }, (_, i) => {
-          const ratio = i / 4, y = inner.y + inner.h * (1 - ratio);
-          const value = 10 ** (Math.log10(min) + (Math.log10(max) - Math.log10(min)) * ratio);
-          return `<line x1="${inner.x}" y1="${y}" x2="${inner.x + inner.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${inner.x - 8}" y="${y + 4}" text-anchor="end" font-size="9" fill="${fg}" opacity="0.62">${format(value)}</text>`;
+        const grid = logarithmic ? (configuredTicks("axisTicks", min, max, true) || scatterTicks(min, max, true)).map(({ ratio, value }) => {
+          const y = inner.y + inner.h * (1 - ratio);
+          return `${state.chart.showGrid ? `<line x1="${inner.x}" y1="${y}" x2="${inner.x + inner.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${inner.x - 8}" y="${y + 4}" text-anchor="end" font-size="9" fill="${fg}" opacity="0.62">${format(value)}</text>`;
         }).join("") : gridLinesRange(inner, min, max, fg, "y");
-        marks = `${state.chart.showGrid ? grid : ""}<line x1="${inner.x}" x2="${inner.x + inner.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.3"/>${marks}${ticks}`;
+        marks = `${grid}<line x1="${inner.x}" x2="${inner.x + inner.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.3"/>${marks}${ticks}`;
       }
       return `<g transform="translate(${ox} ${oy})"><text x="${panelWidth / 2}" y="17" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(8, Math.floor(panelWidth / 8))))}</text>${marks}</g>`;
     }).join("");
@@ -3309,22 +3376,23 @@
     const seriesConfig = [{ column: state.chart.y, type: types[0], axis: "left", values: primaryValues }, { column: state.chart.y2, type: types[1], axis: "right", values: secondaryValues }, ...additional.map((entry) => ({ ...entry, values: primary.map((row) => entry.values.get(row.x) ?? null) }))];
     const leftValues = seriesConfig.filter((entry) => entry.axis === "left").flatMap((entry) => entry.values).filter((value) => value !== null);
     const rightValues = seriesConfig.filter((entry) => entry.axis === "right").flatMap((entry) => entry.values).filter((value) => value !== null);
-    const minPrimary = Math.min(0, ...leftValues);
-    const maxPrimary = Math.max(0, ...leftValues) || (minPrimary === 0 ? 1 : 0);
-    const minSecondary = Math.min(0, ...rightValues);
-    const maxSecondary = Math.max(0, ...rightValues) || (minSecondary === 0 ? 1 : 0);
+    const autoMinPrimary = Math.min(0, ...leftValues), autoMinSecondary = Math.min(0, ...rightValues);
+    const leftRange = configuredAxisRange(autoMinPrimary, Math.max(0, ...leftValues) || (autoMinPrimary === 0 ? 1 : 0), "dualLeft");
+    const rightRange = configuredAxisRange(autoMinSecondary, Math.max(0, ...rightValues) || (autoMinSecondary === 0 ? 1 : 0), "dualRight");
+    if (!leftRange || !rightRange) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    const [minPrimary, maxPrimary] = leftRange, [minSecondary, maxSecondary] = rightRange;
+    const leftTicks = configuredTicks("dualLeftTicks", ...leftRange), rightTicks = configuredTicks("dualRightTicks", ...rightRange);
+    if (leftTicks === null || rightTicks === null) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
     const steps = primary.length;
     const step = plot.w / Math.max(1, steps);
-    const grid = state.chart.showGrid ? Array.from({ length: 5 }, (_, index) => {
-      const ratio = index / 4;
+    const defaultTicks = (min, max) => Array.from({ length: 5 }, (_, index) => ({ ratio: index / 4, value: min + (max - min) * index / 4 }));
+    const grid = (leftTicks || defaultTicks(minPrimary, maxPrimary)).map(({ ratio, value }) => {
       const y = plot.y + plot.h - plot.h * ratio;
-      const primaryValue = minPrimary + (maxPrimary - minPrimary) * ratio;
-      const secondaryValue = minSecondary + (maxSecondary - minSecondary) * ratio;
-      return `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${formatDual(primaryValue, 0)}</text><text x="${plot.x + plot.w + 8}" y="${y + 4}" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${formatDual(secondaryValue, 1)}</text>`;
-    }).join("") : "";
+      return `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${formatDual(value, 0)}</text>`;
+    }).join("") + (rightTicks || defaultTicks(minSecondary, maxSecondary)).map(({ ratio, value }) => `<text x="${plot.x + plot.w + 8}" y="${plot.y + plot.h * (1 - ratio) + 4}" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${formatDual(value, 1)}</text>`).join("");
     const labels = [];
     const barSeries = seriesConfig.filter((entry) => entry.type === "bar");
     const layers = seriesConfig.map((entry, series) => {
@@ -3392,13 +3460,15 @@
     const height = Number(state.style.height) || 440;
     const plot = { x: 124, y: 24, w: width - 154, h: height - 80 };
     const values = data.map((row) => row.value);
-    const min = Math.min(0, ...values);
-    const max = Math.max(1, ...values);
+    const range = configuredAxisRange(Math.min(0, ...values), Math.max(1, ...values));
+    if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    const [min, max] = range;
+    if (configuredTicks("axisTicks", min, max) === null) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#8d949b" : "#6b7077";
     const colors = chartColors();
     const yStep = plot.h / Math.max(1, categories.length);
-    const grid = state.chart.showGrid ? gridLinesRange(plot, min, max, fg, "x") : "";
+    const grid = gridLinesRange(plot, min, max, fg, "x");
     const labels = [];
     const points = data.map((row) => {
       const categoryIndex = categories.indexOf(row.x);
@@ -3447,11 +3517,15 @@
     const leftSpace = xTitle ? Math.max(0, axisGap("y")) : 0;
     const bottomSpace = yTitle ? Math.max(0, axisGap("x")) : 0;
     const plot = { x: 140 + leftSpace, y: 28, w: Math.max(50, width - 190 - leftSpace), h: height - 90 - bottomSpace };
-    const min = Math.min(0, ...rows.flatMap((row) => [row.start, row.end]));
-    const max = Math.max(0, ...rows.flatMap((row) => [row.start, row.end]));
+    const values = rows.flatMap((row) => [row.start, row.end]);
+    const autoMin = Math.min(0, ...values), autoMax = Math.max(0, ...values);
+    const range = configuredAxisRange(autoMin, autoMax === autoMin ? autoMax + 1 : autoMax);
+    if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    const [min, max] = range;
+    if (configuredTicks("axisTicks", min, max) === null) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
     const colors = chartColors();
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
-    const grid = state.chart.showGrid ? gridLinesRange(plot, min, max, fg, "x") : "";
+    const grid = gridLinesRange(plot, min, max, fg, "x");
     const x = (value) => plot.x + scaleRange(value, min, max, plot.w);
     const zero = x(0);
     const step = plot.h / Math.max(1, rows.length);
@@ -3496,12 +3570,14 @@
     });
     const total = cumulative;
     const allValues = [0, ...steps.flatMap((step) => [step.start, step.end])];
-    const min = Math.min(...allValues);
-    const max = Math.max(1, ...allValues);
+    const range = configuredAxisRange(Math.min(...allValues), Math.max(1, ...allValues));
+    if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    const [min, max] = range;
+    if (configuredTicks("axisTicks", min, max) === null) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
     const items = state.chart.waterfallTotal ? [...steps, { x: t("waterfallTotal"), value: total, start: 0, end: total, total: true }] : steps;
     const stepWidth = plot.w / Math.max(1, items.length);
     const barWidth = Math.max(4, stepWidth * 0.66);
-    const grid = state.chart.showGrid ? gridLinesRange(plot, min, max, fg, "y") : "";
+    const grid = gridLinesRange(plot, min, max, fg, "y");
     const labels = [];
     const bars = items.map((step, index) => {
       const x = plot.x + index * stepWidth + (stepWidth - barWidth) / 2;
@@ -3530,15 +3606,15 @@
     let out = "";
     const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
     const percentFormat = new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { minimumFractionDigits: state.chart.fixedDecimals ? digits : 0, maximumFractionDigits: digits });
-    for (let index = 0; index <= 4; index += 1) {
-      const value = min + (max - min) * index / 4;
+    const values = configuredTicks("axisTicks", min, max) || Array.from({ length: 5 }, (_, index) => ({ value: min + (max - min) * index / 4 }));
+    for (const { value } of values) {
       const tick = percent ? `${percentFormat.format(value)} %` : format(value);
       if (direction === "x") {
         const x = plot.x + scaleRange(value, min, max, plot.w);
-        out += `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/><text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
+        out += `${state.chart.showGrid ? `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
       } else {
         const y = plot.y + plot.h - scaleRange(value, min, max, plot.h);
-        out += `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/><text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
+        out += `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
       }
     }
     return out;
@@ -3663,11 +3739,11 @@
       const description = `${row.label ? `${row.label}: ` : ""}${format(row.x)} / ${format(row.y)}${row.group ? ` (${row.group})` : ""}${row.size !== null ? `, ${format(row.size)}` : ""}`;
       return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${colors[groups.indexOf(row.group) % colors.length]}" opacity="0.78"><title>${esc(description)}</title></circle>`;
     }).join("");
-    const xTicks = scatterTicks(minX, maxX, logX).map(({ ratio, value }) => {
+    const xTicks = (configuredTicks("scatterXTicks", minX, maxX, logX) || scatterTicks(minX, maxX, logX)).map(({ ratio, value }) => {
       const x = plot.x + ratio * plot.w;
       return `${state.chart.showGrid ? `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(scatterTick(value))}</text>`;
     }).join("");
-    const yTicks = scatterTicks(minY, maxY, logY).map(({ ratio, value }) => {
+    const yTicks = (configuredTicks("scatterYTicks", minY, maxY, logY) || scatterTicks(minY, maxY, logY)).map(({ ratio, value }) => {
       const y = plot.y + plot.h * (1 - ratio);
       return `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(scatterTick(value))}</text>`;
     }).join("");
