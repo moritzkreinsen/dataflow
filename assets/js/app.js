@@ -87,6 +87,8 @@
   Object.assign(translations.en, { lineWidth: "Line width (px)", markerSize: "Marker size (base radius, px)", xTitleGap: "Bottom axis title spacing (px)", yTitleGap: "Left axis title spacing (px)" });
   Object.assign(translations.de, { y2TitleGap: "Abstand rechter Achsentitel (px)" });
   Object.assign(translations.en, { y2TitleGap: "Right axis title spacing (px)" });
+  Object.assign(translations.de, { gridHorizontal: "Horizontale Gitternetzlinien", gridVertical: "Vertikale Gitternetzlinien" });
+  Object.assign(translations.en, { gridHorizontal: "Horizontal grid lines", gridVertical: "Vertical grid lines" });
   Object.assign(translations.de, { axisSettings: "Achsenskalierung", valueAxisSettings: "Wertachse", leftAxisSettings: "Linke Wertachse", rightAxisSettings: "Rechte Wertachse", tickValues: "Eigene Achsenmarkierungen", tickHint: "Leer: automatisch. Werte durch Semikolon trennen, z. B. 0; 0,25; 0,5.", invalidTicks: "Achsenmarkierungen müssen gültig, aufsteigend und innerhalb des Achsenbereichs sein.", dateAxisSettings: "Datumsachse", dateTickHint: "Leer: automatisch. ISO-Daten durch Semikolon trennen, z. B. 2020-01-01; 2021-01-01." });
   Object.assign(translations.en, { axisSettings: "Axis scales", valueAxisSettings: "Value axis", leftAxisSettings: "Left value axis", rightAxisSettings: "Right value axis", tickValues: "Custom ticks", tickHint: "Leave blank for automatic ticks. Separate values with semicolons, e.g. 0; 0.25; 0.5.", invalidTicks: "Ticks must be valid, increasing, and inside the axis range.", dateAxisSettings: "Date axis", dateTickHint: "Leave blank for automatic ticks. Separate ISO dates with semicolons, e.g. 2020-01-01; 2021-01-01." });
   Object.assign(translations.de, { htmlPngHint: "Die aktuelle gefilterte Tabellenseite wird vollständig exportiert. Externe Bilder benötigen eine CORS-Freigabe.", pngSizeAutomatic: "Wird beim Export ermittelt", pngExportError: "PNG-Export nicht möglich: " });
@@ -532,6 +534,8 @@
       stackedPercent: false,
       showLegend: true,
       showGrid: true,
+      gridHorizontal: null,
+      gridVertical: null,
       showLabels: false,
       showSymbols: true,
       waterfallTotal: true,
@@ -1297,8 +1301,8 @@
     if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples) controls.push(toggle("chart.stacked", t("stackSeries")), toggle("chart.stackedPercent", t("stackPercent")));
     if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples && !state.chart.stacked && !state.chart.stackedPercent) controls.push(toggle("chart.lollipop", t("lollipop")));
     if ((["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type) && !(state.chart.smallMultiples && ["bar", "barHorizontal", "line", "area"].includes(type))) || (type === "pie" && state.chart.smallMultiples) || (type === "scatter" && state.chart.scatterGroup)) controls.push(toggle("chart.showLegend", t("showLegend")));
-    if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showGrid", t("showGrid")));
-    if (type === "splitBars") controls.push(toggle("chart.showGrid", t("showGrid")), toggle("chart.showLabels", t("showValues")));
+    if (["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(...["Horizontal", "Vertical"].map((direction) => `<label class="toggle-line"><span>${esc(t(`grid${direction}`))}</span><input type="checkbox" data-grid-direction="${direction.toLowerCase()}"${gridEnabled(direction.toLowerCase()) ? " checked" : ""}></label>`));
+    if (type === "splitBars") controls.push(toggle("chart.showLabels", t("showValues")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showLabels", t("showValues")));
     if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
     if (type === "waterfall") controls.push(toggle("chart.waterfallTotal", t("waterfallTotal")));
@@ -1541,6 +1545,10 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll("[data-grid-direction]").forEach((input) => input.addEventListener("change", () => {
+      state.chart[input.dataset.gridDirection === "horizontal" ? "gridHorizontal" : "gridVertical"] = input.checked;
+      updateAndSave(false);
+    }));
     document.querySelectorAll("[data-language]").forEach((select) => {
       select.addEventListener("change", () => {
         state.language = select.value === "en" ? "en" : "de";
@@ -2550,7 +2558,7 @@
         const right = left + estimatedWidth;
         const fits = left >= x - 1 && right <= x + panelWidth + 1 && left >= previousTickRight + 5;
         if (fits) previousTickRight = right;
-        return `${state.chart.showGrid ? `<line x1="${tx}" x2="${tx}" y1="${plotY}" y2="${plotY + plotHeight}" stroke="${fg}" opacity="0.13"/>` : ""}${fits ? `<text x="${tx}" y="${plotY + plotHeight + 16}" text-anchor="${anchor}" font-size="10" fill="${fg}">${esc(text)}</text>` : ""}`;
+        return `${gridEnabled("vertical") ? `<line class="grid-vertical" x1="${tx}" x2="${tx}" y1="${plotY}" y2="${plotY + plotHeight}" stroke="${fg}" opacity="0.13"/>` : ""}${fits ? `<text x="${tx}" y="${plotY + plotHeight + 16}" text-anchor="${anchor}" font-size="10" fill="${fg}">${esc(text)}</text>` : ""}`;
       }).join("");
       const labelCandidates = [];
       const bars = matrix[gi].map((value, index) => {
@@ -2560,7 +2568,7 @@
         if (state.chart.showLabels && panelWidth >= 64) labelCandidates.push({ x: (zero + end) / 2, y: y + barHeight / 2 + 4, text: format(value), offsets: [[0, 0], [0, -13], [0, 13]] });
         return `<rect class="split-bar" x="${Math.min(zero, end)}" y="${y}" width="${Math.max(1, Math.abs(end - zero))}" height="${barHeight}" fill="${colors[gi % colors.length]}" rx="${state.style.rounded}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(value)}</title></rect>`;
       }).join("");
-      return `<text x="${x + panelWidth / 2}" y="20" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(4, Math.floor(panelWidth / 7))))}<title>${esc(group)}</title></text>${ticks}<line x1="${pos(0)}" x2="${pos(0)}" y1="${plotY}" y2="${plotY + plotHeight}" stroke="${fg}" opacity="0.35"/>${bars}${labelLayer(labelCandidates, { x, y: plotY, w: panelWidth, h: plotHeight }, fg)}`;
+      return `<text x="${x + panelWidth / 2}" y="20" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(4, Math.floor(panelWidth / 7))))}<title>${esc(group)}</title></text>${categoryGrid({ x, y: plotY, w: panelWidth, h: plotHeight }, xValues.length, "horizontal")}${ticks}<line x1="${pos(0)}" x2="${pos(0)}" y1="${plotY}" y2="${plotY + plotHeight}" stroke="${fg}" opacity="0.35"/>${bars}${labelLayer(labelCandidates, { x, y: plotY, w: panelWidth, h: plotHeight }, fg)}`;
     }).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${rowLabels}${panels}</svg>`;
   }
@@ -2708,6 +2716,14 @@
     return plot.x + (index + 0.5) * plot.w / Math.max(1, values.length);
   }
 
+  function xCategoryGrid(plot, values) {
+    const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
+    const range = dated ? dateAxisRange(values) : null;
+    const ticks = range && configuredTicks("dateXTicks", ...range, false, true);
+    const positions = ticks ? ticks.map((tick) => (12 + tick.ratio * (plot.w - 24)) / plot.w) : values.map((_, index) => (xPosition(values, index, plot) - plot.x) / plot.w);
+    return categoryGrid(plot, positions.length, "vertical", positions);
+  }
+
   function renderXYChart(type) {
     const { xValues, groups, matrix } = temporalData(["line", "area"].includes(type) && state.chart.seriesLayout === "long" ? logSeriesData() : groupedData());
     const areaLayers = stackedAreaEnabled() ? stackedAreaData(matrix, state.chart.areaStackMode === "percent") : [];
@@ -2760,7 +2776,7 @@
     if (hasBackground) body = backgroundBars(xValues, backgroundValues, plot, min, max, colors[1 % colors.length], horizontal) + body;
 
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
-      ${grid}${zeroLine}
+      ${horizontal ? categoryGrid(plot, xValues.length, "horizontal") : xCategoryGrid(plot, xValues)}${grid}${zeroLine}
       ${horizontal ? horizontalAxisTitles(plot, fg, xAxisTitle, yAxisTitle) : axisLabels(xValues, plot, fg, muted, xAxisTitle, yAxisTitle)}
       ${body}
       ${hasBackground ? legend([state.chart.y, state.chart.backgroundColumn], colors, width, height, fg, false, legendAxisStart(plot, leftTitle, horizontal ? xValues.map((value) => shorten(value, 14)) : [format(min), format(max)], horizontal)) : legend(groups, colors, width, height, fg, false, legendAxisStart(plot, leftTitle, horizontal ? xValues.map((value) => shorten(value, 14)) : [format(min), format(max)], horizontal))}
@@ -2837,7 +2853,7 @@
     const logMin = Math.log10(min), logMax = Math.log10(max);
     const grid = (ticks || Array.from({ length: 5 }, (_, i) => ({ ratio: i / 4, value: 10 ** (logMin + (logMax - logMin) * i / 4) }))).map(({ ratio, value }) => {
       const y = plot.y + plot.h * (1 - ratio);
-      return `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${format(value)}</text>`;
+      return `${gridEnabled("horizontal") ? `<line class="grid-horizontal" x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${format(value)}</text>`;
     }).join("");
     const transformed = matrix.map((row) => row.map((value) => value === null ? null : Math.log10(value) - logMin));
     const labels = [];
@@ -2852,7 +2868,7 @@
       const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length], true) : "";
       return `${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>${markers}`;
     }).join("");
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg, false, legendAxisStart(plot, yTitle, [format(min), format(max)]))}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${xCategoryGrid(plot, xValues)}${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg, false, legendAxisStart(plot, yTitle, [format(min), format(max)]))}</svg>`;
   }
 
   function configuredAxisRange(min, max, key = "axis") {
@@ -2957,6 +2973,29 @@
   function lineWidth() { return Math.max(0.5, Math.min(12, Number(state.chart.lineWidth) || 3)); }
   function markerRadius() { return Math.max(1, Math.min(16, Number(state.chart.markerSize) || 4)); }
   function axisGap(axis) { return Math.max(-12, Math.min(40, Number(state.chart[`${axis}TitleGap`]) || 0)); }
+
+  function gridEnabled(direction) {
+    const explicit = state.chart[direction === "horizontal" ? "gridHorizontal" : "gridVertical"];
+    if (typeof explicit === "boolean") return explicit;
+    if (!state.chart.showGrid) return false;
+    if (state.chart.type === "scatter") return true;
+    const horizontalValueAxis = ["barHorizontal", "splitBars", "dot", "interval", "arrow", "bullet"].includes(state.chart.type) || (state.chart.type === "bar" && state.chart.horizontal);
+    return direction === (horizontalValueAxis ? "vertical" : "horizontal");
+  }
+
+  function categoryGrid(plot, count, direction, positions = null) {
+    if (!gridEnabled(direction)) return "";
+    const color = state.style.dark ? "#f7f7f1" : state.style.textColor;
+    return Array.from({ length: count }, (_, index) => {
+      const position = positions ? positions[index] : (index + 0.5) / Math.max(1, count);
+      if (direction === "vertical") {
+        const x = plot.x + position * plot.w;
+        return `<line class="grid-vertical" x1="${x}" x2="${x}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${color}" opacity="0.12"/>`;
+      }
+      const y = plot.y + position * plot.h;
+      return `<line class="grid-horizontal" x1="${plot.x}" x2="${plot.x + plot.w}" y1="${y}" y2="${y}" stroke="${color}" opacity="0.12"/>`;
+    }).join("");
+  }
 
   function verticalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent) {
     const step = plot.w / Math.max(1, xValues.length);
@@ -3275,7 +3314,7 @@
           return `<text x="${inner.x - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="${fg}">${esc(shorten(xValues[index], 5))}</text><rect x="${Math.min(zero, end)}" y="${y - step * 0.3}" width="${Math.abs(end - zero)}" height="${Math.max(1, step * 0.6)}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(value)}</title></rect>`;
         }).join("");
         if (state.chart.showLabels) marks += labelLayer(values.map((value, index) => value === null ? null : ({ x: inner.x + scaleRange(value, min, max, inner.w), y: inner.y + (index + 0.5) * step, text: format(value), offsets: [[0, 0], [0, -13], [0, 13]] })).filter(Boolean), inner, fg);
-        marks = `${gridLinesRange(inner, min, max, fg, "x")}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
+        marks = `${categoryGrid(inner, xValues.length, "horizontal")}${gridLinesRange(inner, min, max, fg, "x")}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
       } else {
         const step = inner.w / Math.max(1, xValues.length);
         const zero = logarithmic ? inner.y + inner.h : inner.y + inner.h - scaleRange(0, min, max, inner.h);
@@ -3305,9 +3344,9 @@
         }).join("");
         const grid = logarithmic ? (configuredTicks("axisTicks", min, max, true) || scatterTicks(min, max, true)).map(({ ratio, value }) => {
           const y = inner.y + inner.h * (1 - ratio);
-          return `${state.chart.showGrid ? `<line x1="${inner.x}" y1="${y}" x2="${inner.x + inner.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${inner.x - 8}" y="${y + 4}" text-anchor="end" font-size="9" fill="${fg}" opacity="0.62">${format(value)}</text>`;
+          return `${gridEnabled("horizontal") ? `<line class="grid-horizontal" x1="${inner.x}" y1="${y}" x2="${inner.x + inner.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${inner.x - 8}" y="${y + 4}" text-anchor="end" font-size="9" fill="${fg}" opacity="0.62">${format(value)}</text>`;
         }).join("") : gridLinesRange(inner, min, max, fg, "y");
-        marks = `${grid}<line x1="${inner.x}" x2="${inner.x + inner.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.3"/>${marks}${ticks}`;
+        marks = `${xCategoryGrid(inner, xValues)}${grid}<line x1="${inner.x}" x2="${inner.x + inner.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.3"/>${marks}${ticks}`;
       }
       return `<g transform="translate(${ox} ${oy})"><text x="${panelWidth / 2}" y="17" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(8, Math.floor(panelWidth / 8))))}</text>${marks}</g>`;
     }).join("");
@@ -3411,7 +3450,7 @@
     const defaultTicks = (min, max) => Array.from({ length: 5 }, (_, index) => ({ ratio: index / 4, value: min + (max - min) * index / 4 }));
     const grid = (leftTicks || defaultTicks(minPrimary, maxPrimary)).map(({ ratio, value }) => {
       const y = plot.y + plot.h - plot.h * ratio;
-      return `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${formatDual(value, 0)}</text>`;
+      return `${gridEnabled("horizontal") ? `<line class="grid-horizontal" x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${formatDual(value, 0)}</text>`;
     }).join("") + (rightTicks || defaultTicks(minSecondary, maxSecondary)).map(({ ratio, value }) => `<text x="${plot.x + plot.w + 8}" y="${plot.y + plot.h * (1 - ratio) + 4}" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${formatDual(value, 1)}</text>`).join("");
     const labels = [];
     const barSeries = seriesConfig.filter((entry) => entry.type === "bar");
@@ -3447,7 +3486,7 @@
     const leftLabel = yTitle ? `<text x="${leftX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${leftX} ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
     const rightX = width - 16 + Math.min(0, axisGap("y2"));
     const rightLabel = y2Title ? `<text x="${rightX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(90 ${rightX} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg, false, yTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [formatDual(minPrimary, 0), formatDual(maxPrimary, 0)]))}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${categoryGrid(plot, primary.length, "vertical")}${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg, false, yTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [formatDual(minPrimary, 0), formatDual(maxPrimary, 0)]))}</svg>`;
   }
 
   function dualLine(points, color, fg, label, showValues) {
@@ -3501,7 +3540,7 @@
     }).join("");
     const categoryLabels = categories.map((category, index) => `<text x="${plot.x - 10}" y="${plot.y + yStep * index + yStep / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(category, 18))}</text>`).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
-      ${grid}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
+      ${categoryGrid(plot, categories.length, "horizontal")}${grid}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       ${categoryLabels}${points}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg, false, legendAxisStart(plot, "", categories.map((value) => shorten(value, 18))))}
     </svg>`;
   }
@@ -3571,7 +3610,7 @@
       }
       return `<g><title>${esc(row.name)}: ${esc(state.chart.y)} ${format(row.start)}; ${esc(state.chart.y2)} ${format(row.end)}</title><text x="${plot.x - 10}" y="${cy + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(row.name, 20))}</text>${mark}</g>`;
     }).join("");
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${grid}<line x1="${zero}" x2="${zero}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.35"/>${body}${labelLayer(labels, plot, fg)}${horizontalAxisTitles(plot, fg, xTitle, yTitle)}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${categoryGrid(plot, rows.length, "horizontal")}${grid}<line x1="${zero}" x2="${zero}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.35"/>${body}${labelLayer(labels, plot, fg)}${horizontalAxisTitles(plot, fg, xTitle, yTitle)}</svg>`;
   }
 
   function renderWaterfall() {
@@ -3613,7 +3652,7 @@
     }).join("");
     const zeroY = plot.y + plot.h - scaleRange(0, min, max, plot.h);
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
-      ${grid}<line x1="${plot.x}" y1="${zeroY}" x2="${plot.x + plot.w}" y2="${zeroY}" stroke="${fg}" opacity="0.32"/>${bars}${labelLayer(labels, plot, fg)}
+      ${categoryGrid(plot, items.length, "vertical")}${grid}<line x1="${plot.x}" y1="${zeroY}" x2="${plot.x + plot.w}" y2="${zeroY}" stroke="${fg}" opacity="0.32"/>${bars}${labelLayer(labels, plot, fg)}
     </svg>`;
   }
 
@@ -3631,10 +3670,10 @@
       const tick = percent ? `${percentFormat.format(value)} %` : format(value);
       if (direction === "x") {
         const x = plot.x + scaleRange(value, min, max, plot.w);
-        out += `${state.chart.showGrid ? `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
+        out += `${gridEnabled("vertical") ? `<line class="grid-vertical" x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
       } else {
         const y = plot.y + plot.h - scaleRange(value, min, max, plot.h);
-        out += `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
+        out += `${gridEnabled("horizontal") ? `<line class="grid-horizontal" x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${tick}</text>`;
       }
     }
     return out;
@@ -3761,11 +3800,11 @@
     }).join("");
     const xTicks = (configuredTicks("scatterXTicks", minX, maxX, logX) || scatterTicks(minX, maxX, logX)).map(({ ratio, value }) => {
       const x = plot.x + ratio * plot.w;
-      return `${state.chart.showGrid ? `<line x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(scatterTick(value))}</text>`;
+      return `${gridEnabled("vertical") ? `<line class="grid-vertical" x1="${x}" y1="${plot.y}" x2="${x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${x}" y="${plot.y + plot.h + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(scatterTick(value))}</text>`;
     }).join("");
     const yTicks = (configuredTicks("scatterYTicks", minY, maxY, logY) || scatterTicks(minY, maxY, logY)).map(({ ratio, value }) => {
       const y = plot.y + plot.h * (1 - ratio);
-      return `${state.chart.showGrid ? `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(scatterTick(value))}</text>`;
+      return `${gridEnabled("horizontal") ? `<line class="grid-horizontal" x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(scatterTick(value))}</text>`;
     }).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img">
       ${xTicks}${yTicks}<line x1="${plot.x}" y1="${plot.y + plot.h}" x2="${plot.x + plot.w}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
