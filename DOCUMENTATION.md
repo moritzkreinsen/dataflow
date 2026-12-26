@@ -98,9 +98,16 @@ Each series can independently use columns, lines, areas or points and can be
 assigned to the left or right axis. The axes can have separate unit suffixes;
 series sharing an axis should use compatible units. Missing observations are omitted rather
 than treated as zero. Other numerical charts offer precision, prefix and suffix
-settings; columns, bars, lines and areas also support explicit axis limits that
-must include all displayed values. Chart marks with data descriptions can be
+settings. Numeric value axes, both scatter axes, both dual-axis scales and date
+axes support custom bounds and semicolon-separated tick values. Blank fields
+use automatic values. Numeric bounds must include all displayed values; date
+bounds must include all observations. Ticks must be strictly increasing and
+inside their axis range. Category axes do not support numeric bounds. Chart marks with data descriptions can be
 focused by keyboard or hovered to show their values.
+
+Horizontal and vertical grid lines can be enabled separately. The publish panel
+can create an independent project copy in a new tab; password-protected data
+remains encrypted in the copy.
 
 Line charts, including small multiples, can use a logarithmic value axis. Only
 strictly positive observed values and positive bounds are valid; missing
@@ -277,6 +284,17 @@ use the nearest endpoint color. The optional legend is included in exports.
 The number-format panel can display a fixed number of decimal places, including
 trailing zeroes. This setting applies to formatted values in the visualization
 and exports; it does not modify the underlying data.
+
+### Matrix Heatmaps
+
+The matrix heatmap uses one row per cell, with separate columns for row label,
+column label, color value and optional displayed text. Each row/column pair
+must be unique. Numeric values can use the configured heatmap scale, categorical
+values can be assigned individual colors, and direct colors use six-digit hex
+values. Missing cells remain uncolored; a colored cell can have an empty text
+label. The lower-triangle option uses a common row and column order, and column
+labels can be rotated. Larger matrices expand the export dimensions to preserve
+cell detail. The German and English demos include a fictional matrix example.
 
 ## Date axes
 

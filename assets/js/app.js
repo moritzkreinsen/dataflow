@@ -87,6 +87,8 @@
   Object.assign(translations.en, { lineWidth: "Line width (px)", markerSize: "Marker size (base radius, px)", xTitleGap: "Bottom axis title spacing (px)", yTitleGap: "Left axis title spacing (px)" });
   Object.assign(translations.de, { y2TitleGap: "Abstand rechter Achsentitel (px)" });
   Object.assign(translations.en, { y2TitleGap: "Right axis title spacing (px)" });
+  Object.assign(translations.de, { matrixHeatmap: "Matrix-Heatmap", matrixRow: "Zeilenlabel", matrixColumn: "Spaltenlabel", matrixColor: "Farbwert", matrixText: "Textbeschriftung", matrixMode: "Farbzuordnung", matrixNumeric: "Numerische Farbskala", matrixCategories: "Kategorien", matrixDirect: "Hex-Farbwerte", matrixLower: "Nur unteres Dreieck", matrixAngle: "Spaltenlabels drehen", matrixCellSize: "Zellgröße (px)", matrixColorAssignments: "Farben der Kategorien", matrixInvalid: "Bitte gültige Spalten für Zeilenlabel, Spaltenlabel und Farbwert auswählen.", matrixDuplicate: "Jede Zeilen-/Spaltenkombination darf nur einmal vorkommen.", matrixInvalidColor: "Farbwerte müssen zur gewählten Farbzuordnung passen.", matrixTooLarge: "Die Matrix ist für die gewählte Zell- oder Schriftgröße zu groß." });
+  Object.assign(translations.en, { matrixHeatmap: "Matrix heatmap", matrixRow: "Row label", matrixColumn: "Column label", matrixColor: "Color value", matrixText: "Text label", matrixMode: "Color mapping", matrixNumeric: "Numeric color scale", matrixCategories: "Categories", matrixDirect: "Hex colors", matrixLower: "Lower triangle only", matrixAngle: "Rotate column labels", matrixCellSize: "Cell size (px)", matrixColorAssignments: "Category colors", matrixInvalid: "Select valid row label, column label and color value columns.", matrixDuplicate: "Each row and column combination must occur only once.", matrixInvalidColor: "Color values must match the selected color mapping.", matrixTooLarge: "The matrix is too large for the selected cell or font size." });
   Object.assign(translations.de, { duplicateProject: "Projekt duplizieren", duplicateFailed: "Projekt konnte nicht dupliziert werden: ", duplicatePopup: "Bitte erlaube ein neues Browser-Tab, um das Projekt zu duplizieren." });
   Object.assign(translations.en, { duplicateProject: "Duplicate project", duplicateFailed: "Could not duplicate project: ", duplicatePopup: "Please allow a new browser tab to duplicate the project." });
   Object.assign(translations.de, { gridHorizontal: "Horizontale Gitternetzlinien", gridVertical: "Vertikale Gitternetzlinien" });
@@ -431,6 +433,10 @@
     const median = de ? "Median" : "Median", iqr = "IQR", score = de ? "Wert" : "Value";
     const heatRows = [0.2, 0.4, 0.6, 0.8].flatMap((med, mi) => [0.1, 0.2, 0.3, 0.4, 0.5].map((spread, si) => ({ [median]: med.toFixed(1), [iqr]: spread.toFixed(1), [score]: [[0.08, 0.2, 0.35, 0.5, 0.62], [0.18, 0.34, 0.52, 0.68, 0.77], [0.31, 0.48, 0.64, 0.81, 0.9], [0.4, 0.57, 0.75, 0.9, 1]][mi][si] })));
     add(de ? "Bewertung nach Median und IQR" : "Score by median and IQR", de ? "Fiktive Werte zwischen null und eins für verschiedene Kombinationen von Median und IQR." : "Fictional scores between zero and one for combinations of median and IQR.", [iqr, median, score], heatRows, { type: "heatmap", x: iqr, y: score, group: median, seriesLayout: "long", heatmapPalette: "ryg", decimalPlaces: 2, fixedDecimals: true, showLabels: true, xAxisLabelMode: "column", yAxisLabelMode: "column" });
+    const matrixRow = de ? "Zeile" : "Row", matrixColumn = de ? "Spalte" : "Column", matrixColor = de ? "Zusammenhang" : "Correlation", matrixText = de ? "Signifikanz" : "Significance";
+    const variables = de ? ["Bildung", "Einkommen", "Gesundheit", "Alter", "Zufriedenheit"] : ["Education", "Income", "Health", "Age", "Satisfaction"];
+    const matrixRows = variables.flatMap((row, i) => variables.slice(0, i + 1).map((col, j) => ({ [matrixRow]: row, [matrixColumn]: col, [matrixColor]: i === j ? 1 : Number((0.08 + ((i * 13 + j * 7) % 70) / 100).toFixed(2)), [matrixText]: i === j ? "" : (i + j) % 3 === 0 ? "***" : (i + j) % 3 === 1 ? "**" : "*" })));
+    add(de ? "Zusammenhänge zwischen Merkmalen" : "Relationships between variables", de ? "Fiktive Zusammenhänge und Signifikanzmarkierungen im unteren Dreieck." : "Fictional correlations and significance markers in the lower triangle.", [matrixRow, matrixColumn, matrixColor, matrixText], matrixRows, { type: "matrixHeatmap", matrixRow, matrixColumn, matrixColor, matrixText, matrixLower: true, heatmapPalette: "ryg", heatmapShowLegend: true });
     const country = de ? "Land" : "Country", code = de ? "Code" : "Code", trend = de ? "Indexverlauf" : "Index trend", cohort = de ? "Kohorte" : "Cohort";
     const tableRows = (de ? ["Deutschland", "Frankreich", "Japan", "Kanada"] : ["Germany", "France", "Japan", "Canada"]).map((name, i) => ({ [country]: name, [code]: ["DE", "FR", "JP", "CA"][i], [trend]: ["78;82;87;91;95", "70;74;75;80;86", "81;80;85;89;93", "73;76;82;85;90"][i], [cohort]: i % 2 ? "B" : "A" }));
     add(de ? "Indexverlauf nach Land" : "Index trends by country", de ? "Fiktive Beobachtungen mit Zeitreihen und Kohorten." : "Fictional observations with time series and cohorts.", [country, code, trend, cohort], tableRows, { type: "table", tableMobileCards: true, tableColumnStyles: [{ column: code, mode: "flag" }, { column: trend, mode: "line" }, { column: country, mode: "category", colorBy: cohort }] });
@@ -506,6 +512,15 @@
       heatmapShowLegend: true,
       heatmapStops: [{ value: "0", color: "#d73027" }, { value: "0.5", color: "#fee08b" }, { value: "1", color: "#1a9850" }],
       heatmapSavedStops: {},
+      matrixRow: "",
+      matrixColumn: "",
+      matrixColor: "",
+      matrixText: "",
+      matrixColorMode: "numeric",
+      matrixColors: [],
+      matrixLower: false,
+      matrixAngle: "90",
+      matrixCellSize: 32,
       valuePrefix: "",
       valueSuffix: "",
       axisMin: "",
@@ -1125,11 +1140,12 @@
           ${typeButton("table", t("table"), iconTable())}
           ${typeButton("cards", t("cards"), iconCards())}
           ${typeButton("heatmap", t("heatmap"), iconHeat())}
+          ${typeButton("matrixHeatmap", t("matrixHeatmap"), iconHeat())}
           ${typeButton("map", t("map"), iconMap())}
         </div>
       </div>
       ${renderVisualizeColumns(type)}
-      ${type === "heatmap" ? renderHeatmapColorControls() : ""}
+      ${type === "heatmap" || (type === "matrixHeatmap" && state.chart.matrixColorMode === "numeric") ? renderHeatmapColorControls() : ""}
       ${type === "map" ? renderMapDesignControls() : ""}
       ${axisTypes.includes(type) ? renderAxisControls() : ""}
       ${renderAxisScaleControls(type)}
@@ -1139,6 +1155,10 @@
   }
 
   function renderVisualizeColumns(type) {
+    if (type === "matrixHeatmap") {
+      const field = (key, label, optional = false) => `<label>${esc(t(label))}<select data-bind="chart.${key}">${optional ? `<option value="">${esc(t("none"))}</option>` : ""}${columnOptions(state.chart[key], false)}</select></label>`;
+      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${field("matrixRow", "matrixRow")}${field("matrixColumn", "matrixColumn")}</div><div class="field-row">${field("matrixColor", "matrixColor")}${field("matrixText", "matrixText", true)}</div><label>${esc(t("matrixMode"))}<select data-bind="chart.matrixColorMode">${option("numeric", t("matrixNumeric"), state.chart.matrixColorMode)}${option("categorical", t("matrixCategories"), state.chart.matrixColorMode)}${option("direct", t("matrixDirect"), state.chart.matrixColorMode)}</select></label>${state.chart.matrixColorMode === "categorical" ? renderMatrixColorAssignments() : ""}</div>`;
+    }
     const aggregation = `<label>${esc(t("aggregation"))}<select data-bind="chart.aggregate">
       ${option("sum", t("sum"), state.chart.aggregate)}
       ${option("avg", t("average"), state.chart.aggregate)}
@@ -1267,7 +1287,7 @@
   }
 
   function renderAxisScaleControls(type) {
-    const axes = type === "scatter" ? [["scatterX", t("xAxis"), false], ["scatterY", t("yAxis"), false]] : type === "dual" ? [["dualLeft", t("leftAxisSettings"), false], ["dualRight", t("rightAxisSettings"), false]] : ["bar", "barHorizontal", "line", "area", "dot", "waterfall", "interval", "arrow", "bullet"].includes(type) ? [["axis", t("valueAxisSettings"), false]] : [];
+    const axes = type === "scatter" ? [["scatterX", t("xAxis"), false], ["scatterY", t("yAxis"), false]] : type === "dual" ? [["dualLeft", t("leftAxisSettings"), false], ["dualRight", t("rightAxisSettings"), false]] : ["bar", "barHorizontal", "splitBars", "line", "area", "dot", "waterfall", "interval", "arrow", "bullet"].includes(type) ? [["axis", t("valueAxisSettings"), false]] : [];
     if (["line", "area"].includes(type) && state.chart.xScaleMode === "date") axes.unshift(["dateX", t("dateAxisSettings"), true]);
     if (!axes.length) return "";
     return `<div class="panel"><h2 class="panel-title">${esc(t("axisSettings"))}</h2>${axes.map(([key, title, date]) => `<h3 class="panel-title">${esc(title)}</h3><div class="field-row">${["Min", "Max"].map((bound) => `<label>${esc(t(bound === "Min" ? "axisMin" : "axisMax"))}<input type="${date ? "date" : "number"}"${date ? "" : ' step="any"'} data-bind="chart.${key}${bound}" value="${esc(state.chart[`${key}${bound}`] ?? "")}"></label>`).join("")}</div><label>${esc(t("tickValues"))}<input type="text" data-bind="chart.${key}Ticks" value="${esc(state.chart[`${key}Ticks`] || "")}"></label><p class="hint">${esc(t(date ? "dateTickHint" : "tickHint"))}</p>`).join("")}<p class="hint">${esc(t("axisRangeHint"))}</p></div>`;
@@ -1277,6 +1297,20 @@
     const palette = state.chart.heatmapPalette || "theme";
     const stops = Array.isArray(state.chart.heatmapStops) ? state.chart.heatmapStops : [];
     return `<div class="panel"><h2 class="panel-title">${esc(t("heatmapColors"))}</h2><label>${esc(t("heatmapColors"))}<select data-bind="chart.heatmapPalette">${option("theme", t("heatmapTheme"), palette)}${option("ryg", t("heatmapRyg"), palette)}${option("custom", t("heatmapCustom"), palette)}</select></label>${palette !== "theme" ? `<label>${esc(t("heatmapInterpolation"))}<select data-bind="chart.heatmapInterpolation">${option("continuous", t("heatmapContinuous"), state.chart.heatmapInterpolation)}${option("steps", t("heatmapSteps"), state.chart.heatmapInterpolation)}</select></label>${stops.map((stop, index) => `<div class="heatmap-stop"><label>${esc(t("heatmapThreshold"))} ${index + 1}<input type="number" step="any" data-heatmap-stop="${index}" data-stop-field="value" value="${esc(stop.value)}"></label><label>${esc(t("heatmapStopColor"))} ${index + 1}<input type="color" data-heatmap-stop="${index}" data-stop-field="color" value="${esc(stop.color)}"></label><button class="icon" type="button" data-remove-heatmap-stop="${index}" aria-label="${esc(t("heatmapRemoveStop"))} ${index + 1}" title="${esc(t("heatmapRemoveStop"))}"${stops.length <= 2 ? " disabled" : ""}>×</button></div>`).join("")}<button type="button" data-add-heatmap-stop${stops.length >= 8 ? " disabled" : ""}>${esc(t("heatmapAddStop"))}</button><p class="hint">${esc(t("heatmapStopHint"))}</p>${toggle("chart.heatmapShowLegend", t("heatmapLegend"))}` : ""}</div>`;
+  }
+
+  function matrixCategories() {
+    return unique(state.data.rows.map((row) => String(row[state.chart.matrixColor] ?? "").trim()).filter(Boolean));
+  }
+
+  function matrixCategoryColor(value, index) {
+    const saved = Array.isArray(state.chart.matrixColors) ? state.chart.matrixColors.find((entry) => entry.value === value) : null;
+    const fallback = chartColors()[index % chartColors().length];
+    return saved && /^#[0-9a-f]{6}$/i.test(saved.color) ? saved.color : /^#[0-9a-f]{6}$/i.test(fallback) ? fallback : "#1b73e8";
+  }
+
+  function renderMatrixColorAssignments() {
+    return `<h3 class="panel-title">${esc(t("matrixColorAssignments"))}</h3>${matrixCategories().map((value, index) => `<label>${esc(value)}<input type="color" data-matrix-color="${index}" value="${esc(matrixCategoryColor(value, index))}"></label>`).join("")}`;
   }
 
   function renderMapDesignControls() {
@@ -1291,6 +1325,7 @@
 
   function renderVisualizeAppearance(type) {
     const controls = [];
+    if (type === "matrixHeatmap") controls.push(toggle("chart.matrixLower", t("matrixLower")), `<label>${esc(t("matrixAngle"))}<select data-bind="chart.matrixAngle">${option("0", "0°", state.chart.matrixAngle)}${option("45", "45°", state.chart.matrixAngle)}${option("90", "90°", state.chart.matrixAngle)}</select></label><label>${esc(t("matrixCellSize"))}<input type="number" min="16" max="80" step="1" data-bind="chart.matrixCellSize" value="${esc(state.chart.matrixCellSize)}"></label>`);
     if (["line", "area", "dual", "scatter", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("lineWidth"))}<input type="number" min="0.5" max="12" step="0.5" data-bind="chart.lineWidth" value="${esc(state.chart.lineWidth)}"></label>`);
     if (["line", "area", "dual", "scatter", "dot", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("markerSize"))}<input type="number" min="1" max="16" step="0.5" data-bind="chart.markerSize" value="${esc(state.chart.markerSize)}"></label>`);
     if (!["table", "cards", "map", "pie", "seats"].includes(type)) controls.push(`<label>${esc(t("axisFontSize"))}<input type="number" min="8" max="24" data-bind="chart.axisFontSize" value="${esc(state.chart.axisFontSize)}"></label><label>${esc(t("valueFontSize"))}<input type="number" min="8" max="24" data-bind="chart.valueFontSize" value="${esc(state.chart.valueFontSize)}"></label>`);
@@ -1610,6 +1645,8 @@
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.axisScale" ||
           input.dataset.bind === "chart.xScaleMode" ||
+          input.dataset.bind === "chart.matrixColorMode" ||
+          input.dataset.bind === "chart.matrixColor" ||
           input.dataset.bind === "chart.scatterGroup" ||
           input.dataset.bind === "chart.tableHighlightColumn"
         );
@@ -1622,6 +1659,16 @@
         updateAndSave(true);
       });
     });
+
+    document.querySelectorAll("[data-matrix-color]").forEach((input) => input.addEventListener("input", () => {
+      const value = matrixCategories()[Number(input.dataset.matrixColor)];
+      if (value === undefined) return;
+      if (!Array.isArray(state.chart.matrixColors)) state.chart.matrixColors = [];
+      const entry = state.chart.matrixColors.find((item) => item.value === value);
+      if (entry) entry.color = input.value;
+      else state.chart.matrixColors.push({ value, color: input.value });
+      updateAndSave(false);
+    }));
 
     document.querySelectorAll("[data-split-column]").forEach((input) => {
       input.addEventListener("change", () => {
@@ -2261,7 +2308,7 @@
       Object.defineProperty(row, name, { value, writable: true, enumerable: true, configurable: true });
     });
     state.data.columns[index] = name;
-    ["x", "y", "y2", "group", "lat", "lon", "label", "mapRegion", "scatterGroup", "scatterSize", "confidenceLower", "confidenceUpper", "backgroundColumn", "tableSort", "tableHighlightColumn"].forEach((key) => {
+    ["x", "y", "y2", "group", "lat", "lon", "label", "mapRegion", "scatterGroup", "scatterSize", "confidenceLower", "confidenceUpper", "backgroundColumn", "tableSort", "tableHighlightColumn", "matrixRow", "matrixColumn", "matrixColor", "matrixText"].forEach((key) => {
       if (state.chart[key] === old) state.chart[key] = name;
     });
     ["seriesColumns", "splitColumns", "tableColumns"].forEach((key) => {
@@ -2301,6 +2348,11 @@
 
   function normalizeChartColumns() {
     const numeric = columns().filter(isNumericColumn);
+    if (state.chart.type === "matrixHeatmap") {
+      const fields = ["matrixRow", "matrixColumn", "matrixColor"];
+      fields.forEach((key, index) => { if (!columns().includes(state.chart[key])) state.chart[key] = columns()[index] || ""; });
+      if (state.chart.matrixText && !columns().includes(state.chart.matrixText)) state.chart.matrixText = "";
+    }
     if (["scatter"].includes(state.chart.type)) {
       if (!numeric.includes(state.chart.x)) state.chart.x = numeric[0] || "";
       if (!numeric.includes(state.chart.y) || (state.chart.y === state.chart.x && numeric.length > 1)) {
@@ -2390,6 +2442,7 @@
     if (state.chart.type === "waterfall") return renderWaterfall();
     if (["interval", "arrow", "bullet"].includes(state.chart.type)) return renderComparisonChart();
     if (state.chart.type === "heatmap") return renderHeatmap();
+    if (state.chart.type === "matrixHeatmap") return renderMatrixHeatmap();
     if (state.chart.type === "map") return renderMap();
     return renderXYChart(state.chart.type);
   }
@@ -2403,7 +2456,8 @@
     }
     if (confidenceProblem()) return t("invalidConfidence");
     if (backgroundComparisonEnabled() && (!isNumericColumn(state.chart.backgroundColumn) || state.chart.backgroundColumn === state.chart.y || state.chart.aggregate === "count")) return t("backgroundComparisonError");
-    if (state.chart.type === "heatmap" && state.chart.heatmapPalette !== "theme" && !validHeatmapStops()) return t("heatmapInvalidStops");
+    if ((state.chart.type === "heatmap" || (state.chart.type === "matrixHeatmap" && state.chart.matrixColorMode === "numeric")) && state.chart.heatmapPalette !== "theme" && !validHeatmapStops()) return t("heatmapInvalidStops");
+    if (state.chart.type === "matrixHeatmap") return matrixDataProblem();
     if (state.chart.type === "splitBars") {
       const selected = (state.chart.splitColumns || []).filter((column) => column !== state.chart.x && columns().includes(column) && isNumericColumn(column));
       if (selected.length < 2 || selected.length > 6) return t("splitInvalid");
@@ -2571,14 +2625,20 @@
       const min = Math.min(0, ...values), max = Math.max(0, ...values);
       return min === max ? [min, max + 1] : [min, max];
     };
-    const shared = axisRange(allValues);
+    const autoShared = axisRange(allValues);
+    const shared = configuredAxisRange(...autoShared);
+    if (!shared) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    const ranges = matrix.map((series) => state.chart.splitScale === "independent" ? configuredAxisRange(...axisRange(series.filter(Number.isFinite))) : shared);
+    if (ranges.some((range) => !range)) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    if (ranges.some((range) => configuredTicks("axisTicks", ...range) === null)) return `<div class="empty-state">${esc(t("invalidTicks"))}</div>`;
     const rowLabels = xValues.map((value, index) => `<text x="${labelWidth - 8}" y="${plotY + (index + 0.5) * rowHeight + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(value, Math.max(4, Math.floor((labelWidth - 16) / 6))))}<title>${esc(value)}</title></text>`).join("");
     const panels = groups.map((group, gi) => {
       const x = labelWidth + gi * (panelWidth + gap), reversed = state.chart.splitMirror && groups.length === 2 && gi === 0;
-      const [min, max] = state.chart.splitScale === "independent" ? axisRange(matrix[gi].filter(Number.isFinite)) : shared;
+      const [min, max] = ranges[gi];
       const pos = (value) => x + (reversed ? panelWidth - scaleRange(value, min, max, panelWidth) : scaleRange(value, min, max, panelWidth));
       let previousTickRight = -Infinity;
-      const tickValues = [min, ...(min < 0 && max > 0 ? [0] : []), max].sort((a, b) => pos(a) - pos(b));
+      const custom = configuredTicks("axisTicks", min, max);
+      const tickValues = (custom ? custom.map((tick) => tick.value) : [min, ...(min < 0 && max > 0 ? [0] : []), max]).sort((a, b) => pos(a) - pos(b));
       const ticks = tickValues.map((value) => {
         const tx = pos(value);
         const anchor = value === min ? (reversed ? "end" : "start") : value === max ? (reversed ? "start" : "end") : "middle";
@@ -3882,6 +3942,71 @@
     return new Set(formatted).size === new Set(values).size ? formatted : values;
   }
 
+  function matrixDataProblem() {
+    const { matrixRow, matrixColumn, matrixColor, matrixText, matrixColorMode } = state.chart;
+    if (![matrixRow, matrixColumn, matrixColor].every((column) => column && columns().includes(column)) || (matrixText && !columns().includes(matrixText))) return t("matrixInvalid");
+    const seen = new Set();
+    for (const row of state.data.rows) {
+      const rowName = String(row[matrixRow] ?? "").trim(), columnName = String(row[matrixColumn] ?? "").trim();
+      if (!rowName || !columnName) return t("matrixInvalid");
+      const key = JSON.stringify([rowName, columnName]);
+      if (seen.has(key)) return t("matrixDuplicate");
+      seen.add(key);
+      const color = String(row[matrixColor] ?? "").trim();
+      if (color && ((matrixColorMode === "numeric" && !Number.isFinite(parseNumber(color))) || (matrixColorMode === "direct" && !/^#[0-9a-f]{6}$/i.test(color)))) return t("matrixInvalidColor");
+    }
+    return "";
+  }
+
+  function renderMatrixHeatmap() {
+    const { matrixRow, matrixColumn, matrixColor, matrixText, matrixColorMode } = state.chart;
+    const rows = unique(state.data.rows.map((row) => String(row[matrixRow]).trim()));
+    const columnsList = unique(state.data.rows.map((row) => String(row[matrixColumn]).trim()));
+    const sameLabels = rows.length === columnsList.length && rows.every((name) => columnsList.includes(name));
+    const shared = state.chart.matrixLower ? unique([...rows, ...columnsList]) : null;
+    const rowNames = shared || rows, columnNames = shared || (sameLabels ? rows : columnsList);
+    const entries = new Map(state.data.rows.map((row) => [JSON.stringify([String(row[matrixRow]).trim(), String(row[matrixColumn]).trim()]), row]));
+    const numericValues = state.data.rows.map((row) => String(row[matrixColor] ?? "").trim()).filter(Boolean).map(parseNumber).filter(Number.isFinite);
+    const minimum = Math.min(...numericValues), maximum = Math.max(...numericValues);
+    const categories = matrixCategories(), categoryColors = categories.map(matrixCategoryColor);
+    const font = labelFontSize("axisFontSize"), angle = ["0", "45", "90"].includes(String(state.chart.matrixAngle)) ? Number(state.chart.matrixAngle) : 90;
+    const maxRowWidth = Math.max(0, ...rowNames.map((name) => legendTextWidth(name, font)));
+    const maxColumnWidth = Math.max(0, ...columnNames.map((name) => legendTextWidth(name, font)));
+    const cell = Math.max(16, Math.min(80, Number(state.chart.matrixCellSize) || 32));
+    const cellW = Math.max(cell, angle === 0 ? maxColumnWidth + 10 : angle === 45 ? maxColumnWidth * Math.SQRT1_2 + font : cell);
+    const left = Math.ceil(maxRowWidth + 18), top = Math.ceil(angle === 90 ? maxColumnWidth + 18 : angle === 45 ? maxColumnWidth * Math.SQRT1_2 + 22 : font + 18);
+    const numericLegend = matrixColorMode === "numeric" && state.chart.heatmapPalette !== "theme" && state.chart.heatmapShowLegend;
+    const categoricalLegend = matrixColorMode === "categorical" && categories.length > 0;
+    const width = Math.max(320, Math.ceil(left + columnNames.length * cellW + 24 + (angle === 45 ? maxColumnWidth * Math.SQRT1_2 : 0)));
+    const height = Math.ceil(top + rowNames.length * cell + (numericLegend ? 70 : categoricalLegend ? 45 : 24));
+    if (width > 12000 || height > 12000 || rowNames.length * columnNames.length > 90000) return `<div class="empty-state">${esc(t("matrixTooLarge"))}</div>`;
+    const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
+    const axisText = rowNames.map((name, index) => `<text x="${left - 8}" y="${top + index * cell + cell / 2 + font * 0.35}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(name)}</text>`).join("") + columnNames.map((name, index) => {
+      const x = left + index * cellW + cellW / 2, y = top - 7;
+      return angle ? `<text x="${x}" y="${y}" transform="rotate(-${angle} ${x} ${y})" text-anchor="start" font-size="${font}" fill="${fg}">${esc(name)}</text>` : `<text x="${x}" y="${y}" text-anchor="middle" font-size="${font}" fill="${fg}">${esc(name)}</text>`;
+    }).join("");
+    const baseColor = /^#[0-9a-f]{6}$/i.test(chartColors()[0]) ? chartColors()[0] : "#1b73e8";
+    const cells = rowNames.map((rowName, rowIndex) => columnNames.map((columnName, columnIndex) => {
+      if (state.chart.matrixLower && columnIndex > rowIndex) return "";
+      const entry = entries.get(JSON.stringify([rowName, columnName]));
+      const value = entry ? String(entry[matrixColor] ?? "").trim() : "";
+      const label = entry && matrixText ? String(entry[matrixText] ?? "") : "";
+      let color = "";
+      if (value) {
+        if (matrixColorMode === "direct") color = value;
+        else if (matrixColorMode === "categorical") color = categoryColors[categories.indexOf(value)];
+        else if (state.chart.heatmapPalette !== "theme") color = heatmapColor(parseNumber(value));
+        else color = interpolateHeatmapColor("#eef2f4", baseColor, minimum === maximum ? 0.6 : (parseNumber(value) - minimum) / (maximum - minimum));
+      }
+      const x = left + columnIndex * cellW, y = top + rowIndex * cell;
+      const title = `${rowName} / ${columnName}${value ? `: ${value}` : ""}${label ? ` (${label})` : ""}`;
+      const size = Math.max(2, Math.min(labelFontSize("valueFontSize"), (cellW - 8) / Math.max(1, legendTextWidth(label, 1))));
+      return `<rect class="${color ? "matrix-colored" : "matrix-missing"}" x="${x}" y="${y}" width="${cellW}" height="${cell}" fill="${color || "none"}" stroke="${state.style.dark ? "#606060" : "#d8dcdd"}" stroke-width="0.7"><title>${esc(title)}</title></rect>${label ? `<text x="${x + cellW / 2}" y="${y + cell / 2 + size * 0.35}" text-anchor="middle" font-size="${size}" font-weight="650" fill="${color ? heatmapTextColor(color) : fg}">${esc(label)}</text>` : ""}`;
+    }).join("")).join("");
+    const key = numericLegend ? heatmapLegend(width, height, fg) : categoricalLegend ? legend(categories, categoryColors, width, height, fg, true, left) : "";
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${axisText}${cells}${key}</svg>`;
+  }
+
   function heatmapLegend(width, height, fg) {
     const stops = state.chart.heatmapStops;
     const barWidth = Math.max(80, Math.min(380, width - 140)), left = (width - barWidth) / 2, y = height - 36;
@@ -4374,13 +4499,14 @@
     const marginValue = Number(state.style.exportMargin), scaleValue = Number(state.style.exportScale);
     const margin = Number.isFinite(marginValue) ? Math.max(0, Math.min(100, marginValue)) : 32;
     const scale = Number.isFinite(scaleValue) ? Math.max(1, Math.min(4, scaleValue)) : 1;
-    const originalWidth = Number(state.style.width) || 860;
-    const chartWidth = Math.max(1, originalWidth - 64);
     const chart = document.querySelector(".chart-host svg");
     const viewBox = chart && chart.getAttribute && chart.getAttribute("viewBox");
     const viewBoxParts = viewBox && viewBox.trim().split(/\s+/).map(Number);
+    const viewBoxWidth = viewBoxParts && viewBoxParts.length === 4 && viewBoxParts[2] > 0 ? viewBoxParts[2] : 0;
+    const originalWidth = state.chart.type === "matrixHeatmap" ? Math.max(Number(state.style.width) || 860, viewBoxWidth) : Number(state.style.width) || 860;
+    const chartWidth = Math.max(1, originalWidth - 64);
     const naturalHeight = viewBoxParts && viewBoxParts.length === 4 && viewBoxParts[3] > 0 ? viewBoxParts[3] : state.chart.type === "splitBars" ? splitChartHeight(splitData().xValues.length) : Number(state.style.height) || 440;
-    const chartHeight = naturalHeight * chartWidth / originalWidth;
+    const chartHeight = naturalHeight * chartWidth / (state.chart.type === "matrixHeatmap" && viewBoxWidth ? viewBoxWidth : originalWidth);
     const width = chartWidth + margin * 2;
     const titleSize = Number(state.style.titleSize) || 28;
     const descriptionSize = Number(state.style.descriptionSize) || 16;
