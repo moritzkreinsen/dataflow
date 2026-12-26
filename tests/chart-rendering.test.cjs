@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}), querySelector: () => null }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -558,4 +558,36 @@ state.chart.matrixLower = true;
 matrixSvg = renderChart();
 assert.match(matrixSvg, /class="matrix-colored"[^>]*><title>B \/ A: 0\.8<\/title>/);
 assert.doesNotMatch(matrixSvg, /<title>A \/ B/);
+Object.assign(state, mergeDefaults(demos.en.find((demo) => demo.chart.type === "line")), { language: "en" });
+state.data.columns = ["Category", "Value"];
+state.data.rows = [{ Category: "A", Value: 1 }, { Category: "B; special", Value: 2 }, { Category: "C", Value: 3 }, { Category: "D", Value: 4 }];
+Object.assign(state.chart, { type: "line", x: "Category", y: "Value", group: "", seriesLayout: "long", smallMultiples: false, xScaleMode: "category", showSymbols: true, categoryXFrom: JSON.stringify("B; special"), categoryXTo: JSON.stringify("D"), categoryXTicksMode: "custom", categoryXTicks: ["B; special", "D"] });
+let categorySvg = renderChart();
+assert.doesNotMatch(categorySvg, /<title>Value: 1<\/title>/);
+assert.match(categorySvg, /<title>Value: 3<\/title>/);
+assert.doesNotMatch(categorySvg, />C<\/text>/);
+assert.match(categorySvg, />D<\/text>/);
+assert.equal(state.data.rows.length, 4);
+state.chart.categoryXTo = JSON.stringify("A");
+assert.match(renderChart(), /class="empty-state"/);
+Object.assign(state, mergeDefaults(demos.en.find((demo) => demo.chart.type === "matrixHeatmap")), { language: "en" });
+state.data.columns = ["Row", "Column", "Color", "Text"];
+state.data.rows = ["A", "B", "C"].flatMap((Row) => ["A", "B", "C"].map((Column) => ({ Row, Column, Color: 0.5, Text: "*" })));
+Object.assign(state.chart, { matrixRow: "Row", matrixColumn: "Column", matrixColor: "Color", matrixText: "Text", matrixLower: true, categoryXFrom: JSON.stringify("B"), categoryYTo: JSON.stringify("B"), categoryYTicksMode: "custom", categoryYTicks: ["A"] });
+categorySvg = renderChart();
+assert.match(categorySvg, /<title>B \/ B/);
+assert.doesNotMatch(categorySvg, /<title>A \/ B/);
+assert.doesNotMatch(categorySvg, /<title>C \/ B/);
+assert.doesNotMatch(categorySvg, /text-anchor="end"[^>]*>B<\/text>/);
+assert.equal(state.data.rows.length, 9);
+for (const type of ["bar", "barHorizontal", "splitBars", "line", "area", "dot", "dual", "waterfall", "interval", "arrow", "bullet", "heatmap", "matrixHeatmap"]) {
+  const demo = demos.en.find((item) => item.chart.type === type);
+  Object.assign(state, mergeDefaults(demo), { language: "en" });
+  const categories = context.chartTest.categoryAxisValues("X");
+  if (categories.length < 2) continue;
+  Object.assign(state.chart, { categoryXFrom: JSON.stringify(categories[1]), categoryXTicksMode: "custom", categoryXTicks: [categories[categories.length - 1]] });
+  const result = renderChart();
+  assert.doesNotMatch(result, /(?:NaN|Infinity|undefined|class="empty-state")/, `${type} category range`);
+  assert.ok(state.data.rows.length > 0);
+}
 console.log("Chart rendering regression tests passed.");

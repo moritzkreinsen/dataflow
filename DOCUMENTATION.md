@@ -102,7 +102,11 @@ settings. Numeric value axes, both scatter axes, both dual-axis scales and date
 axes support custom bounds and semicolon-separated tick values. Blank fields
 use automatic values. Numeric bounds must include all displayed values; date
 bounds must include all observations. Ticks must be strictly increasing and
-inside their axis range. Category axes do not support numeric bounds. Chart marks with data descriptions can be
+inside their axis range. For categorical axes, choose the first and last
+category in the current display order, and optionally select individual tick
+labels. The selected range limits the visualization only, not the stored data;
+hidden tick labels do not hide their data points. Heatmaps support separate
+category selections for both axes. Chart marks with data descriptions can be
 focused by keyboard or hovered to show their values.
 
 Horizontal and vertical grid lines can be enabled separately. The publish panel
