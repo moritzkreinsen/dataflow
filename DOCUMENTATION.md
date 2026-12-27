@@ -30,7 +30,8 @@ link. An encrypted project must be unlocked before its data can be edited.
 
 The duplicate check shows fully matching records and their row numbers, and
 offers a separate check using selected columns. For bubble heatmaps it also
-checks the configured X and Y columns and, for small multiples, the panel group;
+checks the configured X and Y columns and, for small multiples, every selected
+panel-group column. This data-step check uses the unfiltered source data;
 matrix heatmaps check their row and column fields. Visualisation key comparisons
 ignore surrounding whitespace and exclude empty keys. No rows are removed or
 combined automatically. The complete-record comparison preserves whitespace
@@ -367,16 +368,24 @@ cell detail. The German and English demos include a fictional matrix example.
 ### Bubble Heatmaps
 
 Use long-form observations with categorical X and Y columns and separate
-numeric columns for color and circle area. Each X/Y combination must be unique
-within a panel. Areas, not radii, are proportional to nonnegative size values;
+numeric columns for color and circle area. One or more grouping columns define
+each small-multiple panel. By default, repeated X/Y/group combinations stop
+rendering and the sidebar lists the conflicting values and original row numbers.
+Choose one or more exact-value data filters (after trimming surrounding
+whitespace), or explicitly select sum or unweighted mean aggregation for
+duplicate combinations. Aggregation is applied independently
+to nonempty color and size values; the n row is never aggregated. Neither
+filtering nor aggregation modifies the source rows. Filter values are stored
+with the project data and are protected by project encryption when enabled.
+Areas, not radii, are proportional to nonnegative size values;
 the size scale is shared across panels. Color uses either the shared visible
 data range or the configured absolute heatmap color stops. Missing color or
 size values leave a position empty. An actual zero size is marked by a small
 outlined dot, rather than being mistaken for a missing observation.
 
 An optional numeric n column displays one value above each X category. Nonempty
-n values must agree for all rows of that category within a panel. Small multiples
-use a panel-group column, and category ranges apply across all panels. Circle
+n values must agree for all rows of that category within a panel. Category
+ranges apply across all panels. Circle
 tooltips show the two values. Both legends and the n row are included in PNG,
 SVG and TikZ exports. Separate German and English fictional demos are provided.
 Panel titles can optionally be centered on gray bands, X categories placed

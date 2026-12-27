@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format, bubbleHeatmapData }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}), querySelector: () => null }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -784,6 +784,63 @@ assert.equal((bubbleSvg.match(/class="bubble-panel"/g) || []).length, 2);
 assert.equal((bubbleSvg.match(/class="bubble-cell"/g) || []).length, 238);
 assert.equal((bubbleSvg.match(/class="bubble-zero"/g) || []).length, 2);
 assert.doesNotMatch(bubbleSvg, /NaN|Infinity|undefined/);
+Object.assign(state, mergeDefaults({}), { language: "en" });
+state.data.columns = ["Age", "Item", "Region", "Cohort", "Score", "N", "Wave"];
+state.data.rows = [
+  { Age: "18", Item: "A", Region: "North", Cohort: "A / B", Score: 10, N: 20, Wave: "first" },
+  { Age: "18", Item: "A", Region: "North", Cohort: "B", Score: 30, N: 30, Wave: "first" },
+  { Age: "18", Item: "A", Region: "South", Cohort: "B", Score: 20, N: 40, Wave: "first" },
+  { Age: "18", Item: "A", Region: "North", Cohort: "A / B", Score: 50, N: 60, Wave: "second" }
+];
+Object.assign(state.chart, { type: "bubbleHeatmap", bubbleX: "Age", bubbleY: "Item", bubbleColor: "Score", bubbleSize: "N", bubbleGroups: ["Region", "Cohort"], smallMultiples: true });
+let groupedBubble = context.chartTest.bubbleHeatmapData();
+assert.equal(groupedBubble.panels.length, 3);
+assert.equal(groupedBubble.conflicts.length, 1);
+assert.equal(groupedBubble.problem, "bubbleDuplicate");
+assert.match(groupedBubble.errorDetails, /Age = 18, Item = A, Region = North, Cohort = A \/ B/);
+assert.match(groupedBubble.errorDetails, /1, 4/);
+assert.match(renderChart(), /Age = 18/);
+state.chart.bubbleAggregation = "mean";
+groupedBubble = context.chartTest.bubbleHeatmapData();
+assert.equal(groupedBubble.problem, "");
+let firstPanel = groupedBubble.panels[0];
+assert.equal(groupedBubble.cells.get(JSON.stringify([firstPanel, "18", "A"])).color, 30);
+assert.equal(groupedBubble.cells.get(JSON.stringify([firstPanel, "18", "A"])).size, 40);
+assert.match(renderChart(), /Region: North · Cohort: A \/ B/);
+state.chart.bubbleAggregation = "sum";
+groupedBubble = context.chartTest.bubbleHeatmapData();
+assert.equal(groupedBubble.cells.get(JSON.stringify([firstPanel, "18", "A"])).color, 60);
+assert.equal(groupedBubble.cells.get(JSON.stringify([firstPanel, "18", "A"])).size, 80);
+state.chart.bubbleAggregation = "none";
+state.data.bubbleFilters = [{ column: "Wave", value: "first" }, { column: "Region", value: "North" }];
+groupedBubble = context.chartTest.bubbleHeatmapData();
+assert.equal(groupedBubble.problem, "");
+assert.equal(groupedBubble.panels.length, 2);
+assert.equal(groupedBubble.conflicts.length, 0);
+assert.equal(state.data.rows.length, 4);
+state.data.bubbleFilters = [{ column: "Wave", value: "missing" }];
+assert.equal(context.chartTest.bubbleHeatmapData().problem, "bubbleNoRows");
+state.data.bubbleFilters = [];
+state.data.rows[3].Score = "";
+state.data.rows[3].N = 0;
+state.chart.bubbleAggregation = "mean";
+groupedBubble = context.chartTest.bubbleHeatmapData();
+assert.equal(groupedBubble.cells.get(JSON.stringify([firstPanel, "18", "A"])).color, 10);
+assert.equal(groupedBubble.cells.get(JSON.stringify([firstPanel, "18", "A"])).size, 10);
+state.data.columns.push("Total");
+state.data.rows.forEach((row) => { row.Total = 100; });
+state.data.rows[3].Total = 150;
+state.chart.bubbleN = "Total";
+groupedBubble = context.chartTest.bubbleHeatmapData();
+assert.equal(groupedBubble.problem, "bubbleNConflict");
+assert.match(groupedBubble.errorDetails, /Total: 100 .*150/);
+assert.match(groupedBubble.errorDetails, /Region: North.*Cohort: A \/ B/);
+state.chart.bubbleN = "";
+state.data.rows[3].Region = "<unsafe>";
+state.chart.bubbleAggregation = "none";
+assert.doesNotMatch(renderChart(), /<unsafe>/);
+assert.match(renderChart(), /&lt;unsafe&gt;/);
+Object.assign(state, mergeDefaults(demos.en.find((demo) => demo.chart.type === "bubbleHeatmap")), { language: "en" });
 state.data.rows = ["A", "B", "C", "D"].flatMap((Group) => ["18–29", "30–44", "45–59", "60+"].flatMap((age, x) => Array.from({ length: 30 }, (_, i) => ({ "Age group": age, Item: `Item ${i + 1}`, Group, Proportion: (i * 3 + x) % 100, Responses: i * 4 + x, n: 200 + x }))));
 Object.assign(state.chart, { bubblePanelHeaders: true, bubbleTopLabels: true, bubbleXAxisTitle: "Age group", multipleColumns: 2 });
 bubbleSvg = renderChart();
