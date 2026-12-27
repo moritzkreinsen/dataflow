@@ -529,6 +529,17 @@ label {
   z-index: 1;
 }
 
+.data-table .table-group-heading {
+  position: static;
+  text-align: center;
+  white-space: normal;
+  border-bottom: 1px solid #c9d0cf;
+}
+
+.data-table.sticky-first .table-group-row th:first-child {
+  position: static;
+}
+
 .table-visualization-shell {
   display: grid;
   gap: 10px;
@@ -658,6 +669,9 @@ label {
 }
 
 @media (max-width: 600px) {
+  .data-table.mobile-cards .table-group-row {
+    display: none;
+  }
   .data-table.mobile-cards,
   .data-table.mobile-cards tbody,
   .data-table.mobile-cards tbody tr {

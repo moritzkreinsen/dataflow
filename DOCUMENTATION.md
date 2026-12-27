@@ -167,6 +167,18 @@ search, pagination, sortable headers, fixed first column, compact spacing, and
 first-row highlighting. Numeric cells can be rendered as a color scale or as
 in-cell bars. Alignment can be automatic, left, centered, or right.
 
+For multilevel column headers, enter one group name per line for each visible
+column, starting with the outermost group. Adjacent columns with the same
+group path are combined. In mobile row layout, each value includes its group
+path. Column sorting continues to operate on the individual column.
+
+The shared color scale applies to selected numeric columns and takes precedence
+over their individual cell visualization. Its endpoint colors and optional
+minimum and maximum are configurable; blank limits are calculated across the
+selected columns and all source rows, independently of sorting or pagination.
+Values outside explicit limits use the nearest endpoint color. Group headers
+and shared cell colors are included in PNG and TikZ exports.
+
 Each visible column can override the cell visualization: text, numeric heatmap,
 numeric bar, category color (optionally based on another column), mini line,
 mini columns, image URL, or ISO two-letter country flag. Mini charts accept a
