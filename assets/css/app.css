@@ -571,6 +571,10 @@ label {
   white-space: nowrap;
 }
 
+.table-header-counterclockwise {
+  transform: rotate(180deg);
+}
+
 .data-table.sticky-first th:first-child,
 .data-table.sticky-first td:first-child {
   position: sticky;

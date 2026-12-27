@@ -44,6 +44,10 @@ const rotatedHeader = { nodeType: 1, namespaceURI: "http://www.w3.org/1999/xhtml
 const rotatedFigure = await context.window.figureTikzExport({ ...stage, childNodes: [rotatedHeader] }, false);
 assert.match(rotatedFigure, /rotate=-90/);
 assert.match(rotatedFigure, /\{Group heading\}/);
+const reversedHeader = { ...rotatedHeader, classList: { contains: (name) => ["table-header-rotated", "table-header-counterclockwise"].includes(name) } };
+const reversedFigure = await context.window.figureTikzExport({ ...stage, childNodes: [reversedHeader] }, false);
+assert.match(reversedFigure, /rotate=90/);
+assert.match(reversedFigure, /\{Group heading\}/);
 assert.match(figure, /draw=\{rgb,255:red,40;green,50;blue,60\}/);
 assert.ok(figure.includes("(0,25) -- (10,25)"));
 const mutedText = { ...stage, style: { ...style, color: "color(srgb 0.1 0.2 0.3 / 0.66)" } };
