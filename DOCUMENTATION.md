@@ -137,6 +137,9 @@ labels are thinned and rotated automatically where required. Value labels use a
 collision-aware layout: the default avoids collisions, while the optional
 "all values" mode tries alternate locations before omitting impossible labels.
 This keeps dense graphics readable without hiding data points from tooltips.
+For supported charts, value labels can optionally use the color of their
+corresponding series or mark. Labels inside colored bars use a contrasting
+background for readability. The colors are included in PNG and TikZ exports.
 
 Chart annotations can be positioned as text or translucent rectangular
 highlights using percentage coordinates. Highlights do not intercept pointer
