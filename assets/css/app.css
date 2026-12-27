@@ -536,6 +536,11 @@ label {
   border-bottom: 1px solid #c9d0cf;
 }
 
+.data-table .table-leaf-row th {
+  text-align: center;
+  vertical-align: middle;
+}
+
 .data-table.sticky-first .table-group-row th:first-child {
   position: static;
 }
@@ -902,6 +907,15 @@ label {
   width: 100%;
   overflow: hidden;
   position: relative;
+}
+
+.chart-host.table-chart-host {
+  overflow: auto;
+}
+
+.table-chart-host .table-visualization {
+  max-height: none;
+  overflow: visible;
 }
 
 .chart-tooltip {

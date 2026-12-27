@@ -39,6 +39,12 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../assets/js/tikz-expor
 const figure = await context.window.figureTikzExport(stage, true);
 assert.ok(figure.startsWith("\\begin{figure}\n"));
 assert.ok(figure.endsWith("\\end{figure}\n"));
+const tableFigure = await context.window.figureTikzExport(stage, true, { environment: "table", scale: 4 });
+assert.ok(tableFigure.startsWith("\\begin{table}\n"));
+assert.ok(tableFigure.endsWith("\\end{table}\n"));
+assert.ok(tableFigure.includes("\\resizebox{\\linewidth}{!}"));
+assert.doesNotMatch(tableFigure, /\\resizebox\{4\\linewidth/);
+assert.equal(await context.window.figureTikzExport(stage, true, { scale: 3 }), figure);
 assert.match(figure, /A \\& B\\_50\\%/);
 const rotatedHeader = { nodeType: 1, namespaceURI: "http://www.w3.org/1999/xhtml", tagName: "SPAN", classList: { contains: (name) => name === "table-header-rotated" }, getAttribute: () => null, style, textContent: "Group heading", getBoundingClientRect: () => ({ left: 20, top: 10, right: 32, bottom: 90, width: 12, height: 80 }) };
 const rotatedFigure = await context.window.figureTikzExport({ ...stage, childNodes: [rotatedHeader] }, false);

@@ -61,8 +61,8 @@
     const elements = Array.from(stage.querySelectorAll("img"));
     if (elements.length > 50) throw new Error("At most 50 images can be exported at once.");
     const images = new Map(await Promise.all(elements.map(async (element) => [element, await loadImage(element)])));
-    const scale = Math.max(1, Math.min(4, Number(options.scale) || 1));
-    const out = ["\\begin{figure}", "\\centering", `\\resizebox{${scale === 1 ? "" : scale}\\linewidth}{!}{%`, "\\begin{tikzpicture}[x=0.75pt,y=-0.75pt]"];
+    const environment = options.environment === "table" ? "table" : "figure";
+    const out = [`\\begin{${environment}}`, "\\centering", "\\resizebox{\\linewidth}{!}{%", "\\begin{tikzpicture}[x=0.75pt,y=-0.75pt]"];
     out.push(`\\clip ${point(0, 0)} rectangle ${point(bounds.width, bounds.height)};`);
 
     function rect(element, style, opacity) {
@@ -232,7 +232,7 @@
     htmlNode(stage, 1);
     out.push("\\end{tikzpicture}", "}");
     if (includeCaption) out.push("\\caption{Caption}", "\\label{fig:placeholder}");
-    out.push("\\end{figure}");
+    out.push(`\\end{${environment}}`);
     return out.join("\n") + "\n";
   }
 
