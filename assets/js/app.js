@@ -3123,7 +3123,7 @@
     const custom = state.chart.heatmapPalette !== "theme", fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const colorFor = (v) => custom ? heatmapColor(v) : interpolateHeatmapColor("#eef2f4", chartColors()[0], high === low ? 0.5 : (v - low) / (high - low));
     const columnsCount = state.chart.smallMultiples ? Math.max(1, Math.min(6, Number(state.chart.multipleColumns) || 2, data.panels.length)) : 1;
-    const font = labelFontSize("axisFontSize"), left = Math.max(80, Math.max(...ys.map((y) => y.length)) * font * 0.62 + 14);
+    const font = labelFontSize("axisFontSize"), left = Math.max(80, Math.max(...ys.map((y) => y.length), state.chart.bubbleTopLabels ? String(state.chart.bubbleX || "").length : 0) * font * 0.62 + 14);
     const horizontalX = Boolean(state.chart.bubbleTopLabels);
     const cellW = Math.max(52, horizontalX ? Math.max(...xs.map((x) => x.length)) * font * 0.65 + 12 : 0, Math.min(110, ((Number(state.style.width) || 860) / columnsCount - left - 20) / xs.length));
     const cellH = Math.max(28, font + 14), radius = Math.min(cellW, cellH) * 0.42;
@@ -3140,7 +3140,7 @@
       const headingWidth = panelWidth - left - 20;
       const panelTitleSize = Math.min(font + 1, (headingWidth - 8) / Math.max(1, displayPanel.length * 0.65));
       const panelTitle = state.chart.smallMultiples ? (state.chart.bubblePanelHeaders ? `<rect class="bubble-panel-header" x="${leftEdge}" y="${oy}" width="${headingWidth}" height="25" fill="#eeeeee"/><text x="${leftEdge + headingWidth / 2}" y="${oy + 17}" text-anchor="middle" font-size="${panelTitleSize}" font-weight="650" fill="#151515">${esc(displayPanel)}</text>` : `<text x="${leftEdge}" y="${oy + 18}" font-size="${panelTitleSize}" font-weight="650" fill="${fg}">${esc(displayPanel)}</text>`) : "";
-      const labels = `${panelTitle}${state.chart.bubbleN ? xs.map((x, i) => { const n = data.ns.get(JSON.stringify([panel, x])); if (n === undefined) return ""; const text = `n=${formatSize(n)}`, size = Math.min(font, (cellW - 4) / (text.length * 0.6)); return `<text class="bubble-n" x="${leftEdge + (i + 0.5) * cellW}" y="${top - 8}" text-anchor="middle" font-size="${size}" fill="${fg}">${esc(text)}</text>`; }).join("") : ""}`;
+      const labels = `${panelTitle}${horizontalX ? `<text class="bubble-x-heading" x="${leftEdge - 8}" y="${top - (state.chart.bubbleN ? 30 : 8)}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(state.chart.bubbleX)}</text>` : ""}${state.chart.bubbleN ? `<text class="bubble-n-heading" x="${leftEdge - 8}" y="${top - 8}" text-anchor="end" font-size="${font}" fill="${fg}">n</text>${xs.map((x, i) => { const n = data.ns.get(JSON.stringify([panel, x])); if (n === undefined) return ""; const text = formatSize(n), size = Math.min(font, (cellW - 4) / (text.length * 0.6)); return `<text class="bubble-n" x="${leftEdge + (i + 0.5) * cellW}" y="${top - 8}" text-anchor="middle" font-size="${size}" fill="${fg}">${esc(text)}</text>`; }).join("")}` : ""}`;
       const marks = ys.map((y, yi) => xs.map((x, xi) => {
         const cell = data.cells.get(JSON.stringify([panel, x, y]));
         if (!cell || cell.color === null || cell.size === null) return "";
