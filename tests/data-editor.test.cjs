@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.dataTest = { state, renameDataColumn, transposeData, parseDelimited, renderUpload, renderDataWorkspace }; ");
+  .replace("  loadProject();", "  globalThis.dataTest = { state, renameDataColumn, transposeData, parseDelimited, renderUpload, renderDataWorkspace, duplicateGroups, visualizationDuplicateColumns, renderDuplicateChecks }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}) }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, renameDataColumn, transposeData } = context.dataTest;
@@ -30,4 +30,25 @@ assert.equal(transposed.rows[0].South, 0);
 assert.equal(transposeData({ columns: ["Region", "Value"], rows: [{ Region: "A" }, { Region: "A" }] }), null);
 assert.equal(transposeData({ columns: ["Region", "Value"], rows: [{ Region: "" }] }), null);
 assert.equal(transposeData({ columns: ["Region"], rows: [{ Region: "A" }] }), null);
+state.data = { columns: ["Age", "Item", "Group", "Value"], rows: [
+  { Age: "18", Item: "A", Group: "North", Value: 12 },
+  { Age: "18", Item: "A", Group: "South", Value: 12 },
+  { Age: "18", Item: "A", Group: "North", Value: 14 },
+  { Age: "18", Item: "A", Group: "North", Value: 12 }
+] };
+Object.assign(state.chart, { type: "bubbleHeatmap", bubbleX: "Age", bubbleY: "Item", bubblePanel: "Group", smallMultiples: true });
+assert.deepEqual(Array.from(context.dataTest.visualizationDuplicateColumns()), ["Age", "Item", "Group"]);
+assert.deepEqual(JSON.parse(JSON.stringify(context.dataTest.duplicateGroups(state.data.columns))), [[0, 3]]);
+assert.deepEqual(JSON.parse(JSON.stringify(context.dataTest.duplicateGroups(context.dataTest.visualizationDuplicateColumns(), true))), [[0, 2, 3]]);
+assert.deepEqual(JSON.parse(JSON.stringify(context.dataTest.duplicateGroups(["Age", "Item"], true))), [[0, 1, 2, 3]]);
+assert.match(context.dataTest.renderDuplicateChecks(), /Age, Item, Group/);
+assert.match(context.dataTest.renderDuplicateChecks(), /3 affected rows/);
+state.data.rows = [{ Age: null }, { Age: "" }, {}, { Age: null }];
+assert.deepEqual(JSON.parse(JSON.stringify(context.dataTest.duplicateGroups(["Age"]))), [[0, 3]]);
+assert.equal(context.dataTest.duplicateGroups(["Age"], true, true).length, 0);
+state.data.rows = Array.from({ length: 10000 }, (_, i) => ({ Age: String(i), Item: `Item ${i}`, Group: "A", Value: i }));
+const workspace = context.dataTest.renderDataWorkspace();
+assert.match(workspace, /10000 rows/);
+assert.ok((workspace.match(/data-edit-row=/g) || []).length <= 60 * state.data.columns.length);
+assert.doesNotMatch(workspace, /data-editor-page/);
 console.log("Data editor tests passed.");

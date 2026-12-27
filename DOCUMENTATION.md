@@ -19,12 +19,22 @@ file, or pasting its contents. The first CSV/TSV row becomes the column header.
 Dataflow detects decimal commas as well as decimal points and maps likely
 category, numeric, latitude, longitude, and label columns automatically.
 
-The data table allows editing cells and column names directly, and adding rows
-or columns. Changes are saved with the existing project. The table shows 50
-rows per page. Transposing uses the first column as the new column names; its
+The data table allows editing cells and column names, adding rows or columns,
+and deleting individual rows after confirmation. Paste tab-separated cells into
+the editor to update a rectangular range; additional rows are added as needed.
+The table scrolls continuously and renders only nearby rows to handle large
+datasets. Changes are saved with the existing project. Transposing uses the first column as the new column names; its
 values must be nonempty and unique, and cannot equal the first column name.
 Re-importing data updates the project configuration while retaining the project
 link. An encrypted project must be unlocked before its data can be edited.
+
+The duplicate check shows fully matching records and their row numbers, and
+offers a separate check using selected columns. For bubble heatmaps it also
+checks the configured X and Y columns and, for small multiples, the panel group;
+matrix heatmaps check their row and column fields. Visualisation key comparisons
+ignore surrounding whitespace and exclude empty keys. No rows are removed or
+combined automatically. The complete-record comparison preserves whitespace
+and distinguishes missing/null cells from empty text.
 
 ### Password protection
 
@@ -369,6 +379,9 @@ n values must agree for all rows of that category within a panel. Small multiple
 use a panel-group column, and category ranges apply across all panels. Circle
 tooltips show the two values. Both legends and the n row are included in PNG,
 SVG and TikZ exports. Separate German and English fictional demos are provided.
+Panel titles can optionally be centered on gray bands, X categories placed
+horizontally above the matrix, and an axis title added below each panel. Use two
+grid columns for a 2-by-2 arrangement of four groups.
 
 ## Date axes
 
