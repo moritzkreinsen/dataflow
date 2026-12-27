@@ -42,6 +42,8 @@ assert.ok(figure.endsWith("\\end{figure}\n"));
 const tableFigure = await context.window.figureTikzExport(stage, true, { environment: "table", scale: 4 });
 assert.ok(tableFigure.startsWith("\\begin{table}\n"));
 assert.ok(tableFigure.endsWith("\\end{table}\n"));
+assert.ok(tableFigure.includes("\\label{tab:placeholder}"));
+assert.ok(!tableFigure.includes("\\label{fig:placeholder}"));
 assert.ok(tableFigure.includes("\\resizebox{\\linewidth}{!}"));
 assert.doesNotMatch(tableFigure, /\\resizebox\{4\\linewidth/);
 assert.equal(await context.window.figureTikzExport(stage, true, { scale: 3 }), figure);

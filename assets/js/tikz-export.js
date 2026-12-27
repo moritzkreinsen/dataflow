@@ -231,7 +231,7 @@
     }
     htmlNode(stage, 1);
     out.push("\\end{tikzpicture}", "}");
-    if (includeCaption) out.push("\\caption{Caption}", "\\label{fig:placeholder}");
+    if (includeCaption) out.push("\\caption{Caption}", `\\label{${environment === "table" ? "tab" : "fig"}:placeholder}`);
     out.push(`\\end{${environment}}`);
     return out.join("\n") + "\n";
   }
