@@ -143,6 +143,14 @@
   Object.assign(translations.en, { duplicateVisualCheck: "Current visualization conflicts" });
   Object.assign(translations.de, { insertDataRow: "Zeile darunter einfügen" });
   Object.assign(translations.en, { insertDataRow: "Insert row below" });
+  Object.assign(translations.de, { bubbleGroups: "Gruppierungsspalten", bubbleFilters: "Datenfilter", bubbleFilterAdd: "Filter hinzufügen", bubbleFilterRemove: "Filter entfernen", bubbleFilterValue: "Exakter Wert", bubbleFilterPending: "Wert eingeben, um den Filter anzuwenden.", bubbleAggregation: "Doppelte Kombinationen", bubbleRejectDuplicates: "Nicht zusammenfassen", bubbleAggregateSum: "Summe", bubbleAggregateMean: "Mittelwert", bubbleAggregateHint: "Die gewählte Funktion wird getrennt auf Farb- und Größenwerte angewendet; leere Werte bleiben unberücksichtigt. Die n-Zeile wird nicht aggregiert.", bubbleConflictDetails: "Konfliktkombinationen und Zeilen", bubbleRows: "Zeilen {rows}", bubbleNoRows: "Keine Zeilen entsprechen den Filtern.", bubbleInvalidFilter: "Der Datenfilter verweist auf eine nicht vorhandene Spalte.", bubbleFilterColumn: "Filterspalte" });
+  Object.assign(translations.en, { bubbleGroups: "Grouping columns", bubbleFilters: "Data filters", bubbleFilterAdd: "Add filter", bubbleFilterRemove: "Remove filter", bubbleFilterValue: "Exact value", bubbleFilterPending: "Enter a value to apply the filter.", bubbleAggregation: "Duplicate combinations", bubbleRejectDuplicates: "Do not aggregate", bubbleAggregateSum: "Sum", bubbleAggregateMean: "Mean", bubbleAggregateHint: "The selected function applies independently to color and size values; missing values are excluded. The n row is not aggregated.", bubbleConflictDetails: "Conflicting combinations and rows", bubbleRows: "Rows {rows}", bubbleNoRows: "No rows match the filters.", bubbleInvalidFilter: "A data filter refers to a missing column.", bubbleFilterColumn: "Filter column" });
+  Object.assign(translations.de, { bubbleFilterEmpty: "Leere Werte filtern" });
+  Object.assign(translations.en, { bubbleFilterEmpty: "Filter empty values" });
+  Object.assign(translations.de, { bubbleAggregateMean: "Mittelwert (ungewichtet)" });
+  Object.assign(translations.en, { bubbleAggregateMean: "Mean (unweighted)" });
+  Object.assign(translations.de, { duplicateVisualRaw: "Prüfung der Quelldaten vor Diagrammfiltern." });
+  Object.assign(translations.en, { duplicateVisualRaw: "Source-data check before chart filters." });
   Object.assign(translations.de, { heatmapHatchInvalid: "Bitte einen gültigen Grenzwert für die Schraffur angeben." });
   Object.assign(translations.en, { heatmapHatchInvalid: "Enter a valid hatching threshold." });
   Object.assign(translations.de, { refreshApp: "App aktualisieren", refreshAppHint: "App-Dateien neu laden; gespeicherte Projekte bleiben erhalten." });
@@ -555,7 +563,7 @@
       heatmapOrderY: "",
       heatmapSwapAxes: false,
       heatmapBars: false,
-      bubbleX: "", bubbleY: "", bubbleColor: "", bubbleSize: "", bubbleN: "", bubblePanel: "", bubbleSizeLegend: true, bubbleColorLegend: true, bubblePanelHeaders: false, bubbleTopLabels: false, bubbleXAxisTitle: "",
+      bubbleX: "", bubbleY: "", bubbleColor: "", bubbleSize: "", bubbleN: "", bubblePanel: "", bubbleGroups: null, bubbleAggregation: "none", bubbleSizeLegend: true, bubbleColorLegend: true, bubblePanelHeaders: false, bubbleTopLabels: false, bubbleXAxisTitle: "",
       heatmapBarX: "",
       heatmapBarValue: "",
       heatmapBarN: "",
@@ -1171,7 +1179,7 @@
   }
 
   function visualizationDuplicateColumns() {
-    if (state.chart.type === "bubbleHeatmap") return [state.chart.bubbleX, state.chart.bubbleY, ...(state.chart.smallMultiples ? [state.chart.bubblePanel] : [])].filter((column, i, all) => column && columns().includes(column) && all.indexOf(column) === i);
+    if (state.chart.type === "bubbleHeatmap") return [state.chart.bubbleX, state.chart.bubbleY, ...bubbleGroupColumns()].filter((column, i, all) => column && columns().includes(column) && all.indexOf(column) === i);
     if (state.chart.type === "matrixHeatmap") return [state.chart.matrixColumn, state.chart.matrixRow].filter((column, i, all) => column && columns().includes(column) && all.indexOf(column) === i);
     return [];
   }
@@ -1181,7 +1189,7 @@
     const all = columns(), visual = visualizationDuplicateColumns(), selected = (duplicateColumns === null ? visual : duplicateColumns).filter((column) => all.includes(column));
     const complete = duplicateGroups(all), conflicts = duplicateGroups(selected, true);
     const summary = (kind, groups, label) => { const count = groups.reduce((sum, group) => sum + group.length, 0); return `<div><strong>${esc(label)}:</strong> ${esc(count ? t("duplicateCount", { count }) : t("duplicateNone"))}${count ? `<details data-duplicate-list="${kind}"><summary>${esc(t("duplicateRows"))}</summary><div data-duplicate-results></div></details>` : ""}</div>`; };
-    const visualCheck = visual.length ? `<p class="hint">${esc(t("duplicateCriteria", { columns: visual.join(", ") }))}</p>${summary("visual", duplicateGroups(visual, true, true), t("duplicateVisualCheck"))}` : "";
+    const visualCheck = visual.length ? `<p class="hint">${esc(t("duplicateCriteria", { columns: visual.join(", ") }))} ${state.chart.type === "bubbleHeatmap" ? esc(t("duplicateVisualRaw")) : ""}</p>${summary("visual", duplicateGroups(visual, true, true), t("duplicateVisualCheck"))}` : "";
     return `${summary("complete", complete, t("duplicateComplete"))}${visualCheck}<fieldset class="duplicate-columns"><legend>${esc(t("duplicateColumns"))}</legend>${all.map((column, i) => `<label class="check-option"><input type="checkbox" data-duplicate-column="${i}"${selected.includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</fieldset><button type="button" data-duplicate-visual>${esc(t("duplicateVisualColumns"))}</button><p class="hint">${esc(t("duplicateCriteria", { columns: selected.join(", ") || t("none") }))}</p>${summary("conflict", conflicts, t("duplicateConflict"))}`;
   }
 
@@ -1281,8 +1289,14 @@
 
   function renderVisualizeColumns(type) {
     if (type === "bubbleHeatmap") {
-      const field = (key, numeric = false, optional = false) => `<label>${esc(t(key))}<select data-bind="chart.${key}">${optional ? `<option value="">${esc(t("none"))}</option>` : ""}${columnOptions(state.chart[key], numeric)}</select></label>`;
-      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${field("bubbleX")}${field("bubbleY")}</div><div class="field-row">${field("bubbleColor", true)}${field("bubbleSize", true)}</div>${field("bubbleN", true, true)}${state.chart.smallMultiples ? field("bubblePanel", false, true) : ""}</div>`;
+      const field = (key, optional = false) => `<label>${esc(t(key))}<select data-bind="chart.${key}">${optional ? `<option value="">${esc(t("none"))}</option>` : ""}${columnOptions(state.chart[key], false)}</select></label>`;
+      const groups = bubbleGroupColumns();
+      const groupControls = state.chart.smallMultiples ? `<fieldset class="duplicate-columns"><legend>${esc(t("bubbleGroups"))}</legend>${columns().map((column, index) => `<label class="check-option"><input type="checkbox" data-bubble-group="${index}"${groups.includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</fieldset>` : "";
+      const filters = Array.isArray(state.data.bubbleFilters) ? state.data.bubbleFilters : [];
+      const filterControls = filters.map((filter, index) => `<div class="field-row"><label>${esc(t("bubbleFilterColumn"))}<select data-bubble-filter="${index}" data-bubble-filter-field="column"><option value="">${esc(t("none"))}</option>${columnOptions(filter.column, false)}</select></label><label>${esc(t("bubbleFilterValue"))}<input data-bubble-filter="${index}" data-bubble-filter-field="value" value="${esc(filter.value ?? "")}" placeholder="${esc(t("bubbleFilterPending"))}"></label><button type="button" data-bubble-filter-remove="${index}" aria-label="${esc(t("bubbleFilterRemove"))} ${index + 1}" title="${esc(t("bubbleFilterRemove"))}">×</button></div><button type="button" data-bubble-filter-empty="${index}">${esc(t("bubbleFilterEmpty"))}</button>${filter.column && filter.value === null ? `<p class="hint">${esc(t("bubbleFilterPending"))}</p>` : ""}`).join("");
+      const data = bubbleHeatmapData(), conflicts = data.conflicts || [];
+      const conflictList = conflicts.length ? `<details data-bubble-conflicts><summary>${esc(t("bubbleConflictDetails"))} (${conflicts.length})</summary><div data-bubble-conflict-rows></div></details>` : "";
+      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${field("bubbleX")}${field("bubbleY")}</div><div class="field-row">${field("bubbleColor")}${field("bubbleSize")}</div>${field("bubbleN", true)}${groupControls}<label>${esc(t("bubbleAggregation"))}<select data-bind="chart.bubbleAggregation">${option("none", t("bubbleRejectDuplicates"), state.chart.bubbleAggregation)}${option("sum", t("bubbleAggregateSum"), state.chart.bubbleAggregation)}${option("mean", t("bubbleAggregateMean"), state.chart.bubbleAggregation)}</select></label><p class="hint">${esc(t("bubbleAggregateHint"))}</p>${conflictList}<h3 class="panel-title">${esc(t("bubbleFilters"))}</h3>${filterControls}<button type="button" data-bubble-filter-add>${esc(t("bubbleFilterAdd"))}</button></div>`;
     }
     if (type === "matrixHeatmap") {
       const field = (key, label, optional = false) => `<label>${esc(t(label))}<select data-bind="chart.${key}">${optional ? `<option value="">${esc(t("none"))}</option>` : ""}${columnOptions(state.chart[key], false)}</select></label>`;
@@ -1884,7 +1898,7 @@
           input.dataset.bind === "chart.areaStackMode" ||
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.heatmapPanelGroup" ||
-          /^chart\.bubble(?:X|Y|Color|Size|N|Panel)$/.test(input.dataset.bind) ||
+          /^chart\.bubble(?:X|Y|Color|Size|N|Panel|Aggregation)$/.test(input.dataset.bind) ||
           input.dataset.bind === "chart.heatmapBars" ||
           input.dataset.bind === "chart.heatmapHatchCondition" ||
           input.dataset.bind === "chart.heatmapSwapAxes" ||
@@ -1907,6 +1921,43 @@
         updateAndSave(true);
       });
     });
+
+    document.querySelectorAll("[data-bubble-group]").forEach((input) => input.addEventListener("change", () => {
+      state.chart.bubbleGroups = Array.from(document.querySelectorAll("[data-bubble-group]:checked")).map((entry) => columns()[Number(entry.dataset.bubbleGroup)]).filter(Boolean);
+      updateAndSave(true);
+    }));
+    document.querySelectorAll("[data-bubble-conflicts]").forEach((detail) => detail.addEventListener("toggle", () => {
+      if (!detail.open) return;
+      const conflicts = bubbleHeatmapData().conflicts || [];
+      detail.querySelector("[data-bubble-conflict-rows]").innerHTML = `<ol class="duplicate-groups">${conflicts.map((item) => `<li><strong>${item.fields.map((field, i) => `${esc(field)}: ${esc(item.values[i])}`).join(" · ")}</strong>${item.rows.map((row) => `<div>${esc(t("rowNumber"))} ${row}: ${columns().map((column) => `${esc(column)}: ${esc(state.data.rows[row - 1]?.[column] ?? "")}`).join(" · ")}</div>`).join("")}</li>`).join("")}</ol>`;
+    }));
+    const filterAdd = document.querySelector("[data-bubble-filter-add]");
+    if (filterAdd) filterAdd.addEventListener("click", () => {
+      if (state.security.encrypted && !sessionPassword) return;
+      if (!Array.isArray(state.data.bubbleFilters)) state.data.bubbleFilters = [];
+      state.data.bubbleFilters.push({ column: "", value: null });
+      updateAndSave(true);
+    });
+    document.querySelectorAll("[data-bubble-filter]").forEach((input) => input.addEventListener("change", () => {
+      if (state.security.encrypted && !sessionPassword) return;
+      const filter = (state.data.bubbleFilters || [])[Number(input.dataset.bubbleFilter)];
+      if (!filter) return;
+      if (input.dataset.bubbleFilterField === "column") { filter.column = input.value; filter.value = null; }
+      else filter.value = input.value;
+      updateAndSave(true);
+    }));
+    document.querySelectorAll("[data-bubble-filter-remove]").forEach((button) => button.addEventListener("click", () => {
+      if (state.security.encrypted && !sessionPassword) return;
+      state.data.bubbleFilters.splice(Number(button.dataset.bubbleFilterRemove), 1);
+      updateAndSave(true);
+    }));
+    document.querySelectorAll("[data-bubble-filter-empty]").forEach((button) => button.addEventListener("click", () => {
+      if (state.security.encrypted && !sessionPassword) return;
+      const filter = (state.data.bubbleFilters || [])[Number(button.dataset.bubbleFilterEmpty)];
+      if (!filter) return;
+      filter.value = "";
+      updateAndSave(true);
+    }));
 
     function setHeatmapBarData(value) {
       if (state.security.encrypted && !sessionPassword) return;
@@ -2680,11 +2731,12 @@
     ["x", "y", "y2", "group", "lat", "lon", "label", "mapRegion", "scatterGroup", "scatterSize", "confidenceLower", "confidenceUpper", "backgroundColumn", "tableSort", "tableHighlightColumn", "matrixRow", "matrixColumn", "matrixColor", "matrixText", "heatmapPanelGroup", "bubbleX", "bubbleY", "bubbleColor", "bubbleSize", "bubbleN", "bubblePanel"].forEach((key) => {
       if (state.chart[key] === old) state.chart[key] = name;
     });
-    ["seriesColumns", "splitColumns", "tableColumns", "tableSharedColumns"].forEach((key) => {
+    ["seriesColumns", "splitColumns", "tableColumns", "tableSharedColumns", "bubbleGroups"].forEach((key) => {
       if (Array.isArray(state.chart[key])) state.chart[key] = state.chart[key].map((column) => column === old ? name : column);
     });
     (state.chart.dualExtraSeries || []).forEach((series) => { if (series.column === old) series.column = name; });
     (state.chart.heatmapWideMapping || []).forEach((entry) => { if (entry.column === old) entry.column = name; });
+    (state.data.bubbleFilters || []).forEach((filter) => { if (filter.column === old) filter.column = name; });
     (state.chart.tableGroupPaths || []).forEach((entry) => { if (entry.column === old) entry.column = name; });
     (state.chart.tableColumnStyles || []).forEach((style) => {
       if (style.column === old) style.column = name;
@@ -2828,8 +2880,8 @@
 
   function chartDataProblem() {
     if (state.chart.type === "bubbleHeatmap") {
-      const problem = bubbleHeatmapData().problem;
-      if (problem) return t(problem);
+      const data = bubbleHeatmapData();
+      if (data.problem) return `${t(data.problem)}${data.errorDetails ? ` ${data.errorDetails}` : ""}`;
     }
     if (["heatmap", "matrixHeatmap"].includes(state.chart.type) && state.chart.heatmapBars && !heatmapBarIndex()) return t("heatmapBarsInvalid");
     if (["heatmap", "matrixHeatmap"].includes(state.chart.type) && state.chart.heatmapHatchCondition !== "none" && (state.chart.type !== "matrixHeatmap" || state.chart.matrixColorMode === "numeric") && (String(state.chart.heatmapHatchThreshold ?? "").trim() === "" || !Number.isFinite(parseNumber(state.chart.heatmapHatchThreshold)))) return t("heatmapHatchInvalid");
@@ -3011,30 +3063,53 @@
     return { xValues, yValues, panels };
   }
 
+  function bubbleGroupColumns() {
+    if (!state.chart.smallMultiples) return [];
+    return Array.isArray(state.chart.bubbleGroups) ? state.chart.bubbleGroups : state.chart.bubblePanel ? [state.chart.bubblePanel] : [];
+  }
+
   function bubbleHeatmapData() {
-    const { bubbleX: x, bubbleY: y, bubbleColor: color, bubbleSize: size, bubbleN: n, bubblePanel: panel, smallMultiples } = state.chart;
-    const empty = { xValues: [], yValues: [], panels: [], cells: new Map(), ns: new Map() };
-    if (![x, y, color, size].every((field) => columns().includes(field)) || (n && !columns().includes(n)) || (smallMultiples && (!panel || !columns().includes(panel)))) return { ...empty, problem: "bubbleInvalid" };
-    const xValues = [], yValues = [], panels = [], cells = new Map(), ns = new Map();
-    let problem = "";
+    const { bubbleX: x, bubbleY: y, bubbleColor: color, bubbleSize: size, bubbleN: n, smallMultiples } = state.chart;
+    const groupFields = bubbleGroupColumns(), filters = Array.isArray(state.data.bubbleFilters) ? state.data.bubbleFilters : [];
+    const empty = { xValues: [], yValues: [], panels: [], panelTitles: new Map(), cells: new Map(), ns: new Map(), conflicts: [] };
+    if (![x, y, color, size].every((field) => columns().includes(field)) || (n && !columns().includes(n)) || (smallMultiples && (!groupFields.length || groupFields.some((field) => !columns().includes(field))))) return { ...empty, problem: "bubbleInvalid", errorDetails: [x, y, color, size, n, ...groupFields].filter((field) => field && !columns().includes(field)).join(", ") };
+    const badFilter = filters.find((filter) => filter.column && !columns().includes(filter.column));
+    if (badFilter) return { ...empty, problem: "bubbleInvalidFilter", errorDetails: badFilter.column };
+    const xValues = [], yValues = [], panels = [], panelTitles = new Map(), buckets = new Map(), cells = new Map(), ns = new Map(), nRows = new Map();
+    let problem = "", errorDetails = "", included = 0;
     const remember = (array, value) => { if (!array.includes(value)) array.push(value); };
     const number = (raw) => String(raw ?? "").trim() === "" ? null : parseNumber(raw);
-    state.data.rows.forEach((row) => {
-      const xv = String(row[x] ?? "").trim(), yv = String(row[y] ?? "").trim(), group = smallMultiples ? String(row[panel] ?? "").trim() : "";
-      if (!xv || !yv || (smallMultiples && !group)) { problem ||= "bubbleInvalid"; return; }
-      remember(xValues, xv); remember(yValues, yv); remember(panels, group);
-      const key = JSON.stringify([group, xv, yv]);
-      if (cells.has(key)) { problem ||= "bubbleDuplicate"; return; }
+    const setProblem = (key, detail) => { if (!problem) { problem = key; errorDetails = detail; } };
+    state.data.rows.forEach((row, index) => {
+      if (filters.some((filter) => filter.column && filter.value !== null && filter.value !== undefined && String(row[filter.column] ?? "").trim() !== String(filter.value).trim())) return;
+      included++;
+      const xv = String(row[x] ?? "").trim(), yv = String(row[y] ?? "").trim(), groupValues = groupFields.map((field) => String(row[field] ?? "").trim());
+      const missing = [x, y, ...groupFields].filter((field) => !String(row[field] ?? "").trim());
+      if (missing.length) { setProblem("bubbleInvalid", `${t("bubbleRows", { rows: index + 1 })}: ${missing.join(", ")}`); return; }
+      const group = !groupValues.length ? "" : groupValues.length === 1 ? groupValues[0] : JSON.stringify(groupValues);
+      const title = groupValues.length <= 1 ? groupValues[0] || "" : groupValues.map((value, i) => `${groupFields[i]}: ${value}`).join(" · ");
+      remember(xValues, xv); remember(yValues, yv); remember(panels, group); panelTitles.set(group, title);
       const c = number(row[color]), s = number(row[size]), count = n ? number(row[n]) : null;
-      if ((c !== null && !Number.isFinite(c)) || (s !== null && (!Number.isFinite(s) || s < 0)) || (count !== null && (!Number.isFinite(count) || count < 0))) { problem ||= "bubbleInvalid"; return; }
-      cells.set(key, { color: c, size: s });
+      const invalid = [[color, c, false], [size, s, true], ...(n ? [[n, count, true]] : [])].filter(([, value, nonnegative]) => value !== null && (!Number.isFinite(value) || (nonnegative && value < 0)));
+      if (invalid.length) { setProblem("bubbleInvalid", `${t("bubbleRows", { rows: index + 1 })}: ${invalid.map(([field]) => `${field} = ${String(row[field] ?? "")}`).join(", ")}`); return; }
+      const key = JSON.stringify([group, xv, yv]);
+      const bucket = buckets.get(key) || { fields: [x, y, ...groupFields], values: [xv, yv, ...groupValues], rows: [], colorValues: [], sizeValues: [] };
+      bucket.rows.push(index + 1); if (c !== null) bucket.colorValues.push(c); if (s !== null) bucket.sizeValues.push(s); buckets.set(key, bucket);
       if (count !== null) {
         const nKey = JSON.stringify([group, xv]);
-        if (ns.has(nKey) && ns.get(nKey) !== count) problem ||= "bubbleNConflict";
-        else ns.set(nKey, count);
+        if (ns.has(nKey) && ns.get(nKey) !== count) setProblem("bubbleNConflict", `${x} = ${xv}${title ? `, ${title}` : ""}, ${n}: ${ns.get(nKey)} (${t("bubbleRows", { rows: nRows.get(nKey) })}), ${count} (${t("bubbleRows", { rows: index + 1 })})`);
+        else { ns.set(nKey, count); if (!nRows.has(nKey)) nRows.set(nKey, index + 1); }
       }
     });
-    return { xValues, yValues, panels, cells, ns, problem };
+    const conflicts = [...buckets.values()].filter((bucket) => bucket.rows.length > 1);
+    if (!included) setProblem("bubbleNoRows", "");
+    if (conflicts.length && !["sum", "mean"].includes(state.chart.bubbleAggregation)) {
+      const first = conflicts[0];
+      setProblem("bubbleDuplicate", `${first.fields.map((field, i) => `${field} = ${first.values[i]}`).join(", ")} (${t("bubbleRows", { rows: first.rows.join(", ") })})`);
+    }
+    const combine = (values) => !values.length ? null : state.chart.bubbleAggregation === "sum" ? values.reduce((a, b) => a + b, 0) : state.chart.bubbleAggregation === "mean" ? values.reduce((a, b) => a + b, 0) / values.length : values[0];
+    buckets.forEach((bucket, key) => cells.set(key, { color: combine(bucket.colorValues), size: combine(bucket.sizeValues) }));
+    return { xValues, yValues, panels, panelTitles, cells, ns, conflicts, problem, errorDetails };
   }
 
   function renderBubbleHeatmap() {
@@ -3061,15 +3136,17 @@
     const width = Math.max(Number(state.style.width) || 860, panelWidth * columnsCount), height = Math.max(Number(state.style.height) || 440, panelHeight * Math.ceil(data.panels.length / columnsCount));
     const markup = data.panels.map((panel, pi) => {
       const ox = pi % columnsCount * panelWidth, oy = Math.floor(pi / columnsCount) * panelHeight, top = oy + head, leftEdge = ox + left;
-      const panelTitleSize = Math.min(font + 1, (xs.length * cellW - 8) / Math.max(1, panel.length * 0.65));
-      const panelTitle = state.chart.smallMultiples ? (state.chart.bubblePanelHeaders ? `<rect class="bubble-panel-header" x="${leftEdge}" y="${oy}" width="${xs.length * cellW}" height="25" fill="#eeeeee"/><text x="${leftEdge + xs.length * cellW / 2}" y="${oy + 17}" text-anchor="middle" font-size="${panelTitleSize}" font-weight="650" fill="#151515">${esc(panel)}</text>` : `<text x="${leftEdge}" y="${oy + 18}" font-size="${panelTitleSize}" font-weight="650" fill="${fg}">${esc(panel)}</text>`) : "";
+      const displayPanel = data.panelTitles.get(panel) || "";
+      const headingWidth = panelWidth - left - 20;
+      const panelTitleSize = Math.min(font + 1, (headingWidth - 8) / Math.max(1, displayPanel.length * 0.65));
+      const panelTitle = state.chart.smallMultiples ? (state.chart.bubblePanelHeaders ? `<rect class="bubble-panel-header" x="${leftEdge}" y="${oy}" width="${headingWidth}" height="25" fill="#eeeeee"/><text x="${leftEdge + headingWidth / 2}" y="${oy + 17}" text-anchor="middle" font-size="${panelTitleSize}" font-weight="650" fill="#151515">${esc(displayPanel)}</text>` : `<text x="${leftEdge}" y="${oy + 18}" font-size="${panelTitleSize}" font-weight="650" fill="${fg}">${esc(displayPanel)}</text>`) : "";
       const labels = `${panelTitle}${state.chart.bubbleN ? xs.map((x, i) => { const n = data.ns.get(JSON.stringify([panel, x])); if (n === undefined) return ""; const text = `n=${formatSize(n)}`, size = Math.min(font, (cellW - 4) / (text.length * 0.6)); return `<text class="bubble-n" x="${leftEdge + (i + 0.5) * cellW}" y="${top - 8}" text-anchor="middle" font-size="${size}" fill="${fg}">${esc(text)}</text>`; }).join("") : ""}`;
       const marks = ys.map((y, yi) => xs.map((x, xi) => {
         const cell = data.cells.get(JSON.stringify([panel, x, y]));
         if (!cell || cell.color === null || cell.size === null) return "";
         const cx = leftEdge + (xi + 0.5) * cellW, cy = top + (yi + 0.5) * cellH;
         const r = maxSize ? Math.sqrt(cell.size / maxSize) * radius : 0;
-        const title = `${panel ? `${panel} / ` : ""}${y} / ${x}: ${state.chart.bubbleColor} ${format(cell.color)}, ${state.chart.bubbleSize} ${formatSize(cell.size)}`;
+        const title = `${displayPanel ? `${displayPanel} / ` : ""}${y} / ${x}: ${state.chart.bubbleColor} ${format(cell.color)}, ${state.chart.bubbleSize} ${formatSize(cell.size)}`;
         return cell.size === 0 ? `<circle class="bubble-zero" cx="${cx}" cy="${cy}" r="2" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-width="1"><title>${esc(title)}</title></circle>` : `<circle class="bubble-cell" cx="${cx}" cy="${cy}" r="${r}" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-opacity="0.2" stroke-width="0.5"><title>${esc(title)}</title></circle>`;
       }).join("")).join("");
       const axisTitleSize = Math.min(font, (xs.length * cellW - 8) / Math.max(1, String(state.chart.bubbleXAxisTitle || "").length * 0.6));

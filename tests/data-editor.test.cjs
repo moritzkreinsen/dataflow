@@ -43,6 +43,12 @@ assert.deepEqual(JSON.parse(JSON.stringify(context.dataTest.duplicateGroups(cont
 assert.deepEqual(JSON.parse(JSON.stringify(context.dataTest.duplicateGroups(["Age", "Item"], true))), [[0, 1, 2, 3]]);
 assert.match(context.dataTest.renderDuplicateChecks(), /Age, Item, Group/);
 assert.match(context.dataTest.renderDuplicateChecks(), /3 affected rows/);
+state.chart.bubbleGroups = ["Group", "Item"];
+state.data.bubbleFilters = [{ column: "Group", value: "North" }];
+assert.equal(renameDataColumn(2, "Region"), true);
+assert.deepEqual(Array.from(state.chart.bubbleGroups), ["Region", "Item"]);
+assert.equal(state.data.bubbleFilters[0].column, "Region");
+assert.deepEqual(Array.from(context.dataTest.visualizationDuplicateColumns()), ["Age", "Item", "Region"]);
 state.data.rows = [{ Age: null }, { Age: "" }, {}, { Age: null }];
 assert.deepEqual(JSON.parse(JSON.stringify(context.dataTest.duplicateGroups(["Age"]))), [[0, 3]]);
 assert.equal(context.dataTest.duplicateGroups(["Age"], true, true).length, 0);
