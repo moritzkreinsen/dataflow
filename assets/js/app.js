@@ -939,7 +939,7 @@
         <div class="workspace" data-active-tab="${esc(activeTab)}">
           <aside class="sidebar">${renderSidebar()}</aside>
           <section class="preview-pane">
-            <div class="preview-frame">${renderVisualization()}</div>
+            <div class="preview-frame">${activeTab === "upload" ? renderDataWorkspace() : renderVisualization()}</div>
             ${renderWorkflowNavigation()}
           </section>
         </div>
@@ -1057,11 +1057,6 @@
   }
 
   function renderUpload() {
-    const rows = state.data.rows || [];
-    const locked = state.security.encrypted && !sessionPassword;
-    const pageSize = 50, pages = Math.max(1, Math.ceil(rows.length / pageSize));
-    dataEditorPage = Math.max(1, Math.min(dataEditorPage, pages));
-    const start = (dataEditorPage - 1) * pageSize;
     return `
       <div class="panel">
         <h2 class="panel-title">${esc(t("uploadData"))}</h2>
@@ -1078,16 +1073,24 @@
         <button data-import-paste>${esc(t("importData"))}</button>
       </div>
       <div class="panel">
-        <h2 class="panel-title">${esc(t("rowsColumns", { rows: rows.length, columns: columns().length }))}</h2>
-        ${locked ? `<div class="notice">${esc(t("lockedDataEdit"))}</div>` : renderDataEditor(rows.slice(start, start + pageSize), start)}
-        <div class="small-actions"><button type="button" data-add-data-column${locked ? " disabled" : ""}>${esc(t("addDataColumn"))}</button><button type="button" data-add-data-row${locked || !columns().length ? " disabled" : ""}>${esc(t("addDataRow"))}</button><button type="button" data-transpose-data${locked || !rows.length || !columns().length ? " disabled" : ""}>${esc(t("transposeData"))}</button></div>
-        ${pages > 1 ? `<nav class="table-pagination" aria-label="${esc(t("pagination"))}"><button type="button" data-editor-page="${dataEditorPage - 1}"${dataEditorPage === 1 ? " disabled" : ""}>${esc(t("previous"))}</button><span>${esc(t("page", { page: dataEditorPage, pages }))}</span><button type="button" data-editor-page="${dataEditorPage + 1}"${dataEditorPage === pages ? " disabled" : ""}>${esc(t("next"))}</button></nav>` : ""}
-      </div>
-      <div class="panel">
         <h2 class="panel-title">${esc(t("passwordProtection"))}</h2>
         ${renderEncryptionPanel()}
       </div>
     `;
+  }
+
+  function renderDataWorkspace() {
+    const rows = state.data.rows || [];
+    const locked = state.security.encrypted && !sessionPassword;
+    const pageSize = 50, pages = Math.max(1, Math.ceil(rows.length / pageSize));
+    dataEditorPage = Math.max(1, Math.min(dataEditorPage, pages));
+    const start = (dataEditorPage - 1) * pageSize;
+    return `<section class="data-workspace">
+      <h2 class="panel-title">${esc(t("rowsColumns", { rows: rows.length, columns: columns().length }))}</h2>
+      ${locked ? `<div class="notice">${esc(t("lockedDataEdit"))}</div>` : renderDataEditor(rows.slice(start, start + pageSize), start)}
+      <div class="small-actions"><button type="button" data-add-data-column${locked ? " disabled" : ""}>${esc(t("addDataColumn"))}</button><button type="button" data-add-data-row${locked || !columns().length ? " disabled" : ""}>${esc(t("addDataRow"))}</button><button type="button" data-transpose-data${locked || !rows.length || !columns().length ? " disabled" : ""}>${esc(t("transposeData"))}</button></div>
+      ${pages > 1 ? `<nav class="table-pagination" aria-label="${esc(t("pagination"))}"><button type="button" data-editor-page="${dataEditorPage - 1}"${dataEditorPage === 1 ? " disabled" : ""}>${esc(t("previous"))}</button><span>${esc(t("page", { page: dataEditorPage, pages }))}</span><button type="button" data-editor-page="${dataEditorPage + 1}"${dataEditorPage === pages ? " disabled" : ""}>${esc(t("next"))}</button></nav>` : ""}
+    </section>`;
   }
 
   function renderDataEditor(rows, start) {
@@ -1882,7 +1885,7 @@
         const column = columns()[Number(input.dataset.editCellColumn)];
         if (!row || column === undefined) return;
         Object.defineProperty(row, column, { value: input.value, writable: true, enumerable: true, configurable: true });
-        updateAndSave(false);
+        queueSave();
       });
     });
     document.querySelectorAll("[data-edit-column]").forEach((input) => {
@@ -2084,15 +2087,22 @@
     if (fullRender) {
       const sidebar = document.querySelector(".sidebar");
       const scrollTop = sidebar ? sidebar.scrollTop : 0;
+      const previewScroll = document.querySelector(".preview-pane")?.scrollTop || 0;
+      const editorScroll = document.querySelector(".data-editor");
+      const editorTop = editorScroll?.scrollTop || 0, editorLeft = editorScroll?.scrollLeft || 0;
       const pageX = window.scrollX || 0, pageY = window.scrollY || 0;
       render();
       const replacement = document.querySelector(".sidebar");
       if (replacement) replacement.scrollTop = scrollTop;
+      const preview = document.querySelector(".preview-pane");
+      if (preview) preview.scrollTop = previewScroll;
+      const editor = document.querySelector(".data-editor");
+      if (editor) { editor.scrollTop = editorTop; editor.scrollLeft = editorLeft; }
       if (typeof window.scrollTo === "function") window.scrollTo(pageX, pageY);
     }
     else {
       const frame = document.querySelector(".preview-frame");
-      if (frame) frame.innerHTML = renderVisualization();
+      if (frame && activeTab !== "upload") frame.innerHTML = renderVisualization();
       bindTablePreviewEvents();
       bindChartInteraction();
     }
@@ -2274,7 +2284,7 @@
       state.data = { rows, columns: cols };
       dataEditorPage = 1;
       autoMapColumns(cols);
-      activeTab = "visualize";
+      activeTab = "upload";
       render();
       queueSave();
     } catch (error) {
