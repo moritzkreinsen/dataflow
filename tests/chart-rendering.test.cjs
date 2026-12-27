@@ -287,6 +287,16 @@ for (const type of ["line", "area"]) for (const smallMultiples of [false, true])
   assert.match(result, /class="confidence-band"/, `${type} ${smallMultiples} ${axisScale}`);
   assert.doesNotMatch(result, /(?:NaN|Infinity|undefined)/);
 }
+for (const style of ["bars", "both"]) {
+  Object.assign(state.chart, { type: "line", smallMultiples: false, axisScale: "linear", confidenceStyle: style });
+  const result = renderChart();
+  assert.equal((result.match(/class="confidence-error-bar"/g) || []).length, 3);
+  assert.equal(/class="confidence-band"/.test(result), style === "both");
+}
+state.chart.confidenceStyle = "band";
+Object.assign(state.chart, { type: "dot", xScaleMode: "category", smallMultiples: false, axisScale: "linear" });
+assert.equal((renderChart().match(/class="confidence-error-bar"/g) || []).length, 3);
+Object.assign(state.chart, { type: "line", xScaleMode: "date" });
 state.data.rows[0].Lower = 99;
 assert.match(renderChart(), /lower bound/);
 state.data.rows[0].Lower = 2.5;
@@ -301,6 +311,14 @@ Object.assign(state, mergeDefaults({}), { language: "en" });
 state.data.columns = ["X", "Y", "Group"];
 state.data.rows = [{ X: 1, Y: 7, Group: "A" }, { X: 2, Y: 5, Group: "A" }, { X: 3, Y: 3, Group: "A" }, { X: 1, Y: 2, Group: "B" }, { X: 2, Y: 4, Group: "B" }, { X: 3, Y: 6, Group: "B" }, { X: "", Y: 99, Group: "B" }];
 Object.assign(state.chart, { type: "scatter", x: "X", y: "Y", scatterGroup: "Group", scatterTrend: "groups" });
+state.data.columns.push("Lower", "Upper");
+state.data.rows.forEach((row) => { row.Lower = row.Y - 1; row.Upper = row.Y + 1; });
+Object.assign(state.chart, { confidenceLower: "Lower", confidenceUpper: "Upper" });
+assert.equal((renderChart().match(/class="confidence-error-bar"/g) || []).length, 6);
+state.data.rows[0].Lower = 8;
+assert.match(renderChart(), /lower bound/);
+state.data.rows[0].Lower = 6;
+Object.assign(state.chart, { confidenceLower: "", confidenceUpper: "" });
 const regressions = context.chartTest.scatterRegressions(context.chartTest.scatterRows());
 assert.equal(regressions.length, 2);
 assert.equal(regressions[0].slope, -2);

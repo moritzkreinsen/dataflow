@@ -105,6 +105,8 @@
   Object.assign(translations.en, { xScaleMode: "X axis", categoricalAxis: "Categories", dateAxis: "Date (YYYY-MM-DD)", invalidDateAxis: "All X values must be valid ISO dates in YYYY-MM-DD format." });
   Object.assign(translations.de, { confidenceBand: "Konfidenzintervall", confidenceLower: "Untere Grenze", confidenceUpper: "Obere Grenze", invalidConfidence: "Für das Konfidenzintervall zwei unterschiedliche Grenzspalten wählen. Je Datum und Gruppe ist höchstens eine vollständige Zeile zulässig; es muss Untergrenze ≤ Wert ≤ Obergrenze gelten." });
   Object.assign(translations.en, { confidenceBand: "Confidence interval", confidenceLower: "Lower bound", confidenceUpper: "Upper bound", invalidConfidence: "Choose two different interval columns. Each date and group may have at most one complete row, and lower bound ≤ value ≤ upper bound must hold." });
+  Object.assign(translations.de, { confidenceStyle: "Darstellung", confidenceFill: "Fläche", confidenceBars: "Fehlerbalken", confidenceBoth: "Fläche und Fehlerbalken" });
+  Object.assign(translations.en, { confidenceStyle: "Display", confidenceFill: "Band", confidenceBars: "Error bars", confidenceBoth: "Band and error bars" });
   Object.assign(translations.de, { scatterTrend: "Lineare Trendlinie", trendNone: "Keine", trendOverall: "Alle Daten", trendGroups: "Je Gruppe", trendLogError: "Lineare Trendlinien sind nur mit linearen Achsen verfügbar.", trendLabel: "Lineare Regression", trendSlope: "Steigung", trendInsufficient: "Für eine Trendlinie werden mindestens zwei Punkte mit verschiedenen X-Werten benötigt." });
   Object.assign(translations.en, { scatterTrend: "Linear trend line", trendNone: "None", trendOverall: "All data", trendGroups: "Per group", trendLogError: "Linear trend lines require linear axes.", trendLabel: "Linear regression", trendSlope: "Slope", trendInsufficient: "A trend line requires at least two points with different X values." });
   Object.assign(translations.de, { backgroundComparison: "Vergleich im Hintergrund", backgroundComparisonHint: "Für eine einzelne Datenreihe ohne Stapelung; fehlende Vergleichswerte bleiben leer.", backgroundComparisonError: "Für den Hintergrund eine andere numerische Spalte und Summe oder Durchschnitt wählen." });
@@ -483,6 +485,7 @@
       xScaleMode: "category",
       confidenceLower: "",
       confidenceUpper: "",
+      confidenceStyle: "band",
       seriesColumns: [],
       scatterGroup: "",
       scatterSize: "",
@@ -1226,7 +1229,7 @@
       </div>`;
     }
     if (type === "scatter") {
-      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${numericX}${value}</div><div class="field-row">${label}<label>${esc(t("scatterGroup"))}<select data-bind="chart.scatterGroup"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.scatterGroup, false)}</select></label></div><label>${esc(t("scatterSize"))}<select data-bind="chart.scatterSize"><option value="">${esc(t("uniform"))}</option>${columnOptions(state.chart.scatterSize, true)}</select></label><label>${esc(t("scatterTrend"))}<select data-bind="chart.scatterTrend">${option("none", t("trendNone"), state.chart.scatterTrend)}${option("overall", t("trendOverall"), state.chart.scatterTrend)}${state.chart.scatterGroup ? option("groups", t("trendGroups"), state.chart.scatterTrend) : ""}</select></label></div>`;
+      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${numericX}${value}</div><div class="field-row">${label}<label>${esc(t("scatterGroup"))}<select data-bind="chart.scatterGroup"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.scatterGroup, false)}</select></label></div><label>${esc(t("scatterSize"))}<select data-bind="chart.scatterSize"><option value="">${esc(t("uniform"))}</option>${columnOptions(state.chart.scatterSize, true)}</select></label><label>${esc(t("scatterTrend"))}<select data-bind="chart.scatterTrend">${option("none", t("trendNone"), state.chart.scatterTrend)}${option("overall", t("trendOverall"), state.chart.scatterTrend)}${state.chart.scatterGroup ? option("groups", t("trendGroups"), state.chart.scatterTrend) : ""}</select></label>${renderConfidenceControls(false)}</div>`;
     }
     if (["interval", "arrow", "bullet"].includes(type)) {
       const comparisonAggregation = `<label>${esc(t("aggregation"))}<select data-bind="chart.aggregate">${option("sum", t("sum"), state.chart.aggregate)}${option("avg", t("average"), state.chart.aggregate)}</select></label>`;
@@ -1260,8 +1263,12 @@
       ${category}${["line", "area"].includes(type) ? `<label>${esc(t("xScaleMode"))}<select data-bind="chart.xScaleMode">${option("category", t("categoricalAxis"), state.chart.xScaleMode)}${option("date", t("dateAxis"), state.chart.xScaleMode)}</select></label>` : ""}${seriesChoice}${seriesFields}
       <div class="field-row">${aggregation}${sorting}</div>
       ${backgroundComparisonAvailable() ? `<label>${esc(t("backgroundComparison"))}<select data-bind="chart.backgroundColumn"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.backgroundColumn, true)}</select></label><p class="hint">${esc(t("backgroundComparisonHint"))}</p>` : ""}
-      ${["line", "area"].includes(type) && state.chart.seriesLayout === "long" && !(type === "area" && !state.chart.smallMultiples && state.chart.areaStackMode !== "overlay") ? `<h3 class="panel-title">${esc(t("confidenceBand"))}</h3><div class="field-row"><label>${esc(t("confidenceLower"))}<select data-bind="chart.confidenceLower"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceLower, true)}</select></label><label>${esc(t("confidenceUpper"))}<select data-bind="chart.confidenceUpper"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceUpper, true)}</select></label></div>` : ""}
+      ${["line", "area", "dot"].includes(type) && state.chart.seriesLayout === "long" && !(type === "area" && !state.chart.smallMultiples && state.chart.areaStackMode !== "overlay") ? renderConfidenceControls(type !== "dot") : ""}
     </div>`;
+  }
+
+  function renderConfidenceControls(styleChoice) {
+    return `<h3 class="panel-title">${esc(t("confidenceBand"))}</h3><div class="field-row"><label>${esc(t("confidenceLower"))}<select data-bind="chart.confidenceLower"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceLower, true)}</select></label><label>${esc(t("confidenceUpper"))}<select data-bind="chart.confidenceUpper"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceUpper, true)}</select></label></div>${styleChoice ? `<label>${esc(t("confidenceStyle"))}<select data-bind="chart.confidenceStyle">${option("band", t("confidenceFill"), state.chart.confidenceStyle || "band")}${option("bars", t("confidenceBars"), state.chart.confidenceStyle)}${option("both", t("confidenceBoth"), state.chart.confidenceStyle)}</select></label>` : ""}`;
   }
 
   function dualSeriesTypes() {
@@ -2556,7 +2563,7 @@
       if (state.chart.scatterTrend !== "none" && !scatterRegressions(points).length) return t("trendInsufficient");
       if (state.chart.scatterTrend === "groups" && state.chart.scatterGroup && scatterRegressions(points).length !== unique(points.map((point) => point.group)).length) return t("trendInsufficient");
       if (points.some((point) => point.size !== null && point.size < 0)) return t("scatterInvalidSize");
-      const xRange = scatterAxisRange(points.map((point) => point.x), "X"), yRange = scatterAxisRange(points.map((point) => point.y), "Y");
+      const xRange = scatterAxisRange(points.map((point) => point.x), "X"), yRange = scatterAxisRange(scatterYValues(points), "Y");
       if (!xRange || !yRange) return state.chart.scatterXScale === "log" || state.chart.scatterYScale === "log" ? t("invalidLog") : t("invalidRange");
       if (configuredTicks("scatterXTicks", ...xRange, state.chart.scatterXScale === "log") === null || configuredTicks("scatterYTicks", ...yRange, state.chart.scatterYScale === "log") === null) return t("invalidTicks");
     }
@@ -2810,7 +2817,7 @@
   }
 
   function confidenceEnabled() {
-    return ["line", "area"].includes(state.chart.type) && !stackedAreaEnabled() && state.chart.seriesLayout === "long" && Boolean(state.chart.confidenceLower || state.chart.confidenceUpper);
+    return (state.chart.type === "scatter" || (["line", "area", "dot"].includes(state.chart.type) && !stackedAreaEnabled() && state.chart.seriesLayout === "long")) && Boolean(state.chart.confidenceLower || state.chart.confidenceUpper);
   }
 
   function stackedAreaEnabled() {
@@ -2840,17 +2847,18 @@
   function confidenceProblem() {
     if (!confidenceEnabled()) return false;
     const { confidenceLower: lower, confidenceUpper: upper, x, y, group, aggregate } = state.chart;
-    if (!lower || !upper || lower === upper || lower === y || upper === y || !isNumericColumn(lower) || !isNumericColumn(upper) || aggregate === "count") return true;
+    if (!lower || !upper || lower === upper || lower === y || upper === y || !isNumericColumn(lower) || !isNumericColumn(upper) || (state.chart.type !== "scatter" && aggregate === "count")) return true;
     const seen = new Set();
     return state.data.rows.some((row, index) => {
       const key = JSON.stringify([String(row[x] ?? `${t("row")} ${index + 1}`), String(group ? row[group] || t("noGroup") : t("value"))]);
-      if (seen.has(key)) return true;
+      if (state.chart.type === "scatter" && (String(row[x] ?? "").trim() === "" || String(row[y] ?? "").trim() === "" || !Number.isFinite(parseNumber(row[x])) || !Number.isFinite(parseNumber(row[y])))) return false;
+      if (state.chart.type !== "scatter" && seen.has(key)) return true;
       seen.add(key);
       const values = [row[lower], row[y], row[upper]];
       if (values.every((value) => String(value ?? "").trim() === "")) return false;
       if (values.some((value) => String(value ?? "").trim() === "")) return true;
       const [lo, middle, hi] = values.map(parseNumber);
-      return ![lo, middle, hi].every(Number.isFinite) || lo > middle || middle > hi || (state.chart.type === "line" && state.chart.axisScale === "log" && lo <= 0);
+      return ![lo, middle, hi].every(Number.isFinite) || lo > middle || middle > hi || ((state.chart.type === "line" && state.chart.axisScale === "log" || state.chart.type === "scatter" && state.chart.scatterYScale === "log") && lo <= 0);
     });
   }
 
@@ -2871,12 +2879,19 @@
       if (!bounds) { segments.push([]); return; }
       segments[segments.length - 1].push([xPosition(xValues, index, plot), scaleY(bounds[0]), scaleY(bounds[1])]);
     });
-    return segments.filter((segment) => segment.length).map((segment) => {
+    const band = segments.filter((segment) => segment.length).map((segment) => {
       if (segment.length === 1) return `<line x1="${segment[0][0]}" x2="${segment[0][0]}" y1="${segment[0][1]}" y2="${segment[0][2]}" stroke="${color}" opacity="0.45" stroke-width="3"/>`;
       const top = segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[2]}`).join(" ");
       const bottom = segment.slice().reverse().map((point) => `L${point[0]},${point[1]}`).join(" ");
       return `<path class="confidence-band" d="${top} ${bottom} Z" fill="${color}" opacity="0.2"/>`;
     }).join("");
+    const style = state.chart.confidenceStyle || "band";
+    const bars = segments.flat().map(([x, lower, upper]) => confidenceErrorBar(x, lower, upper, color)).join("");
+    return `${style !== "bars" ? band : ""}${style !== "band" ? bars : ""}`;
+  }
+
+  function confidenceErrorBar(x, lower, upper, color) {
+    return `<g class="confidence-error-bar" stroke="${color}" stroke-width="${lineWidth()}" fill="none"><line x1="${x}" x2="${x}" y1="${lower}" y2="${upper}"/><line x1="${x - 5}" x2="${x + 5}" y1="${lower}" y2="${lower}"/><line x1="${x - 5}" x2="${x + 5}" y1="${upper}" y2="${upper}"/></g>`;
   }
 
   function dateValue(value) {
@@ -3736,13 +3751,14 @@
 
   function renderDotPlot() {
     const grouped = categoryFilterData(groupedData());
+    const intervals = confidenceMatrix(grouped.xValues, grouped.groups);
     const data = grouped.xValues.flatMap((x, xi) => grouped.groups.map((group, gi) => ({ x, group, value: grouped.matrix[gi][xi] }))).filter((row) => row.value !== null);
     const categories = unique(data.map((row) => row.x));
     const groups = unique(data.map((row) => row.group));
     const width = Number(state.style.width) || 860;
     const height = Number(state.style.height) || 440;
     const plot = { x: 124, y: 24, w: width - 154, h: height - 80 };
-    const values = data.map((row) => row.value);
+    const values = data.map((row) => row.value).concat(intervals.flat(2).filter(Number.isFinite));
     const range = configuredAxisRange(Math.min(0, ...values), Math.max(1, ...values));
     if (!range) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
     const [min, max] = range;
@@ -3760,7 +3776,10 @@
       const x = plot.x + scaleRange(row.value, min, max, plot.w);
       const y = plot.y + yStep * categoryIndex + yStep / 2 + groupOffset;
       if (state.chart.showLabels) labels.push({ x: x + 18, y: y + 4, text: format(row.value), offsets: [[0, 0], [0, -13], [0, 13], [14, 0]] });
-      return `<circle cx="${x}" cy="${y}" r="${markerRadius()}" fill="${colors[groupIndex % colors.length]}"><title>${esc(row.x)} / ${esc(row.group)}: ${format(row.value)}</title></circle>`;
+      const bounds = intervals[grouped.groups.indexOf(row.group)]?.[grouped.xValues.indexOf(row.x)];
+      const color = colors[groupIndex % colors.length];
+      const bar = bounds ? `<g class="confidence-error-bar" stroke="${color}" stroke-width="${lineWidth()}" fill="none"><line x1="${plot.x + scaleRange(bounds[0], min, max, plot.w)}" x2="${plot.x + scaleRange(bounds[1], min, max, plot.w)}" y1="${y}" y2="${y}"/><line x1="${plot.x + scaleRange(bounds[0], min, max, plot.w)}" x2="${plot.x + scaleRange(bounds[0], min, max, plot.w)}" y1="${y - 5}" y2="${y + 5}"/><line x1="${plot.x + scaleRange(bounds[1], min, max, plot.w)}" x2="${plot.x + scaleRange(bounds[1], min, max, plot.w)}" y1="${y - 5}" y2="${y + 5}"/></g>` : "";
+      return `${bar}<circle cx="${x}" cy="${y}" r="${markerRadius()}" fill="${color}"><title>${esc(row.x)} / ${esc(row.group)}: ${format(row.value)}</title></circle>`;
     }).join("");
     const categoryLabels = categories.map((category, index) => categoryTickVisible("X", category) ? `<text x="${plot.x - 10}" y="${plot.y + yStep * index + yStep / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(category, 18))}</text>` : "").join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">
@@ -3917,8 +3936,12 @@
       if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
       const size = String(rawSize ?? "").trim() === "" ? null : parseNumber(rawSize);
       const rawGroup = groupColumn ? row[groupColumn] : "";
-      return { x, y, size: Number.isFinite(size) ? size : null, group: groupColumn ? String(rawGroup ?? "").trim() || t("noGroup") : "", label: String(row[state.chart.label] ?? "") };
+      return { x, y, lower: confidenceEnabled() ? parseNumber(row[state.chart.confidenceLower]) : null, upper: confidenceEnabled() ? parseNumber(row[state.chart.confidenceUpper]) : null, size: Number.isFinite(size) ? size : null, group: groupColumn ? String(rawGroup ?? "").trim() || t("noGroup") : "", label: String(row[state.chart.label] ?? "") };
     }).filter(Boolean);
+  }
+
+  function scatterYValues(rows) {
+    return rows.flatMap((row) => confidenceEnabled() ? [row.y, row.lower, row.upper] : [row.y]);
   }
 
   function scatterRegressions(rows) {
@@ -3989,7 +4012,7 @@
     const height = Number(state.style.height) || 440;
     const rows = scatterRows();
     const [minX, maxX] = scatterAxisRange(rows.map((row) => row.x), "X");
-    const [minY, maxY] = scatterAxisRange(rows.map((row) => row.y), "Y");
+    const [minY, maxY] = scatterAxisRange(scatterYValues(rows), "Y");
     const logX = state.chart.scatterXScale === "log", logY = state.chart.scatterYScale === "log";
     const tx = logX ? Math.log10 : (value) => value, ty = logY ? Math.log10 : (value) => value;
     const groups = unique(rows.map((row) => row.group));
@@ -4024,7 +4047,9 @@
       const radius = (row.size === null || !state.chart.scatterSize ? 5 : Math.max(2, maxSize ? Math.sqrt(row.size / maxSize) * 18 : 0)) * markerRadius() / 4;
       if (state.chart.showLabels) labels.push({ x: x + 12, y: y - radius - 4, text: format(row.y), offsets: [[0, 0], [-24, 0], [0, 15], [0, -15], [20, 12]] });
       const description = `${row.label ? `${row.label}: ` : ""}${format(row.x)} / ${format(row.y)}${row.group ? ` (${row.group})` : ""}${row.size !== null ? `, ${format(row.size)}` : ""}`;
-      return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${colors[groups.indexOf(row.group) % colors.length]}" opacity="0.78"><title>${esc(description)}</title></circle>`;
+      const color = colors[groups.indexOf(row.group) % colors.length];
+      const bar = confidenceEnabled() ? confidenceErrorBar(x, plot.y + plot.h - scaleRange(ty(row.lower), ty(minY), ty(maxY), plot.h), plot.y + plot.h - scaleRange(ty(row.upper), ty(minY), ty(maxY), plot.h), color) : "";
+      return `${bar}<circle cx="${x}" cy="${y}" r="${radius}" fill="${color}" opacity="0.78"><title>${esc(description)}</title></circle>`;
     }).join("");
     const xTicks = (configuredTicks("scatterXTicks", minX, maxX, logX) || scatterTicks(minX, maxX, logX)).map(({ ratio, value }) => {
       const x = plot.x + ratio * plot.w;
