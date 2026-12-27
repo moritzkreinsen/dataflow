@@ -131,6 +131,8 @@
   Object.assign(translations.en, { heatmapPanelGroup: "Group column for panels", heatmapWideMapping: "Assign groups from value columns", heatmapPanel: "Panel", heatmapSubcolumn: "Column label", heatmapPanelTitles: "Panel titles", heatmapOrderX: "Column order (one per line)", heatmapOrderY: "Row order (one per line)", heatmapOrderHint: "Unlisted categories follow in their original order.", heatmapPanelRequired: "Select a grouping column for the panels.", heatmapScaleHint: "Individual color scales map colors to each panel's value range." });
   Object.assign(translations.de, { heatmapSwapAxes: "Zeilen und Spalten vertauschen" });
   Object.assign(translations.en, { heatmapSwapAxes: "Swap rows and columns" });
+  Object.assign(translations.de, { valueLabelsSeriesColor: "Werte in Datenreihenfarbe" });
+  Object.assign(translations.en, { valueLabelsSeriesColor: "Use series colors for values" });
   Object.assign(translations.de, { refreshApp: "App aktualisieren", refreshAppHint: "App-Dateien neu laden; gespeicherte Projekte bleiben erhalten." });
   Object.assign(translations.en, { refreshApp: "Refresh app", refreshAppHint: "Reload app files; saved projects are preserved." });
   Object.assign(translations.de, { editData: "Daten bearbeiten", editColumn: "Spaltenname", editCell: "Zeile {row}, {column}", addDataRow: "Zeile hinzufügen", addDataColumn: "Spalte hinzufügen", transposeData: "Zeilen und Spalten vertauschen", transposeInvalid: "Zum Transponieren müssen alle Werte der ersten Spalte eindeutig und nicht leer sein und dürfen nicht dem ersten Spaltennamen entsprechen.", invalidColumnName: "Der Spaltenname darf nicht leer oder bereits vorhanden sein.", lockedDataEdit: "Bitte die Daten zuerst entschlüsseln." });
@@ -587,6 +589,7 @@
       gridHorizontal: null,
       gridVertical: null,
       showLabels: false,
+      valueLabelsSeriesColor: false,
       showSymbols: true,
       waterfallTotal: true,
       xAxisLabelMode: "none",
@@ -1432,6 +1435,7 @@
     if (["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(...["Horizontal", "Vertical"].map((direction) => `<label class="toggle-line"><span>${esc(t(`grid${direction}`))}</span><input type="checkbox" data-grid-direction="${direction.toLowerCase()}"${gridEnabled(direction.toLowerCase()) ? " checked" : ""}></label>`));
     if (type === "splitBars") controls.push(toggle("chart.showLabels", t("showValues")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showLabels", t("showValues")));
+    if (["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.valueLabelsSeriesColor", t("valueLabelsSeriesColor")));
     if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
     if (type === "waterfall") controls.push(toggle("chart.waterfallTotal", t("waterfallTotal")));
     if (type === "pie") controls.push(toggle("chart.donut", t("donut")));
@@ -2946,7 +2950,7 @@
         if (value === null) return "";
         const zero = pos(0), end = pos(value), y = plotY + index * rowHeight + rowHeight * 0.2;
         const barHeight = Math.max(1, rowHeight * 0.6);
-        if (state.chart.showLabels && panelWidth >= 64) labelCandidates.push({ x: (zero + end) / 2, y: y + barHeight / 2 + 4, text: format(value), offsets: [[0, 0], [0, -13], [0, 13]] });
+        if (state.chart.showLabels && panelWidth >= 64) labelCandidates.push({ x: (zero + end) / 2, y: y + barHeight / 2 + 4, text: format(value), color: colors[gi % colors.length], inside: true, offsets: [[0, 0], [0, -13], [0, 13]] });
         return `<rect class="split-bar" x="${Math.min(zero, end)}" y="${y}" width="${Math.max(1, Math.abs(end - zero))}" height="${barHeight}" fill="${colors[gi % colors.length]}" rx="${state.style.rounded}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(value)}</title></rect>`;
       }).join("");
       return `<text x="${x + panelWidth / 2}" y="20" text-anchor="middle" font-size="12" font-weight="650" fill="${fg}">${esc(shorten(group, Math.max(4, Math.floor(panelWidth / 7))))}<title>${esc(group)}</title></text>${categoryGridForValues({ x, y: plotY, w: panelWidth, h: plotHeight }, xValues, "horizontal")}${ticks}<line x1="${pos(0)}" x2="${pos(0)}" y1="${plotY}" y2="${plotY + plotHeight}" stroke="${fg}" opacity="0.35"/>${bars}${labelLayer(labelCandidates, { x, y: plotY, w: panelWidth, h: plotHeight }, fg)}`;
@@ -3254,7 +3258,7 @@
       const segments = [[]];
       points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
       const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
-      if (state.chart.showLabels) points.forEach((point, i) => { if (point) labels.push(lineLabelCandidate(point, i, points.length, gi, groups.length)); });
+      if (state.chart.showLabels) points.forEach((point, i) => { if (point) labels.push({ ...lineLabelCandidate(point, i, points.length, gi, groups.length), color: colors[gi % colors.length] }); });
       const markers = state.chart.showSymbols ? points.map((point, index) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(point[2])}</title></circle>` : "").join("") : "";
       const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length], true) : "";
       return `${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>${markers}`;
@@ -3351,7 +3355,9 @@
         const collides = placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
         if (!collides) {
           placed.push(box);
-          return `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="650" fill="${fg}">${esc(text)}</text>`;
+          const color = state.chart.valueLabelsSeriesColor && candidate.color ? candidate.color : fg;
+          const background = state.chart.valueLabelsSeriesColor && candidate.color && candidate.inside ? `<rect class="value-label-background" x="${x - width / 2 - 2}" y="${y - height}" width="${width + 4}" height="${height + 2}" fill="${esc(state.style.dark ? "#161819" : state.style.background)}" opacity="0.96"/>` : "";
+          return `${background}<text class="value-label" x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="650" fill="${esc(color)}">${esc(text)}</text>`;
         }
       }
       return "";
@@ -3425,7 +3431,7 @@
         if (state.chart.showLabels) {
           const inside = !lollipop && h >= 22;
           const labelY = lollipop ? endY + (value < 0 ? 17 : -9) : inside ? y + Math.min(h - 6, h / 2 + 4) : Math.max(plot.y + 11, y - 4);
-          labels.push({ x: x + barW * (backgroundComparisonEnabled() ? 0.28 : 0.5), y: labelY, text: percent ? `${format(value)} %` : format(value), offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
+          labels.push({ x: x + barW * (backgroundComparisonEnabled() ? 0.28 : 0.5), y: labelY, text: percent ? `${format(value)} %` : format(value), color: colors[gi % colors.length], inside, offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
         }
       });
     });
@@ -3451,7 +3457,7 @@
         const start = plot.x + scaleRange(from, min, max, plot.w);
         const end = plot.x + scaleRange(to, min, max, plot.w);
         const y = plot.y + index * step + 3 + (stacked ? 0 : gi * groupHeight) + (backgroundComparisonEnabled() ? groupHeight * 0.22 : 0);
-        if (state.chart.showLabels) labels.push({ x: stacked ? (start + end) / 2 : end + (value < 0 ? -18 : 18), y: y + groupHeight * (backgroundComparisonEnabled() ? 0.28 : 0.5) + 4, text: percent ? `${format(value)} %` : format(value), offsets: [[0, 0], [0, -12], [0, 12]] });
+        if (state.chart.showLabels) labels.push({ x: stacked ? (start + end) / 2 : end + (value < 0 ? -18 : 18), y: y + groupHeight * (backgroundComparisonEnabled() ? 0.28 : 0.5) + 4, text: percent ? `${format(value)} %` : format(value), color: colors[gi % colors.length], inside: stacked, offsets: [[0, 0], [0, -12], [0, 12]] });
         const title = `${esc(category)} / ${esc(group)}: ${format(value)}${percent ? " %" : ""}`;
         return lollipop ? `<line class="lollipop-stem" x1="${start}" y1="${y + groupHeight / 2}" x2="${end}" y2="${y + groupHeight / 2}" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/><circle class="lollipop-dot" cx="${end}" cy="${y + groupHeight / 2}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : `<rect x="${Math.min(start, end)}" y="${y}" width="${Math.abs(end - start)}" height="${Math.max(1, groupHeight * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
       }).join("");
@@ -3496,7 +3502,7 @@
       const zeroY = plot.y + plot.h - scaleRange(0, min, max, plot.h);
       const area = type === "area" ? segments.filter((segment) => segment.length).map((segment, i) => `<path d="${paths[i]} L${segment[segment.length - 1][0]},${zeroY} L${segment[0][0]},${zeroY} Z" fill="${colors[gi % colors.length]}" opacity="0.16"/>`).join("") : "";
       const dots = state.chart.showSymbols ? points.filter(Boolean).map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(p[2])}</title></circle>`).join("") : "";
-      if (state.chart.showLabels) points.forEach((point, index) => { if (point) labels.push(lineLabelCandidate(point, index, points.length, gi, groups.length)); });
+      if (state.chart.showLabels) points.forEach((point, index) => { if (point) labels.push({ ...lineLabelCandidate(point, index, points.length, gi, groups.length), color: colors[gi % colors.length] }); });
       const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length]) : "";
       return `${area}${band}<path d="${d}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
     }).join("");
@@ -3526,7 +3532,7 @@
         if (!point) return "";
         const share = point.cell.share === null ? "" : ` (${number.format(point.cell.share)} %) `;
         const title = `${xValues[point.index]} / ${groups[gi]}: ${format(point.cell.value)}${share}`;
-        if (state.chart.showLabels && point.cell.value !== 0) labels.push({ x: point.x, y: (point.top + point.bottom) / 2 + 4, text: percent ? `${number.format(point.cell.share)} %` : format(point.cell.value), offsets: [[0, 0], [0, -13], [0, 13]] });
+        if (state.chart.showLabels && point.cell.value !== 0) labels.push({ x: point.x, y: (point.top + point.bottom) / 2 + 4, text: percent ? `${number.format(point.cell.share)} %` : format(point.cell.value), color, inside: true, offsets: [[0, 0], [0, -13], [0, 13]] });
         const visible = state.chart.showSymbols || isolated.has(point.index);
         return `<circle cx="${point.x}" cy="${point.top}" r="${visible ? markerRadius() : Math.max(6, markerRadius())}" fill="${color}" opacity="${visible ? 1 : 0}"><title>${esc(title)}</title></circle>`;
       }).join("");
@@ -3715,7 +3721,7 @@
           const y = inner.y + (index + 0.5) * step;
           return `${categoryTickVisible("X", xValues[index]) ? `<text x="${inner.x - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="${fg}">${esc(shorten(xValues[index], 5))}</text>` : ""}<rect x="${Math.min(zero, end)}" y="${y - step * 0.3}" width="${Math.abs(end - zero)}" height="${Math.max(1, step * 0.6)}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(value)}</title></rect>`;
         }).join("");
-        if (state.chart.showLabels) marks += labelLayer(values.map((value, index) => value === null ? null : ({ x: inner.x + scaleRange(value, min, max, inner.w), y: inner.y + (index + 0.5) * step, text: format(value), offsets: [[0, 0], [0, -13], [0, 13]] })).filter(Boolean), inner, fg);
+        if (state.chart.showLabels) marks += labelLayer(values.map((value, index) => value === null ? null : ({ x: inner.x + scaleRange(value, min, max, inner.w), y: inner.y + (index + 0.5) * step, text: format(value), color: colors[gi % colors.length], offsets: [[0, 0], [0, -13], [0, 13]] })).filter(Boolean), inner, fg);
         marks = `${categoryGridForValues(inner, xValues, "horizontal")}${gridLinesRange(inner, min, max, fg, "x")}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
       } else {
         const step = inner.w / Math.max(1, xValues.length);
@@ -3730,7 +3736,7 @@
           const band = intervals[gi] ? confidencePath(intervals[gi], xValues, inner, min, max, colors[gi % colors.length], logarithmic) : "";
           marks = `${area}${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>${points.map((point, index) => point && state.chart.showSymbols ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
         }
-        if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg);
+        if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), color: colors[gi % colors.length], offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg);
         const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
         let lastTick = -Infinity;
         const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
@@ -3871,7 +3877,7 @@
       const barWidth = step * 0.65 / Math.max(1, barSeries.length);
       const offset = type === "bar" ? (barIndex - (barSeries.length - 1) / 2) * barWidth : 0;
       const points = values.map((value, index) => value === null ? null : [plot.x + (index + 0.5) * step + offset, plot.y + plot.h - scaleRange(value, min, max, plot.h), value, index]);
-      if (state.chart.showLabels) points.forEach((point) => { if (point) labels.push({ x: point[0], y: point[1] - 8, text: formatDual(point[2], axis), offsets: [[0, 0], [0, -13], [0, 13]] }); });
+      if (state.chart.showLabels) points.forEach((point) => { if (point) labels.push({ x: point[0], y: point[1] - 8, text: formatDual(point[2], axis), color, offsets: [[0, 0], [0, -13], [0, 13]] }); });
       if (type === "bar") {
         return points.map((point) => point ? `<rect x="${point[0] - barWidth / 2}" y="${Math.min(zeroY, point[1])}" width="${barWidth}" height="${Math.abs(point[1] - zeroY)}" rx="${state.style.rounded}" fill="${color}" opacity="0.85"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], axis)}</title></rect>` : "").join("");
       }
@@ -3941,7 +3947,7 @@
       const groupOffset = (groupIndex - (groups.length - 1) / 2) * Math.min(12, yStep / Math.max(2, groups.length));
       const x = plot.x + scaleRange(row.value, min, max, plot.w);
       const y = plot.y + yStep * categoryIndex + yStep / 2 + groupOffset;
-      if (state.chart.showLabels) labels.push({ x: x + 18, y: y + 4, text: format(row.value), offsets: [[0, 0], [0, -13], [0, 13], [14, 0]] });
+      if (state.chart.showLabels) labels.push({ x: x + 18, y: y + 4, text: format(row.value), color: colors[groupIndex % colors.length], offsets: [[0, 0], [0, -13], [0, 13], [14, 0]] });
       const bounds = intervals[grouped.groups.indexOf(row.group)]?.[grouped.xValues.indexOf(row.x)];
       const color = colors[groupIndex % colors.length];
       const bar = bounds ? `<g class="confidence-error-bar" stroke="${color}" stroke-width="${lineWidth()}" fill="none"><line x1="${plot.x + scaleRange(bounds[0], min, max, plot.w)}" x2="${plot.x + scaleRange(bounds[1], min, max, plot.w)}" y1="${y}" y2="${y}"/><line x1="${plot.x + scaleRange(bounds[0], min, max, plot.w)}" x2="${plot.x + scaleRange(bounds[0], min, max, plot.w)}" y1="${y - 5}" y2="${y + 5}"/><line x1="${plot.x + scaleRange(bounds[1], min, max, plot.w)}" x2="${plot.x + scaleRange(bounds[1], min, max, plot.w)}" y1="${y - 5}" y2="${y + 5}"/></g>` : "";
@@ -4017,7 +4023,7 @@
       if (state.chart.showLabels) {
         const diff = row.end - row.start;
         const display = state.chart.comparisonLabels === "difference" ? format(diff) : state.chart.comparisonLabels === "percent" ? (row.start === 0 ? "–" : `${format(diff / Math.abs(row.start) * 100)} %`) : `${format(row.start)} / ${format(row.end)}`;
-        labels.push({ x: (start + end) / 2, y: cy - 10, text: display, offsets: [[0, 0], [0, -13], [0, 13]] });
+        labels.push({ x: (start + end) / 2, y: cy - 10, text: display, color: colors[0], offsets: [[0, 0], [0, -13], [0, 13]] });
       }
       return `<g><title>${esc(row.name)}: ${esc(state.chart.y)} ${format(row.start)}; ${esc(state.chart.y2)} ${format(row.end)}</title>${categoryTickVisible("X", row.name) ? `<text x="${plot.x - 10}" y="${cy + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}">${esc(shorten(row.name, 20))}</text>` : ""}${mark}</g>`;
     }).join("");
@@ -4059,7 +4065,7 @@
       const h = Math.max(1, Math.abs(endY - startY));
       const fill = step.total ? colors[0] : step.value >= 0 ? colors[3 % colors.length] : colors[1 % colors.length];
       const labelY = step.value >= 0 ? y - 5 : y + h + 13;
-      if (state.chart.showLabels) labels.push({ x: x + barWidth / 2, y: Math.max(plot.y + 11, Math.min(plot.y + plot.h - 3, labelY)), text: format(step.total ? step.end : step.value), offsets: [[0, 0], [0, -13], [0, 13]] });
+      if (state.chart.showLabels) labels.push({ x: x + barWidth / 2, y: Math.max(plot.y + 11, Math.min(plot.y + plot.h - 3, labelY)), text: format(step.total ? step.end : step.value), color: fill, offsets: [[0, 0], [0, -13], [0, 13]] });
       const connector = !step.total && index < items.length - 1 && !items[index + 1].total ? `<line x1="${x + barWidth}" y1="${endY}" x2="${plot.x + (index + 1) * stepWidth + (stepWidth - barWidth) / 2}" y2="${endY}" stroke="${muted}" stroke-dasharray="3 3" opacity="0.65"/>` : "";
       return `${connector}<rect x="${x}" y="${y}" width="${barWidth}" height="${h}" rx="${state.style.rounded}" fill="${fill}"><title>${esc(step.x)}: ${format(step.total ? step.end : step.value)}</title></rect>${categoryTickVisible("X", step.x) ? `<text x="${x + barWidth / 2}" y="${plot.y + plot.h + 20}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${muted}">${esc(shorten(step.x, 12))}</text>` : ""}`;
     }).join("");
@@ -4211,7 +4217,7 @@
       const x = plot.x + scaleRange(tx(row.x), tx(minX), tx(maxX), plot.w);
       const y = plot.y + plot.h - scaleRange(ty(row.y), ty(minY), ty(maxY), plot.h);
       const radius = (row.size === null || !state.chart.scatterSize ? 5 : Math.max(2, maxSize ? Math.sqrt(row.size / maxSize) * 18 : 0)) * markerRadius() / 4;
-      if (state.chart.showLabels) labels.push({ x: x + 12, y: y - radius - 4, text: format(row.y), offsets: [[0, 0], [-24, 0], [0, 15], [0, -15], [20, 12]] });
+      if (state.chart.showLabels) labels.push({ x: x + 12, y: y - radius - 4, text: format(row.y), color: colors[groups.indexOf(row.group) % colors.length], offsets: [[0, 0], [-24, 0], [0, 15], [0, -15], [20, 12]] });
       const description = `${row.label ? `${row.label}: ` : ""}${format(row.x)} / ${format(row.y)}${row.group ? ` (${row.group})` : ""}${row.size !== null ? `, ${format(row.size)}` : ""}`;
       const color = colors[groups.indexOf(row.group) % colors.length];
       const bar = confidenceEnabled() ? confidenceErrorBar(x, plot.y + plot.h - scaleRange(ty(row.lower), ty(minY), ty(maxY), plot.h), plot.y + plot.h - scaleRange(ty(row.upper), ty(minY), ty(maxY), plot.h), color) : "";
