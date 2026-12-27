@@ -279,7 +279,9 @@ const responseColumns = Array.from({ length: 16 }, (_, index) => `answer_${index
 state.data.columns = ["Question", ...responseColumns];
 state.data.rows = ["Mobility", "Housing", "Health"].map((question, row) => Object.fromEntries([["Question", question], ...responseColumns.map((column, index) => [column, (row + index) / 20])]));
 Object.assign(state.chart, { type: "table", tableSortable: true, tableRotateHeaders: true, tableFixedDecimals: true, tableDecimalPlaces: 2, tableSharedColumns: responseColumns, tableGroupPaths: responseColumns.map((column, index) => ({ column, path: `Response ${Math.floor(index / 4) + 1}` })), tableColumnStyles: responseColumns.map((column, index) => ({ column, heading: ["All", "Young", "Middle", "Older"][index % 4] })) });
+state.chart.tableFontSize = 18;
 const responses = renderChart();
+assert.match(responses, /style="font-size:18px"/);
 assert.equal((responses.match(/class="table-group-heading" scope="colgroup" colspan="4"/g) || []).length, 4);
 assert.equal((responses.match(/class="table-header-label table-header-rotated"/g) || []).length, 17);
 assert.equal((responses.match(/>All<\/span>/g) || []).length, 4);

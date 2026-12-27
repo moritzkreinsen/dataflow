@@ -185,7 +185,9 @@ sorting and other column assignments continue to use the data-column name.
 Headings can be rotated 90 degrees individually or together, clockwise or
 counterclockwise; individual columns can override the table's direction. Table-specific
 number-format controls set the number of decimal places and optionally retain
-trailing zeroes. These settings are included in PNG and TikZ exports.
+trailing zeroes. Table font size is configurable independently of the title.
+The format height sets the table preview's scrollable area; exported tables
+expand as needed to avoid clipping. These settings are included in PNG and TikZ exports.
 
 Each visible column can override the cell visualization: text, numeric heatmap,
 numeric bar, category color (optionally based on another column), mini line,
@@ -280,7 +282,7 @@ database, package manager, compilation step, or external API dependency.
 
 ## TikZ export
 
-The publishing panel can download or copy the currently visible preview as a `.tex` figure, with optional placeholder caption and label. Add `\usepackage{tikz,graphicx}` to the document preamble and include the downloaded file with `\input{...}`. The output uses ASCII LaTeX commands for common accented letters, Greek symbols and punctuation so it can also be used with PDFLaTeX. Characters outside the supported set are shown as `[U+...]` codes rather than being silently lost. The export follows the current viewport and table page. Images are approximated with colored rectangles at up to 64 by 64 pixels; external image servers must permit CORS access. Flag emoji are represented by their ISO country code. SVG curves are approximated by line segments, and fonts may differ from the browser preview.
+The publishing panel can download or copy the preview as a `.tex` figure, or as a `table` environment for tables, with optional placeholder caption and label. Add `\usepackage{tikz,graphicx}` to the document preamble and include the downloaded file with `\input{...}`. TikZ always uses a scale factor of 1; the export scale setting applies to raster exports. The output uses ASCII LaTeX commands for common accented letters, Greek symbols and punctuation so it can also be used with PDFLaTeX. Characters outside the supported set are shown as `[U+...]` codes rather than being silently lost. Images are approximated with colored rectangles at up to 64 by 64 pixels; external image servers must permit CORS access. Flag emoji are represented by their ISO country code. SVG curves are approximated by line segments, and fonts may differ from the browser preview.
 
 Run `node tests/pdftex-export.test.cjs` to compile the export regression
 fixture with PDFLaTeX when it is available on the command path.

@@ -69,10 +69,11 @@ async function testHtmlExport() {
   const table = { style: {} };
   const cell = { style: {} };
   const footer = { style: {} };
+  const host = { style: { height: "440px" }, innerHTML: "" };
   const sticky = { classList: { remove(value) { this.removed = value; } } };
   const clone = {
     style: {}, clientWidth: 860, scrollWidth: 860, offsetWidth: 860,
-    querySelector: () => ({}),
+    querySelector: (selector) => selector === ".chart-host" ? host : ({}),
     querySelectorAll: (selector) => ({
       ".data-table-wrap, .chart-host": [table],
       ".data-table.sticky-first": [sticky],
@@ -97,6 +98,7 @@ async function testHtmlExport() {
     assert.equal(captured.options.foreignObjectRendering, true);
     assert.equal(table.style.maxHeight, "none");
     assert.equal(table.style.overflow, "visible");
+    if (type === "table") { assert.equal(host.style.minHeight, "440px"); assert.equal(host.style.height, "auto"); }
     assert.equal(sticky.classList.removed, "sticky-first");
     assert.equal(cell.style.position, "static");
     assert.equal(footer.style.lineHeight, "1.4");
