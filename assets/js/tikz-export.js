@@ -183,7 +183,7 @@
       rect(el, style, opacity);
       if (el.classList.contains("table-header-rotated")) {
         const box = el.getBoundingClientRect();
-        textNode(el.textContent, (box.left + box.right) / 2 - bounds.left, (box.top + box.bottom) / 2 - bounds.top, style, opacity, "center", 90);
+        textNode(el.textContent, (box.left + box.right) / 2 - bounds.left, (box.top + box.bottom) / 2 - bounds.top, style, opacity, "center", el.classList.contains("table-header-counterclockwise") ? -90 : 90);
         return;
       }
       if (el.tagName === "IMG") {

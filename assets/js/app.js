@@ -111,6 +111,8 @@
   Object.assign(translations.en, { tableGroups: "Column groups", tableGroupsHint: "One group level per line, from top to bottom. Adjacent columns with the same path are grouped together.", tableSharedScale: "Shared color scale", tableSharedColumns: "Columns using the shared color scale", tableScaleMin: "Minimum (blank: automatic)", tableScaleMax: "Maximum (blank: automatic)", tableScaleLow: "Minimum color", tableScaleHigh: "Maximum color" });
   Object.assign(translations.de, { tableDisplayHeading: "Anzeigeüberschrift", tableDisplayHeadingHint: "Leer: Name der Datenspalte", tableRotateHeading: "Überschrift um 90° drehen", tableRotateAllHeadings: "Alle Spaltenüberschriften um 90° drehen" });
   Object.assign(translations.en, { tableDisplayHeading: "Display heading", tableDisplayHeadingHint: "Blank: data column name", tableRotateHeading: "Rotate heading 90°", tableRotateAllHeadings: "Rotate all column headings 90°" });
+  Object.assign(translations.de, { tableRotationDirection: "Drehrichtung", tableRotationDefault: "Tabellenvorgabe", tableRotationClockwise: "Im Uhrzeigersinn", tableRotationCounterclockwise: "Gegen den Uhrzeigersinn" });
+  Object.assign(translations.en, { tableRotationDirection: "Rotation direction", tableRotationDefault: "Table default", tableRotationClockwise: "Clockwise", tableRotationCounterclockwise: "Counterclockwise" });
   Object.assign(translations.de, { scatterTrend: "Lineare Trendlinie", trendNone: "Keine", trendOverall: "Alle Daten", trendGroups: "Je Gruppe", trendLogError: "Lineare Trendlinien sind nur mit linearen Achsen verfügbar.", trendLabel: "Lineare Regression", trendSlope: "Steigung", trendInsufficient: "Für eine Trendlinie werden mindestens zwei Punkte mit verschiedenen X-Werten benötigt." });
   Object.assign(translations.en, { scatterTrend: "Linear trend line", trendNone: "None", trendOverall: "All data", trendGroups: "Per group", trendLogError: "Linear trend lines require linear axes.", trendLabel: "Linear regression", trendSlope: "Slope", trendInsufficient: "A trend line requires at least two points with different X values." });
   Object.assign(translations.de, { backgroundComparison: "Vergleich im Hintergrund", backgroundComparisonHint: "Für eine einzelne Datenreihe ohne Stapelung; fehlende Vergleichswerte bleiben leer.", backgroundComparisonError: "Für den Hintergrund eine andere numerische Spalte und Summe oder Durchschnitt wählen." });
@@ -600,6 +602,7 @@
       tableStickyFirst: true,
       tableCompact: false,
       tableRotateHeaders: false,
+      tableHeaderDirection: "clockwise",
       tableDecimalPlaces: 2,
       tableFixedDecimals: false,
       tableSortable: true,
@@ -1219,7 +1222,7 @@
         <div class="field-row"><label>${esc(t("rowsPerPage"))}<select data-bind="chart.tablePageSize">${[5, 10, 25, 50].map((size) => option(String(size), String(size), String(state.chart.tablePageSize))).join("")}</select></label><label>${esc(t("tableCellStyle"))}<select data-bind="chart.tableCellStyle">${option("none", t("noCellStyle"), state.chart.tableCellStyle)}${option("heatmap", t("heatmapCells"), state.chart.tableCellStyle)}${option("bar", t("barsInCells"), state.chart.tableCellStyle)}</select></label></div>
         <label>${esc(t("tableAlignment"))}<select data-bind="chart.tableAlignment">${option("auto", t("autoAlignment"), state.chart.tableAlignment)}${option("left", t("alignLeft"), state.chart.tableAlignment)}${option("center", t("alignCenter"), state.chart.tableAlignment)}${option("right", t("alignRight"), state.chart.tableAlignment)}</select></label>
         <div class="table-columns"><span class="hint">${esc(t("visibleColumns"))}</span>${columns().map((column) => `<label class="check-option"><input type="checkbox" data-table-column="${esc(column)}"${!Array.isArray(visibleColumns) || visibleColumns.includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</div>
-        <h3 class="panel-title">${esc(t("tableGroups"))}</h3><p class="hint">${esc(t("tableGroupsHint"))}</p>${columns().filter((column) => !Array.isArray(visibleColumns) || visibleColumns.includes(column)).map((column) => `<label>${esc(column)}<textarea rows="2" data-table-group="${esc(column)}">${esc(tableGroupPath(column))}</textarea></label>`).join("")}
+        <h3 class="panel-title">${esc(t("tableGroups"))}</h3><p class="hint">${esc(t("tableGroupsHint"))}</p>${columns().filter((column) => !Array.isArray(visibleColumns) || visibleColumns.includes(column)).map((column) => `<label>${esc(column)}<textarea rows="2" data-table-group="${esc(column)}">${esc(tableGroupPath(column))}</textarea></label><label>${esc(column)}: ${esc(t("tableRotationDirection"))}<select data-column-style="${esc(column)}" data-column-field="rotationDirection">${option("inherit", t("tableRotationDefault"), tableColumnSettings(column).rotationDirection)}${option("clockwise", t("tableRotationClockwise"), tableColumnSettings(column).rotationDirection)}${option("counterclockwise", t("tableRotationCounterclockwise"), tableColumnSettings(column).rotationDirection)}</select></label>`).join("")}
         <h3 class="panel-title">${esc(t("tableSharedScale"))}</h3><div class="table-columns"><span class="hint">${esc(t("tableSharedColumns"))}</span>${columns().filter(isNumericColumn).map((column) => `<label class="check-option"><input type="checkbox" data-table-shared="${esc(column)}"${(state.chart.tableSharedColumns || []).includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</div><div class="field-row"><label>${esc(t("tableScaleMin"))}<input type="number" step="any" data-bind="chart.tableScaleMin" value="${esc(state.chart.tableScaleMin ?? "")}"></label><label>${esc(t("tableScaleMax"))}<input type="number" step="any" data-bind="chart.tableScaleMax" value="${esc(state.chart.tableScaleMax ?? "")}"></label></div><div class="field-row"><label>${esc(t("tableScaleLow"))}<input type="color" data-bind="chart.tableScaleLow" value="${esc(state.chart.tableScaleLow || "#ffffff")}"></label><label>${esc(t("tableScaleHigh"))}<input type="color" data-bind="chart.tableScaleHigh" value="${esc(state.chart.tableScaleHigh || "#3276d2")}"></label></div>
         <h3 class="panel-title">${esc(t("tableColumnDesign"))}</h3>
         ${columns().filter((column) => !Array.isArray(visibleColumns) || visibleColumns.includes(column)).map((column) => {
@@ -1403,7 +1406,7 @@
     if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
     if (type === "waterfall") controls.push(toggle("chart.waterfallTotal", t("waterfallTotal")));
     if (type === "pie") controls.push(toggle("chart.donut", t("donut")));
-    if (type === "table") controls.push(toggle("chart.tableSearchable", t("searchable")), toggle("chart.tablePagination", t("pagination")), toggle("chart.tableStickyFirst", t("stickyFirstColumn")), toggle("chart.tableCompact", t("compactTable")), toggle("chart.tableSortable", t("sortableColumns")), toggle("chart.tableHighlightFirst", t("highlightFirstRow")), toggle("chart.tableMobileCards", t("mobileCards")), toggle("chart.tableRotateHeaders", t("tableRotateAllHeadings")));
+    if (type === "table") controls.push(toggle("chart.tableSearchable", t("searchable")), toggle("chart.tablePagination", t("pagination")), toggle("chart.tableStickyFirst", t("stickyFirstColumn")), toggle("chart.tableCompact", t("compactTable")), toggle("chart.tableSortable", t("sortableColumns")), toggle("chart.tableHighlightFirst", t("highlightFirstRow")), toggle("chart.tableMobileCards", t("mobileCards")), toggle("chart.tableRotateHeaders", t("tableRotateAllHeadings")), `<label>${esc(t("tableRotationDirection"))}<select data-bind="chart.tableHeaderDirection">${option("clockwise", t("tableRotationClockwise"), state.chart.tableHeaderDirection || "clockwise")}${option("counterclockwise", t("tableRotationCounterclockwise"), state.chart.tableHeaderDirection)}</select></label>`);
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap"].includes(type)) {
       controls.push(`<label class="toggle-line"><span>${esc(t("labelDensity"))}</span><select data-bind="chart.labelDensity">${option("smart", t("labelSmart"), state.chart.labelDensity)}${option("all", t("labelAll"), state.chart.labelDensity)}${option("none", t("labelNone"), state.chart.labelDensity)}</select></label>`);
     }
@@ -1541,7 +1544,7 @@
 
   function tableColumnSettings(column) {
     const stored = Array.isArray(state.chart.tableColumnStyles) ? state.chart.tableColumnStyles.find((entry) => entry.column === column) : null;
-    return { mode: "inherit", colorBy: "", sortable: true, heading: "", rotateHeading: false, alignment: "inherit", customColors: false, textColor: "#151515", background: "#ffffff", ...(stored || {}) };
+    return { mode: "inherit", colorBy: "", sortable: true, heading: "", rotateHeading: false, rotationDirection: "inherit", alignment: "inherit", customColors: false, textColor: "#151515", background: "#ffffff", ...(stored || {}) };
   }
 
   function tableHeading(column) {
@@ -1643,7 +1646,8 @@
       const settings = tableColumnSettings(column);
       const heading = interactive ? tableHeading(column) : column;
       const rotated = interactive && (state.chart.tableRotateHeaders || settings.rotateHeading);
-      const label = `<span class="table-header-label${rotated ? " table-header-rotated" : ""}">${esc(heading)}${arrow}</span>`;
+      const direction = settings.rotationDirection === "inherit" ? state.chart.tableHeaderDirection : settings.rotationDirection;
+      const label = `<span class="table-header-label${rotated ? ` table-header-rotated${direction === "counterclockwise" ? " table-header-counterclockwise" : ""}` : ""}">${esc(heading)}${arrow}</span>`;
       const accessible = [...paths[displayColumns.indexOf(column)], heading].join(" / ");
       return `<th scope="col">${interactive && state.chart.tableSortable && settings.sortable ? `<button class="table-sort" data-table-sort="${esc(column)}" aria-label="${esc(accessible)}">${label}</button>` : label}</th>`;
     }).join("");
@@ -1898,7 +1902,7 @@
       input.addEventListener(input.dataset.columnField === "heading" ? "input" : "change", () => {
         const column = input.dataset.columnStyle;
         const field = input.dataset.columnField;
-        if (!["mode", "colorBy", "sortable", "heading", "rotateHeading", "alignment", "customColors", "textColor", "background"].includes(field)) return;
+        if (!["mode", "colorBy", "sortable", "heading", "rotateHeading", "rotationDirection", "alignment", "customColors", "textColor", "background"].includes(field)) return;
         if (!Array.isArray(state.chart.tableColumnStyles)) state.chart.tableColumnStyles = [];
         let settings = state.chart.tableColumnStyles.find((entry) => entry.column === column);
         if (!settings) { settings = { column }; state.chart.tableColumnStyles.push(settings); }

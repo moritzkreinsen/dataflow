@@ -182,7 +182,8 @@ and shared cell colors are included in PNG and TikZ exports.
 Each column's design settings can specify a display heading independently of
 its unique data-column name. Repeated display headings are allowed, while
 sorting and other column assignments continue to use the data-column name.
-Headings can be rotated 90 degrees individually or together. Table-specific
+Headings can be rotated 90 degrees individually or together, clockwise or
+counterclockwise; individual columns can override the table's direction. Table-specific
 number-format controls set the number of decimal places and optionally retain
 trailing zeroes. These settings are included in PNG and TikZ exports.
 
