@@ -354,6 +354,22 @@ label. The lower-triangle option uses a common row and column order, and column
 labels can be rotated. Larger matrices expand the export dimensions to preserve
 cell detail. The German and English demos include a fictional matrix example.
 
+### Bubble Heatmaps
+
+Use long-form observations with categorical X and Y columns and separate
+numeric columns for color and circle area. Each X/Y combination must be unique
+within a panel. Areas, not radii, are proportional to nonnegative size values;
+the size scale is shared across panels. Color uses either the shared visible
+data range or the configured absolute heatmap color stops. Missing color or
+size values leave a position empty. An actual zero size is marked by a small
+outlined dot, rather than being mistaken for a missing observation.
+
+An optional numeric n column displays one value above each X category. Nonempty
+n values must agree for all rows of that category within a panel. Small multiples
+use a panel-group column, and category ranges apply across all panels. Circle
+tooltips show the two values. Both legends and the n row are included in PNG,
+SVG and TikZ exports. Separate German and English fictional demos are provided.
+
 ## Date axes
 
 Line and area charts can use a date axis instead of equally spaced categories.

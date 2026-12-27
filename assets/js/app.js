@@ -135,6 +135,8 @@
   Object.assign(translations.en, { valueLabelsSeriesColor: "Use series colors for values" });
   Object.assign(translations.de, { heatmapBars: "Säulen über der Heatmap", heatmapBarsData: "Separate Säulendaten (CSV oder TSV)", heatmapBarsHint: "Eine Zeile pro X-Kategorie; optional eine Gruppenspalte für unterschiedliche Teilgrafiken. Fehlende Werte bleiben leer.", heatmapBarsX: "Kategorie", heatmapBarsValue: "Säulenwert", heatmapBarsN: "n-Beschriftung", heatmapBarsPanel: "Gruppe der Teilgrafik", heatmapBarsInvalid: "Bitte gültige Säulendaten und eindeutige Kategorie-/Gruppenkombinationen angeben.", heatmapHatch: "Schraffur", heatmapHatchCondition: "Zellen schraffieren bei", heatmapHatchThreshold: "Grenzwert", heatmapHatchSpacing: "Abstand (px)", heatmapHatchWidth: "Linienstärke (px)", heatmapHatchColor: "Linienfarbe", heatmapHatchDirection: "Richtung", heatmapHatchForward: "Steigend", heatmapHatchBackward: "Fallend" });
   Object.assign(translations.en, { heatmapBars: "Columns above heatmap", heatmapBarsData: "Separate column data (CSV or TSV)", heatmapBarsHint: "One row per X category; optionally use a group column for separate panels. Missing values remain empty.", heatmapBarsX: "Category", heatmapBarsValue: "Column value", heatmapBarsN: "n label", heatmapBarsPanel: "Panel group", heatmapBarsInvalid: "Provide valid column data with unique category/group combinations.", heatmapHatch: "Hatching", heatmapHatchCondition: "Hatch cells when", heatmapHatchThreshold: "Threshold", heatmapHatchSpacing: "Spacing (px)", heatmapHatchWidth: "Line width (px)", heatmapHatchColor: "Line color", heatmapHatchDirection: "Direction", heatmapHatchForward: "Rising", heatmapHatchBackward: "Falling" });
+  Object.assign(translations.de, { bubbleHeatmap: "Bubble-Heatmap", bubbleX: "X-Kategorie", bubbleY: "Y-Kategorie", bubbleColor: "Farbwert", bubbleSize: "Kreisfläche", bubbleN: "n-Zeile", bubblePanel: "Gruppe der Teilgrafik", bubbleSizeLegend: "Größenlegende", bubbleColorLegend: "Farblegende", bubbleInvalid: "Bitte gültige Spalten auswählen. Farb- und Größenwerte müssen numerisch sein; Größen dürfen nicht negativ sein.", bubbleDuplicate: "Jede X-/Y-Kombination darf je Teilgrafik nur einmal vorkommen.", bubbleNConflict: "Die n-Werte müssen innerhalb jeder X-Kategorie und Teilgrafik übereinstimmen.", bubbleZero: "Kreisfläche null" });
+  Object.assign(translations.en, { bubbleHeatmap: "Bubble heatmap", bubbleX: "X category", bubbleY: "Y category", bubbleColor: "Color value", bubbleSize: "Circle area", bubbleN: "n row", bubblePanel: "Panel group", bubbleSizeLegend: "Size legend", bubbleColorLegend: "Color legend", bubbleInvalid: "Select valid columns. Color and size values must be numeric; sizes cannot be negative.", bubbleDuplicate: "Each X/Y combination must be unique within its panel.", bubbleNConflict: "The n values must agree within each X category and panel.", bubbleZero: "Zero circle area" });
   Object.assign(translations.de, { heatmapHatchInvalid: "Bitte einen gültigen Grenzwert für die Schraffur angeben." });
   Object.assign(translations.en, { heatmapHatchInvalid: "Enter a valid hatching threshold." });
   Object.assign(translations.de, { refreshApp: "App aktualisieren", refreshAppHint: "App-Dateien neu laden; gespeicherte Projekte bleiben erhalten." });
@@ -457,6 +459,9 @@
     const median = de ? "Median" : "Median", iqr = "IQR", score = de ? "Wert" : "Value";
     const heatRows = [0.2, 0.4, 0.6, 0.8].flatMap((med, mi) => [0.1, 0.2, 0.3, 0.4, 0.5].map((spread, si) => ({ [median]: med.toFixed(1), [iqr]: spread.toFixed(1), [score]: [[0.08, 0.2, 0.35, 0.5, 0.62], [0.18, 0.34, 0.52, 0.68, 0.77], [0.31, 0.48, 0.64, 0.81, 0.9], [0.4, 0.57, 0.75, 0.9, 1]][mi][si] })));
     add(de ? "Bewertung nach Median und IQR" : "Score by median and IQR", de ? "Fiktive Werte zwischen null und eins für verschiedene Kombinationen von Median und IQR." : "Fictional scores between zero and one for combinations of median and IQR.", [iqr, median, score], heatRows, { type: "heatmap", x: iqr, y: score, group: median, seriesLayout: "long", heatmapPalette: "ryg", decimalPlaces: 2, fixedDecimals: true, showLabels: true, xAxisLabelMode: "column", yAxisLabelMode: "column" });
+    const bubbleAge = de ? "Altersgruppe" : "Age group", bubbleItem = "Item", bubbleProportion = de ? "Anteil" : "Proportion", bubbleCount = de ? "Antworten" : "Responses", bubbleTotal = "n", bubbleGroup = de ? "Gruppe" : "Group";
+    const bubbleHeatRows = (de ? ["Gruppe A", "Gruppe B"] : ["Group A", "Group B"]).flatMap((panel, p) => ["18–29", "30–44", "45–59", "60+"].flatMap((band, x) => Array.from({ length: 8 }, (_, y) => ({ [bubbleAge]: band, [bubbleItem]: `Item ${y + 1}`, [bubbleProportion]: 20 + (x * 11 + y * 7 + p * 13) % 75, [bubbleCount]: 20 + (x * 23 + y * 17 + p * 9) % 150, [bubbleTotal]: 180 + x * 25 + p * 12, [bubbleGroup]: panel }))));
+    add(de ? "Antworten nach Alter und Item" : "Responses by age and item", de ? "Fiktive Anteile und Stichprobengrößen zweier Gruppen." : "Fictional proportions and sample sizes for two groups.", [bubbleAge, bubbleItem, bubbleProportion, bubbleCount, bubbleTotal, bubbleGroup], bubbleHeatRows, { type: "bubbleHeatmap", bubbleX: bubbleAge, bubbleY: bubbleItem, bubbleColor: bubbleProportion, bubbleSize: bubbleCount, bubbleN: bubbleTotal, bubblePanel: bubbleGroup, smallMultiples: true, multipleColumns: 2, heatmapPalette: "ryg", heatmapStops: [{ value: 0, color: "#d73027" }, { value: 50, color: "#fee08b" }, { value: 100, color: "#1a9850" }] });
     const matrixRow = de ? "Zeile" : "Row", matrixColumn = de ? "Spalte" : "Column", matrixColor = de ? "Zusammenhang" : "Correlation", matrixText = de ? "Signifikanz" : "Significance";
     const variables = de ? ["Bildung", "Einkommen", "Gesundheit", "Alter", "Zufriedenheit"] : ["Education", "Income", "Health", "Age", "Satisfaction"];
     const matrixRows = variables.flatMap((row, i) => variables.slice(0, i + 1).map((col, j) => ({ [matrixRow]: row, [matrixColumn]: col, [matrixColor]: i === j ? 1 : Number((0.08 + ((i * 13 + j * 7) % 70) / 100).toFixed(2)), [matrixText]: i === j ? "" : (i + j) % 3 === 0 ? "***" : (i + j) % 3 === 1 ? "**" : "*" })));
@@ -544,6 +549,7 @@
       heatmapOrderY: "",
       heatmapSwapAxes: false,
       heatmapBars: false,
+      bubbleX: "", bubbleY: "", bubbleColor: "", bubbleSize: "", bubbleN: "", bubblePanel: "", bubbleSizeLegend: true, bubbleColorLegend: true,
       heatmapBarX: "",
       heatmapBarValue: "",
       heatmapBarN: "",
@@ -1206,22 +1212,27 @@
           ${typeButton("table", t("table"), iconTable())}
           ${typeButton("cards", t("cards"), iconCards())}
           ${typeButton("heatmap", t("heatmap"), iconHeat())}
+          ${typeButton("bubbleHeatmap", t("bubbleHeatmap"), iconScatter())}
           ${typeButton("matrixHeatmap", t("matrixHeatmap"), iconHeat())}
           ${typeButton("map", t("map"), iconMap())}
         </div>
       </div>
       ${renderVisualizeColumns(type)}
-      ${type === "heatmap" || (type === "matrixHeatmap" && state.chart.matrixColorMode === "numeric") ? renderHeatmapColorControls() : ""}
+      ${["heatmap", "bubbleHeatmap"].includes(type) || (type === "matrixHeatmap" && state.chart.matrixColorMode === "numeric") ? (type === "bubbleHeatmap" ? renderHeatmapColorControls().replace(toggle("chart.heatmapShowLegend", t("heatmapLegend")), "") : renderHeatmapColorControls()) : ""}
       ${["heatmap", "matrixHeatmap"].includes(type) ? renderHeatmapOverlayControls() : ""}
       ${type === "map" ? renderMapDesignControls() : ""}
       ${axisTypes.includes(type) ? renderAxisControls() : ""}
       ${renderAxisScaleControls(type)}
-      ${["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet", "pie", "heatmap", "cards", "table"].includes(type) ? renderNumberControls(type) : ""}
+      ${["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet", "pie", "heatmap", "bubbleHeatmap", "cards", "table"].includes(type) ? renderNumberControls(type) : ""}
       ${renderVisualizeAppearance(type)}
     `;
   }
 
   function renderVisualizeColumns(type) {
+    if (type === "bubbleHeatmap") {
+      const field = (key, numeric = false, optional = false) => `<label>${esc(t(key))}<select data-bind="chart.${key}">${optional ? `<option value="">${esc(t("none"))}</option>` : ""}${columnOptions(state.chart[key], numeric)}</select></label>`;
+      return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${field("bubbleX")}${field("bubbleY")}</div><div class="field-row">${field("bubbleColor", true)}${field("bubbleSize", true)}</div>${field("bubbleN", true, true)}${state.chart.smallMultiples ? field("bubblePanel", false, true) : ""}</div>`;
+    }
     if (type === "matrixHeatmap") {
       const field = (key, label, optional = false) => `<label>${esc(t(label))}<select data-bind="chart.${key}">${optional ? `<option value="">${esc(t("none"))}</option>` : ""}${columnOptions(state.chart[key], false)}</select></label>`;
       return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${field("matrixRow", "matrixRow")}${field("matrixColumn", "matrixColumn")}</div><div class="field-row">${field("matrixColor", "matrixColor")}${field("matrixText", "matrixText", true)}</div><label>${esc(t("matrixMode"))}<select data-bind="chart.matrixColorMode">${option("numeric", t("matrixNumeric"), state.chart.matrixColorMode)}${option("categorical", t("matrixCategories"), state.chart.matrixColorMode)}${option("direct", t("matrixDirect"), state.chart.matrixColorMode)}</select></label>${state.chart.matrixColorMode === "categorical" ? renderMatrixColorAssignments() : ""}</div>`;
@@ -1382,7 +1393,7 @@
   }
 
   function availableCategoryAxes(type) {
-    if (["heatmap", "matrixHeatmap"].includes(type)) return ["X", "Y"];
+    if (["heatmap", "matrixHeatmap", "bubbleHeatmap"].includes(type)) return ["X", "Y"];
     if (["bar", "barHorizontal", "splitBars", "line", "area", "dot", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type) && !(["line", "area"].includes(type) && state.chart.xScaleMode === "date")) return ["X"];
     return [];
   }
@@ -1397,7 +1408,7 @@
     const mode = state.chart[`${key}TicksMode`] || "auto";
     const selected = Array.isArray(state.chart[`${key}Ticks`]) ? state.chart[`${key}Ticks`] : [];
     const checks = mode === "custom" ? `<div class="table-columns category-tick-list">${values.map((value, index) => `<label class="check-option"><input type="checkbox" data-category-axis="${axis}" data-category-index="${index}"${selected.includes(value) ? " checked" : ""}><span>${esc(value || "(∅)")}</span></label>`).join("")}</div>` : "";
-    const heading = ["heatmap", "matrixHeatmap"].includes(type) ? t(axis === "X" ? "categoryXAxis" : "categoryYAxis") : t("categoryAxis");
+    const heading = ["heatmap", "matrixHeatmap", "bubbleHeatmap"].includes(type) ? t(axis === "X" ? "categoryXAxis" : "categoryYAxis") : t("categoryAxis");
     return `<h3 class="panel-title">${esc(heading)}</h3><div class="field-row">${bounds}</div><label>${esc(t("categoryTickMode"))}<select data-bind="chart.${key}TicksMode">${option("auto", t("categoryTickAuto"), mode)}${option("custom", t("categoryTickCustom"), mode)}</select></label>${checks}<p class="hint">${esc(t("categoryRangeHint"))}</p>`;
   }
 
@@ -1447,6 +1458,7 @@
 
   function renderVisualizeAppearance(type) {
     const controls = [];
+    if (type === "bubbleHeatmap") controls.push(toggle("chart.smallMultiples", t("multiples")), state.chart.smallMultiples ? `<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="6" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label>` : "", toggle("chart.bubbleColorLegend", t("bubbleColorLegend")), toggle("chart.bubbleSizeLegend", t("bubbleSizeLegend")));
     if (type === "matrixHeatmap") controls.push(toggle("chart.matrixLower", t("matrixLower")), `<label>${esc(t("matrixAngle"))}<select data-bind="chart.matrixAngle">${option("0", "0°", state.chart.matrixAngle)}${option("45", "45°", state.chart.matrixAngle)}${option("90", "90°", state.chart.matrixAngle)}</select></label><label>${esc(t("matrixCellSize"))}<input type="number" min="16" max="80" step="1" data-bind="chart.matrixCellSize" value="${esc(state.chart.matrixCellSize)}"></label>`);
     if (["line", "area", "dual", "scatter", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("lineWidth"))}<input type="number" min="0.5" max="12" step="0.5" data-bind="chart.lineWidth" value="${esc(state.chart.lineWidth)}"></label>`);
     if (["line", "area", "dual", "scatter", "dot", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("markerSize"))}<input type="number" min="1" max="16" step="0.5" data-bind="chart.markerSize" value="${esc(state.chart.markerSize)}"></label>`);
@@ -1821,6 +1833,7 @@
           input.dataset.bind === "chart.areaStackMode" ||
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.heatmapPanelGroup" ||
+          /^chart\.bubble(?:X|Y|Color|Size|N|Panel)$/.test(input.dataset.bind) ||
           input.dataset.bind === "chart.heatmapBars" ||
           input.dataset.bind === "chart.heatmapHatchCondition" ||
           input.dataset.bind === "chart.heatmapSwapAxes" ||
@@ -2559,7 +2572,7 @@
       Object.defineProperty(row, name, { value, writable: true, enumerable: true, configurable: true });
     });
     state.data.columns[index] = name;
-    ["x", "y", "y2", "group", "lat", "lon", "label", "mapRegion", "scatterGroup", "scatterSize", "confidenceLower", "confidenceUpper", "backgroundColumn", "tableSort", "tableHighlightColumn", "matrixRow", "matrixColumn", "matrixColor", "matrixText", "heatmapPanelGroup"].forEach((key) => {
+    ["x", "y", "y2", "group", "lat", "lon", "label", "mapRegion", "scatterGroup", "scatterSize", "confidenceLower", "confidenceUpper", "backgroundColumn", "tableSort", "tableHighlightColumn", "matrixRow", "matrixColumn", "matrixColor", "matrixText", "heatmapPanelGroup", "bubbleX", "bubbleY", "bubbleColor", "bubbleSize", "bubbleN", "bubblePanel"].forEach((key) => {
       if (state.chart[key] === old) state.chart[key] = name;
     });
     ["seriesColumns", "splitColumns", "tableColumns", "tableSharedColumns"].forEach((key) => {
@@ -2601,6 +2614,13 @@
 
   function normalizeChartColumns() {
     const numeric = columns().filter(isNumericColumn);
+    if (state.chart.type === "bubbleHeatmap") {
+      const categories = columns().filter((column) => !numeric.includes(column));
+      if (!columns().includes(state.chart.bubbleX)) state.chart.bubbleX = categories[0] || columns()[0] || "";
+      if (!columns().includes(state.chart.bubbleY)) state.chart.bubbleY = categories.find((column) => column !== state.chart.bubbleX) || columns()[1] || "";
+      if (!numeric.includes(state.chart.bubbleColor)) state.chart.bubbleColor = numeric[0] || "";
+      if (!numeric.includes(state.chart.bubbleSize)) state.chart.bubbleSize = numeric.find((column) => column !== state.chart.bubbleColor) || numeric[0] || "";
+    }
     if (state.chart.type === "matrixHeatmap") {
       const fields = ["matrixRow", "matrixColumn", "matrixColor"];
       fields.forEach((key, index) => { if (!columns().includes(state.chart[key])) state.chart[key] = columns()[index] || ""; });
@@ -2695,12 +2715,17 @@
     if (state.chart.type === "waterfall") return renderWaterfall();
     if (["interval", "arrow", "bullet"].includes(state.chart.type)) return renderComparisonChart();
     if (state.chart.type === "heatmap") return renderHeatmap();
+    if (state.chart.type === "bubbleHeatmap") return renderBubbleHeatmap();
     if (state.chart.type === "matrixHeatmap") return renderMatrixHeatmap();
     if (state.chart.type === "map") return renderMap();
     return renderXYChart(state.chart.type);
   }
 
   function chartDataProblem() {
+    if (state.chart.type === "bubbleHeatmap") {
+      const problem = bubbleHeatmapData().problem;
+      if (problem) return t(problem);
+    }
     if (["heatmap", "matrixHeatmap"].includes(state.chart.type) && state.chart.heatmapBars && !heatmapBarIndex()) return t("heatmapBarsInvalid");
     if (["heatmap", "matrixHeatmap"].includes(state.chart.type) && state.chart.heatmapHatchCondition !== "none" && (state.chart.type !== "matrixHeatmap" || state.chart.matrixColorMode === "numeric") && (String(state.chart.heatmapHatchThreshold ?? "").trim() === "" || !Number.isFinite(parseNumber(state.chart.heatmapHatchThreshold)))) return t("heatmapHatchInvalid");
     if (state.chart.type === "heatmap" && state.chart.smallMultiples && state.chart.seriesLayout === "long" && !columns().includes(state.chart.heatmapPanelGroup)) return t("heatmapPanelRequired");
@@ -2713,7 +2738,7 @@
     }
     if (confidenceProblem()) return t("invalidConfidence");
     if (backgroundComparisonEnabled() && (!isNumericColumn(state.chart.backgroundColumn) || state.chart.backgroundColumn === state.chart.y || state.chart.aggregate === "count")) return t("backgroundComparisonError");
-    if ((state.chart.type === "heatmap" || (state.chart.type === "matrixHeatmap" && state.chart.matrixColorMode === "numeric")) && state.chart.heatmapPalette !== "theme" && !validHeatmapStops()) return t("heatmapInvalidStops");
+    if ((["heatmap", "bubbleHeatmap"].includes(state.chart.type) || (state.chart.type === "matrixHeatmap" && state.chart.matrixColorMode === "numeric")) && state.chart.heatmapPalette !== "theme" && !validHeatmapStops()) return t("heatmapInvalidStops");
     if (state.chart.type === "matrixHeatmap") {
       const problem = matrixDataProblem();
       if (problem) return problem;
@@ -2881,6 +2906,79 @@
     return { xValues, yValues, panels };
   }
 
+  function bubbleHeatmapData() {
+    const { bubbleX: x, bubbleY: y, bubbleColor: color, bubbleSize: size, bubbleN: n, bubblePanel: panel, smallMultiples } = state.chart;
+    const empty = { xValues: [], yValues: [], panels: [], cells: new Map(), ns: new Map() };
+    if (![x, y, color, size].every((field) => columns().includes(field)) || (n && !columns().includes(n)) || (smallMultiples && (!panel || !columns().includes(panel)))) return { ...empty, problem: "bubbleInvalid" };
+    const xValues = [], yValues = [], panels = [], cells = new Map(), ns = new Map();
+    let problem = "";
+    const remember = (array, value) => { if (!array.includes(value)) array.push(value); };
+    const number = (raw) => String(raw ?? "").trim() === "" ? null : parseNumber(raw);
+    state.data.rows.forEach((row) => {
+      const xv = String(row[x] ?? "").trim(), yv = String(row[y] ?? "").trim(), group = smallMultiples ? String(row[panel] ?? "").trim() : "";
+      if (!xv || !yv || (smallMultiples && !group)) { problem ||= "bubbleInvalid"; return; }
+      remember(xValues, xv); remember(yValues, yv); remember(panels, group);
+      const key = JSON.stringify([group, xv, yv]);
+      if (cells.has(key)) { problem ||= "bubbleDuplicate"; return; }
+      const c = number(row[color]), s = number(row[size]), count = n ? number(row[n]) : null;
+      if ((c !== null && !Number.isFinite(c)) || (s !== null && (!Number.isFinite(s) || s < 0)) || (count !== null && (!Number.isFinite(count) || count < 0))) { problem ||= "bubbleInvalid"; return; }
+      cells.set(key, { color: c, size: s });
+      if (count !== null) {
+        const nKey = JSON.stringify([group, xv]);
+        if (ns.has(nKey) && ns.get(nKey) !== count) problem ||= "bubbleNConflict";
+        else ns.set(nKey, count);
+      }
+    });
+    return { xValues, yValues, panels, cells, ns, problem };
+  }
+
+  function renderBubbleHeatmap() {
+    const data = bubbleHeatmapData();
+    const formatSize = (value) => new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { maximumFractionDigits: 2 }).format(value);
+    const xs = categorySlice("X", data.xValues), ys = categorySlice("Y", data.yValues);
+    if (!xs.length || !ys.length || !data.panels.length) return `<div class="empty-state">${esc(t("previewAfterUpload"))}</div>`;
+    const values = data.panels.flatMap((panel) => ys.flatMap((y) => xs.map((x) => data.cells.get(JSON.stringify([panel, x, y]))))).filter((cell) => cell && cell.color !== null && cell.size !== null);
+    const maxSize = Math.max(0, ...values.map((cell) => cell.size));
+    const colorValues = values.map((cell) => cell.color), low = colorValues.length ? Math.min(...colorValues) : 0, high = colorValues.length ? Math.max(...colorValues) : 1;
+    const custom = state.chart.heatmapPalette !== "theme", fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
+    const colorFor = (v) => custom ? heatmapColor(v) : interpolateHeatmapColor("#eef2f4", chartColors()[0], high === low ? 0.5 : (v - low) / (high - low));
+    const columnsCount = state.chart.smallMultiples ? Math.max(1, Math.min(6, Number(state.chart.multipleColumns) || 2, data.panels.length)) : 1;
+    const font = labelFontSize("axisFontSize"), left = Math.max(80, Math.max(...ys.map((y) => y.length)) * font * 0.62 + 14);
+    const cellW = Math.max(52, Math.min(110, ((Number(state.style.width) || 860) / columnsCount - left - 20) / xs.length));
+    const cellH = Math.max(28, font + 14), radius = Math.min(cellW, cellH) * 0.42;
+    const panelWidth = left + Math.max(xs.length * cellW, state.chart.bubbleColorLegend ? 180 : state.chart.bubbleSizeLegend ? 150 : 0) + 20;
+    const xLabelHeight = Math.max(font + 12, Math.max(...xs.map((x) => x.length)) * font * 0.62 + 8);
+    const head = (state.chart.smallMultiples ? 30 : 10) + (state.chart.bubbleN ? 24 : 0);
+    const legendHeight = (state.chart.bubbleColorLegend ? 48 : 0) + (state.chart.bubbleSizeLegend ? 58 : 0);
+    const panelHeight = head + ys.length * cellH + xLabelHeight + legendHeight + 20;
+    const width = Math.max(Number(state.style.width) || 860, panelWidth * columnsCount), height = Math.max(Number(state.style.height) || 440, panelHeight * Math.ceil(data.panels.length / columnsCount));
+    const markup = data.panels.map((panel, pi) => {
+      const ox = pi % columnsCount * panelWidth, oy = Math.floor(pi / columnsCount) * panelHeight, top = oy + head, leftEdge = ox + left;
+      const labels = `${state.chart.smallMultiples ? `<text x="${leftEdge}" y="${oy + 18}" font-size="${font + 1}" font-weight="650" fill="${fg}">${esc(panel)}</text>` : ""}${state.chart.bubbleN ? xs.map((x, i) => { const n = data.ns.get(JSON.stringify([panel, x])); if (n === undefined) return ""; const text = `n=${formatSize(n)}`, size = Math.min(font, (cellW - 4) / (text.length * 0.6)); return `<text class="bubble-n" x="${leftEdge + (i + 0.5) * cellW}" y="${top - 8}" text-anchor="middle" font-size="${size}" fill="${fg}">${esc(text)}</text>`; }).join("") : ""}`;
+      const marks = ys.map((y, yi) => xs.map((x, xi) => {
+        const cell = data.cells.get(JSON.stringify([panel, x, y]));
+        if (!cell || cell.color === null || cell.size === null) return "";
+        const cx = leftEdge + (xi + 0.5) * cellW, cy = top + (yi + 0.5) * cellH;
+        const r = maxSize ? Math.sqrt(cell.size / maxSize) * radius : 0;
+        const title = `${panel ? `${panel} / ` : ""}${y} / ${x}: ${state.chart.bubbleColor} ${format(cell.color)}, ${state.chart.bubbleSize} ${formatSize(cell.size)}`;
+        return cell.size === 0 ? `<circle class="bubble-zero" cx="${cx}" cy="${cy}" r="2" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-width="1"><title>${esc(title)}</title></circle>` : `<circle class="bubble-cell" cx="${cx}" cy="${cy}" r="${r}" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-opacity="0.2" stroke-width="0.5"><title>${esc(title)}</title></circle>`;
+      }).join("")).join("");
+      const axisLabels = ys.map((y, i) => categoryTickVisible("Y", y) ? `<text x="${leftEdge - 8}" y="${top + (i + 0.5) * cellH + font * 0.35}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(y)}</text>` : "").join("") + xs.map((x, i) => { if (!categoryTickVisible("X", x)) return ""; const xx = leftEdge + (i + 0.5) * cellW, yy = top + ys.length * cellH + 8; return `<text x="${xx}" y="${yy}" transform="rotate(-90 ${xx} ${yy})" text-anchor="end" font-size="${font}" fill="${fg}">${esc(x)}</text>`; }).join("");
+      let legend = "", ly = top + ys.length * cellH + xLabelHeight + 4;
+      if (state.chart.bubbleColorLegend) {
+        const a = custom ? Number(state.chart.heatmapStops[0].value) : low, b = custom ? Number(state.chart.heatmapStops[state.chart.heatmapStops.length - 1].value) : high, legendWidth = Math.max(60, Math.min(180, xs.length * cellW));
+        legend += `<text x="${leftEdge}" y="${ly + font}" font-size="${font}" fill="${fg}">${esc(state.chart.bubbleColor)}</text>` + Array.from({ length: 32 }, (_, i) => `<rect x="${leftEdge + i * legendWidth / 32}" y="${ly + font + 4}" width="${legendWidth / 32 + 0.2}" height="8" fill="${colorFor(a + (b - a) * (i + 0.5) / 32)}"/>`).join("") + `<text x="${leftEdge}" y="${ly + font + 25}" font-size="${font}" fill="${fg}">${esc(format(a))}</text><text x="${leftEdge + legendWidth}" y="${ly + font + 25}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(format(b))}</text>`;
+        ly += 48;
+      }
+      if (state.chart.bubbleSizeLegend) {
+        legend += `<text x="${leftEdge}" y="${ly + font}" font-size="${font}" fill="${fg}">${esc(state.chart.bubbleSize)}</text>`;
+        [0, 0.25, 1].forEach((ratio, i) => { const cx = leftEdge + 15 + i * Math.max(50, radius * 2 + 20), cy = ly + font + radius + 7, r = ratio ? radius * Math.sqrt(ratio) : 2; legend += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${fg}"/><text x="${cx}" y="${cy + radius + font + 3}" text-anchor="middle" font-size="${font}" fill="${fg}">${esc(formatSize(maxSize * ratio))}</text>`; });
+      }
+      return `<g class="bubble-panel">${labels}${marks}${axisLabels}${legend}</g>`;
+    }).join("");
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${markup}</svg>`;
+  }
+
   function matrixAxisValues() {
     const rows = unique(state.data.rows.map((row) => String(row[state.chart.matrixRow] ?? "").trim()));
     const cols = unique(state.data.rows.map((row) => String(row[state.chart.matrixColumn] ?? "").trim()));
@@ -2892,6 +2990,7 @@
   function categoryAxisValues(axis) {
     const type = state.chart.type;
     if (!state.data.rows.length) return [];
+    if (type === "bubbleHeatmap") { const data = bubbleHeatmapData(); return axis === "X" ? data.xValues : data.yValues; }
     if (type === "matrixHeatmap") return matrixAxisValues()[axis];
     if (type === "heatmap") {
       if (state.chart.smallMultiples) { const data = heatmapMultiplesData(); return axis === "X" ? data.xValues : data.yValues; }
@@ -5008,7 +5107,7 @@
     const viewBox = chart && chart.getAttribute && chart.getAttribute("viewBox");
     const viewBoxParts = viewBox && viewBox.trim().split(/\s+/).map(Number);
     const viewBoxWidth = viewBoxParts && viewBoxParts.length === 4 && viewBoxParts[2] > 0 ? viewBoxParts[2] : 0;
-    const expandedHeatmap = state.chart.type === "matrixHeatmap" || (state.chart.type === "heatmap" && state.chart.smallMultiples);
+    const expandedHeatmap = ["matrixHeatmap", "bubbleHeatmap"].includes(state.chart.type) || (state.chart.type === "heatmap" && state.chart.smallMultiples);
     const originalWidth = expandedHeatmap ? Math.max(Number(state.style.width) || 860, viewBoxWidth) : Number(state.style.width) || 860;
     const chartWidth = Math.max(1, originalWidth - 64);
     const naturalHeight = viewBoxParts && viewBoxParts.length === 4 && viewBoxParts[3] > 0 ? viewBoxParts[3] : state.chart.type === "splitBars" ? splitChartHeight(splitData().xValues.length) : Number(state.style.height) || 440;
