@@ -487,6 +487,55 @@ label {
   max-height: min(65vh, 700px);
 }
 
+.data-editor .data-editor-row {
+  height: 34px;
+}
+
+.data-editor .data-editor-row td {
+  height: 34px;
+  padding: 1px 2px;
+  box-sizing: border-box;
+}
+
+.data-editor .data-editor-row input {
+  height: 30px;
+  box-sizing: border-box;
+  line-height: 20px;
+  padding: 4px 6px;
+}
+
+.data-editor .data-editor-row th {
+  position: static;
+  padding: 2px 6px;
+  color: #60655e;
+  text-align: right;
+}
+
+.data-editor .data-editor-row button {
+  min-height: 0;
+  height: 28px;
+  padding: 2px 7px;
+  line-height: 20px;
+}
+
+.data-editor .data-editor-spacer td {
+  padding: 0;
+  border: 0;
+}
+
+.duplicate-columns {
+  border: 0;
+  padding: 8px 0;
+  margin: 0;
+}
+
+.duplicate-groups {
+  max-height: 260px;
+  overflow: auto;
+  padding-left: 22px;
+  overflow-wrap: anywhere;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;

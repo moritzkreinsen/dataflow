@@ -137,6 +137,12 @@
   Object.assign(translations.en, { heatmapBars: "Columns above heatmap", heatmapBarsData: "Separate column data (CSV or TSV)", heatmapBarsHint: "One row per X category; optionally use a group column for separate panels. Missing values remain empty.", heatmapBarsX: "Category", heatmapBarsValue: "Column value", heatmapBarsN: "n label", heatmapBarsPanel: "Panel group", heatmapBarsInvalid: "Provide valid column data with unique category/group combinations.", heatmapHatch: "Hatching", heatmapHatchCondition: "Hatch cells when", heatmapHatchThreshold: "Threshold", heatmapHatchSpacing: "Spacing (px)", heatmapHatchWidth: "Line width (px)", heatmapHatchColor: "Line color", heatmapHatchDirection: "Direction", heatmapHatchForward: "Rising", heatmapHatchBackward: "Falling" });
   Object.assign(translations.de, { bubbleHeatmap: "Bubble-Heatmap", bubbleX: "X-Kategorie", bubbleY: "Y-Kategorie", bubbleColor: "Farbwert", bubbleSize: "Kreisfläche", bubbleN: "n-Zeile", bubblePanel: "Gruppe der Teilgrafik", bubbleSizeLegend: "Größenlegende", bubbleColorLegend: "Farblegende", bubbleInvalid: "Bitte gültige Spalten auswählen. Farb- und Größenwerte müssen numerisch sein; Größen dürfen nicht negativ sein.", bubbleDuplicate: "Jede X-/Y-Kombination darf je Teilgrafik nur einmal vorkommen.", bubbleNConflict: "Die n-Werte müssen innerhalb jeder X-Kategorie und Teilgrafik übereinstimmen.", bubbleZero: "Kreisfläche null" });
   Object.assign(translations.en, { bubbleHeatmap: "Bubble heatmap", bubbleX: "X category", bubbleY: "Y category", bubbleColor: "Color value", bubbleSize: "Circle area", bubbleN: "n row", bubblePanel: "Panel group", bubbleSizeLegend: "Size legend", bubbleColorLegend: "Color legend", bubbleInvalid: "Select valid columns. Color and size values must be numeric; sizes cannot be negative.", bubbleDuplicate: "Each X/Y combination must be unique within its panel.", bubbleNConflict: "The n values must agree within each X category and panel.", bubbleZero: "Zero circle area" });
+  Object.assign(translations.de, { bubblePanelHeaders: "Titel auf grauem Balken", bubbleTopLabels: "X-Kategorien oberhalb", bubbleXAxisTitle: "Achsenschrift unter Teilgrafiken", duplicateCheck: "Duplikatprüfung", duplicateComplete: "Vollständig identische Datensätze", duplicateConflict: "Gleiche Werte in ausgewählten Spalten", duplicateColumns: "Spalten für Konfliktprüfung", duplicateVisualColumns: "Spalten der aktuellen Visualisierung übernehmen", duplicateRows: "Betroffene Zeilen", duplicateNone: "Keine gefunden", duplicateCount: "{count} betroffene Zeilen", duplicateCriteria: "Geprüfte Spalten: {columns}", deleteDataRow: "Zeile löschen", rowNumber: "Zeile" });
+  Object.assign(translations.en, { bubblePanelHeaders: "Titles on gray bars", bubbleTopLabels: "X categories above chart", bubbleXAxisTitle: "Axis title below panels", duplicateCheck: "Duplicate check", duplicateComplete: "Identical records", duplicateConflict: "Matching values in selected columns", duplicateColumns: "Columns for conflict check", duplicateVisualColumns: "Use current visualization columns", duplicateRows: "Affected rows", duplicateNone: "None found", duplicateCount: "{count} affected rows", duplicateCriteria: "Columns checked: {columns}", deleteDataRow: "Delete row", rowNumber: "Row" });
+  Object.assign(translations.de, { duplicateVisualCheck: "Konflikte der aktuellen Visualisierung" });
+  Object.assign(translations.en, { duplicateVisualCheck: "Current visualization conflicts" });
+  Object.assign(translations.de, { insertDataRow: "Zeile darunter einfügen" });
+  Object.assign(translations.en, { insertDataRow: "Insert row below" });
   Object.assign(translations.de, { heatmapHatchInvalid: "Bitte einen gültigen Grenzwert für die Schraffur angeben." });
   Object.assign(translations.en, { heatmapHatchInvalid: "Enter a valid hatching threshold." });
   Object.assign(translations.de, { refreshApp: "App aktualisieren", refreshAppHint: "App-Dateien neu laden; gespeicherte Projekte bleiben erhalten." });
@@ -549,7 +555,7 @@
       heatmapOrderY: "",
       heatmapSwapAxes: false,
       heatmapBars: false,
-      bubbleX: "", bubbleY: "", bubbleColor: "", bubbleSize: "", bubbleN: "", bubblePanel: "", bubbleSizeLegend: true, bubbleColorLegend: true,
+      bubbleX: "", bubbleY: "", bubbleColor: "", bubbleSize: "", bubbleN: "", bubblePanel: "", bubbleSizeLegend: true, bubbleColorLegend: true, bubblePanelHeaders: false, bubbleTopLabels: false, bubbleXAxisTitle: "",
       heatmapBarX: "",
       heatmapBarValue: "",
       heatmapBarN: "",
@@ -700,7 +706,8 @@
   let state = clone(defaults);
   let token = boot.token || "";
   let activeTab = "upload";
-  let dataEditorPage = 1;
+  let duplicateColumns = null;
+  const dataEditorRowHeight = 34;
   let saving = false;
   let saveTimer = null;
   let lastSavedAt = "";
@@ -1130,6 +1137,10 @@
         <button data-import-paste>${esc(t("importData"))}</button>
       </div>
       <div class="panel">
+        <h2 class="panel-title">${esc(t("duplicateCheck"))}</h2>
+        <div data-duplicate-check>${activeTab === "upload" ? renderDuplicateChecks() : ""}</div>
+      </div>
+      <div class="panel">
         <h2 class="panel-title">${esc(t("passwordProtection"))}</h2>
         ${renderEncryptionPanel()}
       </div>
@@ -1139,22 +1150,62 @@
   function renderDataWorkspace() {
     const rows = state.data.rows || [];
     const locked = state.security.encrypted && !sessionPassword;
-    const pageSize = 50, pages = Math.max(1, Math.ceil(rows.length / pageSize));
-    dataEditorPage = Math.max(1, Math.min(dataEditorPage, pages));
-    const start = (dataEditorPage - 1) * pageSize;
     return `<section class="data-workspace">
       <h2 class="panel-title">${esc(t("rowsColumns", { rows: rows.length, columns: columns().length }))}</h2>
-      ${locked ? `<div class="notice">${esc(t("lockedDataEdit"))}</div>` : renderDataEditor(rows.slice(start, start + pageSize), start)}
+      ${locked ? `<div class="notice">${esc(t("lockedDataEdit"))}</div>` : renderDataEditor(rows.slice(0, 60), 0)}
       <div class="small-actions"><button type="button" data-add-data-column${locked ? " disabled" : ""}>${esc(t("addDataColumn"))}</button><button type="button" data-add-data-row${locked || !columns().length ? " disabled" : ""}>${esc(t("addDataRow"))}</button><button type="button" data-transpose-data${locked || !rows.length || !columns().length ? " disabled" : ""}>${esc(t("transposeData"))}</button></div>
-      ${pages > 1 ? `<nav class="table-pagination" aria-label="${esc(t("pagination"))}"><button type="button" data-editor-page="${dataEditorPage - 1}"${dataEditorPage === 1 ? " disabled" : ""}>${esc(t("previous"))}</button><span>${esc(t("page", { page: dataEditorPage, pages }))}</span><button type="button" data-editor-page="${dataEditorPage + 1}"${dataEditorPage === pages ? " disabled" : ""}>${esc(t("next"))}</button></nav>` : ""}
     </section>`;
+  }
+
+  function duplicateGroups(fields, trimValues = false, requireValues = false) {
+    if (!fields.length) return [];
+    const groups = new Map();
+    state.data.rows.forEach((row, index) => {
+      const values = fields.map((column) => trimValues ? String(row[column] ?? "").trim() : row[column] === null ? ["null"] : row[column] === undefined ? ["missing"] : ["value", String(row[column])]);
+      if (requireValues && values.some((value) => value === "")) return;
+      const key = JSON.stringify(values);
+      const bucket = groups.get(key) || [];
+      bucket.push(index); groups.set(key, bucket);
+    });
+    return [...groups.values()].filter((group) => group.length > 1);
+  }
+
+  function visualizationDuplicateColumns() {
+    if (state.chart.type === "bubbleHeatmap") return [state.chart.bubbleX, state.chart.bubbleY, ...(state.chart.smallMultiples ? [state.chart.bubblePanel] : [])].filter((column, i, all) => column && columns().includes(column) && all.indexOf(column) === i);
+    if (state.chart.type === "matrixHeatmap") return [state.chart.matrixColumn, state.chart.matrixRow].filter((column, i, all) => column && columns().includes(column) && all.indexOf(column) === i);
+    return [];
+  }
+
+  function renderDuplicateChecks() {
+    if (state.security.encrypted && !sessionPassword) return `<div class="notice">${esc(t("lockedDataEdit"))}</div>`;
+    const all = columns(), visual = visualizationDuplicateColumns(), selected = (duplicateColumns === null ? visual : duplicateColumns).filter((column) => all.includes(column));
+    const complete = duplicateGroups(all), conflicts = duplicateGroups(selected, true);
+    const summary = (kind, groups, label) => { const count = groups.reduce((sum, group) => sum + group.length, 0); return `<div><strong>${esc(label)}:</strong> ${esc(count ? t("duplicateCount", { count }) : t("duplicateNone"))}${count ? `<details data-duplicate-list="${kind}"><summary>${esc(t("duplicateRows"))}</summary><div data-duplicate-results></div></details>` : ""}</div>`; };
+    const visualCheck = visual.length ? `<p class="hint">${esc(t("duplicateCriteria", { columns: visual.join(", ") }))}</p>${summary("visual", duplicateGroups(visual, true, true), t("duplicateVisualCheck"))}` : "";
+    return `${summary("complete", complete, t("duplicateComplete"))}${visualCheck}<fieldset class="duplicate-columns"><legend>${esc(t("duplicateColumns"))}</legend>${all.map((column, i) => `<label class="check-option"><input type="checkbox" data-duplicate-column="${i}"${selected.includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</fieldset><button type="button" data-duplicate-visual>${esc(t("duplicateVisualColumns"))}</button><p class="hint">${esc(t("duplicateCriteria", { columns: selected.join(", ") || t("none") }))}</p>${summary("conflict", conflicts, t("duplicateConflict"))}`;
+  }
+
+  function renderVirtualDataRows(rows, start, total) {
+    const cols = columns(), count = cols.length + 2;
+    const spacer = (height) => `<tr class="data-editor-spacer" aria-hidden="true"><td colspan="${count}" style="height:${height}px"></td></tr>`;
+    const body = rows.map((row, index) => `<tr class="data-editor-row"><th scope="row">${start + index + 1}</th>${cols.map((column, ci) => `<td><input data-edit-row="${start + index}" data-edit-cell-column="${ci}" aria-label="${esc(t("editCell", { row: start + index + 1, column }))}" value="${esc(row[column] ?? "")}"></td>`).join("")}<td><button type="button" data-insert-data-row="${start + index}" aria-label="${esc(t("insertDataRow"))} ${start + index + 1}" title="${esc(t("insertDataRow"))}">+</button><button type="button" data-delete-data-row="${start + index}" aria-label="${esc(t("deleteDataRow"))} ${start + index + 1}" title="${esc(t("deleteDataRow"))}">×</button></td></tr>`).join("");
+    return spacer(start * dataEditorRowHeight) + body + spacer(Math.max(0, total - start - rows.length) * dataEditorRowHeight);
   }
 
   function renderDataEditor(rows, start) {
     if (!columns().length) return `<div class="empty-state">${esc(t("noData"))}</div>`;
     const headers = columns().map((column, index) => `<th scope="col"><input data-edit-column="${index}" aria-label="${esc(t("editColumn"))} ${index + 1}" value="${esc(column)}"></th>`).join("");
-    const body = rows.map((row, index) => `<tr>${columns().map((column, ci) => `<td><input data-edit-row="${start + index}" data-edit-cell-column="${ci}" aria-label="${esc(t("editCell", { row: start + index + 1, column }))}" value="${esc(row[column] ?? "")}"></td>`).join("")}</tr>`).join("");
-    return `<div class="data-table-wrap data-editor"><table class="data-table"><thead><tr>${headers}</tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="data-table-wrap data-editor" tabindex="0"><table class="data-table"><thead><tr><th scope="col">#</th>${headers}<th scope="col"></th></tr></thead><tbody>${renderVirtualDataRows(rows, start, state.data.rows.length)}</tbody></table></div>`;
+  }
+
+  function updateVirtualDataEditor(editor) {
+    const total = state.data.rows.length, start = Math.max(0, Math.min(total, Math.floor(editor.scrollTop / dataEditorRowHeight) - 10));
+    const end = Math.min(total, start + Math.ceil((editor.clientHeight || 700) / dataEditorRowHeight) + 25);
+    if (editor.dataset.virtualStart === String(start) && editor.dataset.virtualEnd === String(end)) return;
+    const body = editor.querySelector("tbody");
+    if (!body) return;
+    body.innerHTML = renderVirtualDataRows(state.data.rows.slice(start, end), start, total);
+    editor.dataset.virtualStart = String(start); editor.dataset.virtualEnd = String(end);
   }
 
   function renderEncryptionPanel() {
@@ -1458,7 +1509,7 @@
 
   function renderVisualizeAppearance(type) {
     const controls = [];
-    if (type === "bubbleHeatmap") controls.push(toggle("chart.smallMultiples", t("multiples")), state.chart.smallMultiples ? `<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="6" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label>` : "", toggle("chart.bubbleColorLegend", t("bubbleColorLegend")), toggle("chart.bubbleSizeLegend", t("bubbleSizeLegend")));
+    if (type === "bubbleHeatmap") controls.push(toggle("chart.smallMultiples", t("multiples")), state.chart.smallMultiples ? `<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="6" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label>${toggle("chart.bubblePanelHeaders", t("bubblePanelHeaders"))}` : "", toggle("chart.bubbleTopLabels", t("bubbleTopLabels")), `<label>${esc(t("bubbleXAxisTitle"))}<input data-bind="chart.bubbleXAxisTitle" value="${esc(state.chart.bubbleXAxisTitle || "")}"></label>`, toggle("chart.bubbleColorLegend", t("bubbleColorLegend")), toggle("chart.bubbleSizeLegend", t("bubbleSizeLegend")));
     if (type === "matrixHeatmap") controls.push(toggle("chart.matrixLower", t("matrixLower")), `<label>${esc(t("matrixAngle"))}<select data-bind="chart.matrixAngle">${option("0", "0°", state.chart.matrixAngle)}${option("45", "45°", state.chart.matrixAngle)}${option("90", "90°", state.chart.matrixAngle)}</select></label><label>${esc(t("matrixCellSize"))}<input type="number" min="16" max="80" step="1" data-bind="chart.matrixCellSize" value="${esc(state.chart.matrixCellSize)}"></label>`);
     if (["line", "area", "dual", "scatter", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("lineWidth"))}<input type="number" min="0.5" max="12" step="0.5" data-bind="chart.lineWidth" value="${esc(state.chart.lineWidth)}"></label>`);
     if (["line", "area", "dual", "scatter", "dot", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("markerSize"))}<input type="number" min="1" max="16" step="0.5" data-bind="chart.markerSize" value="${esc(state.chart.markerSize)}"></label>`);
@@ -2081,28 +2132,83 @@
       });
     }
 
-    document.querySelectorAll("[data-edit-row]").forEach((input) => {
-      input.addEventListener("input", () => {
+    const duplicateHost = document.querySelector("[data-duplicate-check]");
+    const refreshDuplicates = () => { if (duplicateHost) duplicateHost.innerHTML = renderDuplicateChecks(); };
+    if (duplicateHost) {
+      duplicateHost.addEventListener("change", (event) => {
+        if (!event.target.matches("[data-duplicate-column]")) return;
+        duplicateColumns = Array.from(duplicateHost.querySelectorAll("[data-duplicate-column]:checked")).map((input) => columns()[Number(input.dataset.duplicateColumn)]).filter(Boolean);
+        refreshDuplicates();
+      });
+      duplicateHost.addEventListener("click", (event) => {
+        if (!event.target.closest("[data-duplicate-visual]")) return;
+        duplicateColumns = visualizationDuplicateColumns();
+        refreshDuplicates();
+      });
+      duplicateHost.addEventListener("toggle", (event) => {
+        const detail = event.target;
+        if (!detail.matches("[data-duplicate-list]") || !detail.open) return;
+        const fields = detail.dataset.duplicateList === "complete" ? columns() : detail.dataset.duplicateList === "visual" ? visualizationDuplicateColumns() : (duplicateColumns === null ? visualizationDuplicateColumns() : duplicateColumns).filter((column) => columns().includes(column));
+        const groups = duplicateGroups(fields, detail.dataset.duplicateList !== "complete", detail.dataset.duplicateList === "visual");
+        detail.querySelector("[data-duplicate-results]").innerHTML = `<ol class="duplicate-groups">${groups.map((group) => `<li>${group.map((index) => `<div><strong>${esc(t("rowNumber"))} ${index + 1}:</strong> ${columns().map((column) => `${esc(column)}: ${esc(state.data.rows[index][column] ?? "")}`).join(" · ")}</div>`).join("")}</li>`).join("")}</ol>`;
+      }, true);
+    }
+    const editor = document.querySelector(".data-editor");
+    if (editor) {
+      let duplicateTimer;
+      editor.addEventListener("input", (event) => {
+        const input = event.target;
+        if (!input.matches("[data-edit-row]")) return;
         if (state.security.encrypted && !sessionPassword) return;
         const row = state.data.rows[Number(input.dataset.editRow)];
         const column = columns()[Number(input.dataset.editCellColumn)];
         if (!row || column === undefined) return;
         Object.defineProperty(row, column, { value: input.value, writable: true, enumerable: true, configurable: true });
+        clearTimeout(duplicateTimer);
+        duplicateTimer = setTimeout(refreshDuplicates, 300);
         queueSave();
       });
-    });
-    document.querySelectorAll("[data-edit-column]").forEach((input) => {
-      input.addEventListener("change", () => {
+      editor.addEventListener("change", (event) => {
+        const input = event.target;
+        if (input.matches("[data-edit-row]")) { refreshDuplicates(); return; }
+        if (!input.matches("[data-edit-column]")) return;
         if (state.security.encrypted && !sessionPassword) return;
         const index = Number(input.dataset.editColumn);
         if (!renameDataColumn(index, input.value)) { input.value = columns()[index] || ""; alert(t("invalidColumnName")); return; }
+        if (duplicateColumns) duplicateColumns = duplicateColumns.map((column) => column === input.defaultValue ? columns()[index] : column);
         updateAndSave(true);
       });
-    });
-    document.querySelectorAll("[data-editor-page]").forEach((button) => button.addEventListener("click", () => {
-      dataEditorPage = Number(button.dataset.editorPage) || 1;
-      updateAndSave(true);
-    }));
+      editor.addEventListener("scroll", () => updateVirtualDataEditor(editor), { passive: true });
+      editor.addEventListener("click", (event) => {
+        const insert = event.target.closest("[data-insert-data-row]");
+        if (insert && !(state.security.encrypted && !sessionPassword)) {
+          state.data.rows.splice(Number(insert.dataset.insertDataRow) + 1, 0, Object.fromEntries(columns().map((column) => [column, ""])));
+          updateAndSave(true);
+          return;
+        }
+        const button = event.target.closest("[data-delete-data-row]");
+        if (!button || (state.security.encrypted && !sessionPassword)) return;
+        const index = Number(button.dataset.deleteDataRow);
+        if (!confirm(`${t("deleteDataRow")} ${index + 1}?`)) return;
+        state.data.rows.splice(index, 1);
+        updateAndSave(true);
+      });
+      editor.addEventListener("paste", (event) => {
+        const input = event.target;
+        if (!input.matches("[data-edit-row]") || (state.security.encrypted && !sessionPassword)) return;
+        const text = event.clipboardData?.getData("text/plain") || "";
+        if (!/[\t\r\n]/.test(text)) return;
+        event.preventDefault();
+        const entries = text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n").map((row) => row.split("\t"));
+        const start = Number(input.dataset.editRow), col = Number(input.dataset.editCellColumn), fields = columns();
+        entries.forEach((values, offset) => {
+          while (state.data.rows.length <= start + offset) state.data.rows.push(Object.fromEntries(fields.map((field) => [field, ""])));
+          values.forEach((value, i) => { if (fields[col + i] !== undefined) Object.defineProperty(state.data.rows[start + offset], fields[col + i], { value, writable: true, enumerable: true, configurable: true }); });
+        });
+        updateAndSave(true);
+      });
+      updateVirtualDataEditor(editor);
+    }
     const addDataColumn = document.querySelector("[data-add-data-column]");
     if (addDataColumn) addDataColumn.addEventListener("click", () => {
       if (state.security.encrypted && !sessionPassword) return;
@@ -2116,8 +2222,9 @@
     if (addDataRow) addDataRow.addEventListener("click", () => {
       if ((state.security.encrypted && !sessionPassword) || !columns().length) return;
       state.data.rows.push(Object.fromEntries(columns().map((column) => [column, ""])));
-      dataEditorPage = Math.ceil(state.data.rows.length / 50);
       updateAndSave(true);
+      const target = document.querySelector(".data-editor");
+      if (target) { target.scrollTop = target.scrollHeight; updateVirtualDataEditor(target); }
     });
     const transpose = document.querySelector("[data-transpose-data]");
     if (transpose) transpose.addEventListener("click", () => {
@@ -2127,7 +2234,6 @@
       state.data = transposed;
       autoMapColumns(transposed.columns);
       state.chart.tableColumns = null;
-      dataEditorPage = 1;
       updateAndSave(true);
     });
 
@@ -2300,7 +2406,7 @@
       const preview = document.querySelector(".preview-pane");
       if (preview) preview.scrollTop = previewScroll;
       const editor = document.querySelector(".data-editor");
-      if (editor) { editor.scrollTop = editorTop; editor.scrollLeft = editorLeft; }
+      if (editor) { editor.scrollTop = editorTop; editor.scrollLeft = editorLeft; updateVirtualDataEditor(editor); }
       if (typeof window.scrollTo === "function") window.scrollTo(pageX, pageY);
     }
     else {
@@ -2488,7 +2594,6 @@
       if (!rows.length) throw new Error("No rows");
       const cols = rows.columns || Object.keys(rows[0]);
       state.data = { rows, columns: cols };
-      dataEditorPage = 1;
       autoMapColumns(cols);
       activeTab = "upload";
       render();
@@ -2944,17 +3049,21 @@
     const colorFor = (v) => custom ? heatmapColor(v) : interpolateHeatmapColor("#eef2f4", chartColors()[0], high === low ? 0.5 : (v - low) / (high - low));
     const columnsCount = state.chart.smallMultiples ? Math.max(1, Math.min(6, Number(state.chart.multipleColumns) || 2, data.panels.length)) : 1;
     const font = labelFontSize("axisFontSize"), left = Math.max(80, Math.max(...ys.map((y) => y.length)) * font * 0.62 + 14);
-    const cellW = Math.max(52, Math.min(110, ((Number(state.style.width) || 860) / columnsCount - left - 20) / xs.length));
+    const horizontalX = Boolean(state.chart.bubbleTopLabels);
+    const cellW = Math.max(52, horizontalX ? Math.max(...xs.map((x) => x.length)) * font * 0.65 + 12 : 0, Math.min(110, ((Number(state.style.width) || 860) / columnsCount - left - 20) / xs.length));
     const cellH = Math.max(28, font + 14), radius = Math.min(cellW, cellH) * 0.42;
     const panelWidth = left + Math.max(xs.length * cellW, state.chart.bubbleColorLegend ? 180 : state.chart.bubbleSizeLegend ? 150 : 0) + 20;
-    const xLabelHeight = Math.max(font + 12, Math.max(...xs.map((x) => x.length)) * font * 0.62 + 8);
-    const head = (state.chart.smallMultiples ? 30 : 10) + (state.chart.bubbleN ? 24 : 0);
+    const xLabelHeight = horizontalX ? 12 : Math.max(font + 12, Math.max(...xs.map((x) => x.length)) * font * 0.62 + 8);
+    const head = (state.chart.smallMultiples ? 30 : 10) + (horizontalX ? font + 12 : 0) + (state.chart.bubbleN ? 24 : 0);
+    const axisTitleHeight = state.chart.bubbleXAxisTitle ? font + 14 : 0;
     const legendHeight = (state.chart.bubbleColorLegend ? 48 : 0) + (state.chart.bubbleSizeLegend ? 58 : 0);
-    const panelHeight = head + ys.length * cellH + xLabelHeight + legendHeight + 20;
+    const panelHeight = head + ys.length * cellH + xLabelHeight + axisTitleHeight + legendHeight + 20;
     const width = Math.max(Number(state.style.width) || 860, panelWidth * columnsCount), height = Math.max(Number(state.style.height) || 440, panelHeight * Math.ceil(data.panels.length / columnsCount));
     const markup = data.panels.map((panel, pi) => {
       const ox = pi % columnsCount * panelWidth, oy = Math.floor(pi / columnsCount) * panelHeight, top = oy + head, leftEdge = ox + left;
-      const labels = `${state.chart.smallMultiples ? `<text x="${leftEdge}" y="${oy + 18}" font-size="${font + 1}" font-weight="650" fill="${fg}">${esc(panel)}</text>` : ""}${state.chart.bubbleN ? xs.map((x, i) => { const n = data.ns.get(JSON.stringify([panel, x])); if (n === undefined) return ""; const text = `n=${formatSize(n)}`, size = Math.min(font, (cellW - 4) / (text.length * 0.6)); return `<text class="bubble-n" x="${leftEdge + (i + 0.5) * cellW}" y="${top - 8}" text-anchor="middle" font-size="${size}" fill="${fg}">${esc(text)}</text>`; }).join("") : ""}`;
+      const panelTitleSize = Math.min(font + 1, (xs.length * cellW - 8) / Math.max(1, panel.length * 0.65));
+      const panelTitle = state.chart.smallMultiples ? (state.chart.bubblePanelHeaders ? `<rect class="bubble-panel-header" x="${leftEdge}" y="${oy}" width="${xs.length * cellW}" height="25" fill="#eeeeee"/><text x="${leftEdge + xs.length * cellW / 2}" y="${oy + 17}" text-anchor="middle" font-size="${panelTitleSize}" font-weight="650" fill="#151515">${esc(panel)}</text>` : `<text x="${leftEdge}" y="${oy + 18}" font-size="${panelTitleSize}" font-weight="650" fill="${fg}">${esc(panel)}</text>`) : "";
+      const labels = `${panelTitle}${state.chart.bubbleN ? xs.map((x, i) => { const n = data.ns.get(JSON.stringify([panel, x])); if (n === undefined) return ""; const text = `n=${formatSize(n)}`, size = Math.min(font, (cellW - 4) / (text.length * 0.6)); return `<text class="bubble-n" x="${leftEdge + (i + 0.5) * cellW}" y="${top - 8}" text-anchor="middle" font-size="${size}" fill="${fg}">${esc(text)}</text>`; }).join("") : ""}`;
       const marks = ys.map((y, yi) => xs.map((x, xi) => {
         const cell = data.cells.get(JSON.stringify([panel, x, y]));
         if (!cell || cell.color === null || cell.size === null) return "";
@@ -2963,8 +3072,9 @@
         const title = `${panel ? `${panel} / ` : ""}${y} / ${x}: ${state.chart.bubbleColor} ${format(cell.color)}, ${state.chart.bubbleSize} ${formatSize(cell.size)}`;
         return cell.size === 0 ? `<circle class="bubble-zero" cx="${cx}" cy="${cy}" r="2" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-width="1"><title>${esc(title)}</title></circle>` : `<circle class="bubble-cell" cx="${cx}" cy="${cy}" r="${r}" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-opacity="0.2" stroke-width="0.5"><title>${esc(title)}</title></circle>`;
       }).join("")).join("");
-      const axisLabels = ys.map((y, i) => categoryTickVisible("Y", y) ? `<text x="${leftEdge - 8}" y="${top + (i + 0.5) * cellH + font * 0.35}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(y)}</text>` : "").join("") + xs.map((x, i) => { if (!categoryTickVisible("X", x)) return ""; const xx = leftEdge + (i + 0.5) * cellW, yy = top + ys.length * cellH + 8; return `<text x="${xx}" y="${yy}" transform="rotate(-90 ${xx} ${yy})" text-anchor="end" font-size="${font}" fill="${fg}">${esc(x)}</text>`; }).join("");
-      let legend = "", ly = top + ys.length * cellH + xLabelHeight + 4;
+      const axisTitleSize = Math.min(font, (xs.length * cellW - 8) / Math.max(1, String(state.chart.bubbleXAxisTitle || "").length * 0.6));
+      const axisLabels = ys.map((y, i) => categoryTickVisible("Y", y) ? `<text x="${leftEdge - 8}" y="${top + (i + 0.5) * cellH + font * 0.35}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(y)}</text>` : "").join("") + xs.map((x, i) => { if (!categoryTickVisible("X", x)) return ""; const xx = leftEdge + (i + 0.5) * cellW, yy = horizontalX ? top - (state.chart.bubbleN ? 30 : 8) : top + ys.length * cellH + 8; return horizontalX ? `<text class="bubble-x-top" x="${xx}" y="${yy}" text-anchor="middle" font-size="${font}" fill="${fg}">${esc(x)}</text>` : `<text x="${xx}" y="${yy}" transform="rotate(-90 ${xx} ${yy})" text-anchor="end" font-size="${font}" fill="${fg}">${esc(x)}</text>`; }).join("") + (state.chart.bubbleXAxisTitle ? `<text class="bubble-axis-title" x="${leftEdge + xs.length * cellW / 2}" y="${top + ys.length * cellH + xLabelHeight + font}" text-anchor="middle" font-size="${axisTitleSize}" fill="${fg}">${esc(state.chart.bubbleXAxisTitle)}</text>` : "");
+      let legend = "", ly = top + ys.length * cellH + xLabelHeight + axisTitleHeight + 4;
       if (state.chart.bubbleColorLegend) {
         const a = custom ? Number(state.chart.heatmapStops[0].value) : low, b = custom ? Number(state.chart.heatmapStops[state.chart.heatmapStops.length - 1].value) : high, legendWidth = Math.max(60, Math.min(180, xs.length * cellW));
         legend += `<text x="${leftEdge}" y="${ly + font}" font-size="${font}" fill="${fg}">${esc(state.chart.bubbleColor)}</text>` + Array.from({ length: 32 }, (_, i) => `<rect x="${leftEdge + i * legendWidth / 32}" y="${ly + font + 4}" width="${legendWidth / 32 + 0.2}" height="8" fill="${colorFor(a + (b - a) * (i + 0.5) / 32)}"/>`).join("") + `<text x="${leftEdge}" y="${ly + font + 25}" font-size="${font}" fill="${fg}">${esc(format(a))}</text><text x="${leftEdge + legendWidth}" y="${ly + font + 25}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(format(b))}</text>`;
