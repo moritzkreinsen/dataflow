@@ -181,6 +181,11 @@
       if (el.namespaceURI === "http://www.w3.org/2000/svg") { svgNode(el, opacity / (Number(style.opacity) || 1)); return; }
       if (["INPUT", "NAV"].includes(el.tagName)) return;
       rect(el, style, opacity);
+      if (el.classList.contains("table-header-rotated")) {
+        const box = el.getBoundingClientRect();
+        textNode(el.textContent, (box.left + box.right) / 2 - bounds.left, (box.top + box.bottom) / 2 - bounds.top, style, opacity, "center", 90);
+        return;
+      }
       if (el.tagName === "IMG") {
         const image = images.get(el), box = el.getBoundingClientRect();
         const width = Math.max(1, Math.min(64, Math.ceil(box.width))), height = Math.max(1, Math.min(64, Math.ceil(box.height)));

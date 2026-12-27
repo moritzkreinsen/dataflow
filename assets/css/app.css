@@ -564,6 +564,13 @@ label {
   cursor: pointer;
 }
 
+.table-header-rotated {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  text-orientation: sideways;
+  white-space: nowrap;
+}
+
 .data-table.sticky-first th:first-child,
 .data-table.sticky-first td:first-child {
   position: sticky;
