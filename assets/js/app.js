@@ -133,6 +133,10 @@
   Object.assign(translations.en, { heatmapSwapAxes: "Swap rows and columns" });
   Object.assign(translations.de, { valueLabelsSeriesColor: "Werte in Datenreihenfarbe" });
   Object.assign(translations.en, { valueLabelsSeriesColor: "Use series colors for values" });
+  Object.assign(translations.de, { heatmapBars: "Säulen über der Heatmap", heatmapBarsData: "Separate Säulendaten (CSV oder TSV)", heatmapBarsHint: "Eine Zeile pro X-Kategorie; optional eine Gruppenspalte für unterschiedliche Teilgrafiken. Fehlende Werte bleiben leer.", heatmapBarsX: "Kategorie", heatmapBarsValue: "Säulenwert", heatmapBarsN: "n-Beschriftung", heatmapBarsPanel: "Gruppe der Teilgrafik", heatmapBarsInvalid: "Bitte gültige Säulendaten und eindeutige Kategorie-/Gruppenkombinationen angeben.", heatmapHatch: "Schraffur", heatmapHatchCondition: "Zellen schraffieren bei", heatmapHatchThreshold: "Grenzwert", heatmapHatchSpacing: "Abstand (px)", heatmapHatchWidth: "Linienstärke (px)", heatmapHatchColor: "Linienfarbe", heatmapHatchDirection: "Richtung", heatmapHatchForward: "Steigend", heatmapHatchBackward: "Fallend" });
+  Object.assign(translations.en, { heatmapBars: "Columns above heatmap", heatmapBarsData: "Separate column data (CSV or TSV)", heatmapBarsHint: "One row per X category; optionally use a group column for separate panels. Missing values remain empty.", heatmapBarsX: "Category", heatmapBarsValue: "Column value", heatmapBarsN: "n label", heatmapBarsPanel: "Panel group", heatmapBarsInvalid: "Provide valid column data with unique category/group combinations.", heatmapHatch: "Hatching", heatmapHatchCondition: "Hatch cells when", heatmapHatchThreshold: "Threshold", heatmapHatchSpacing: "Spacing (px)", heatmapHatchWidth: "Line width (px)", heatmapHatchColor: "Line color", heatmapHatchDirection: "Direction", heatmapHatchForward: "Rising", heatmapHatchBackward: "Falling" });
+  Object.assign(translations.de, { heatmapHatchInvalid: "Bitte einen gültigen Grenzwert für die Schraffur angeben." });
+  Object.assign(translations.en, { heatmapHatchInvalid: "Enter a valid hatching threshold." });
   Object.assign(translations.de, { refreshApp: "App aktualisieren", refreshAppHint: "App-Dateien neu laden; gespeicherte Projekte bleiben erhalten." });
   Object.assign(translations.en, { refreshApp: "Refresh app", refreshAppHint: "Reload app files; saved projects are preserved." });
   Object.assign(translations.de, { editData: "Daten bearbeiten", editColumn: "Spaltenname", editCell: "Zeile {row}, {column}", addDataRow: "Zeile hinzufügen", addDataColumn: "Spalte hinzufügen", transposeData: "Zeilen und Spalten vertauschen", transposeInvalid: "Zum Transponieren müssen alle Werte der ersten Spalte eindeutig und nicht leer sein und dürfen nicht dem ersten Spaltennamen entsprechen.", invalidColumnName: "Der Spaltenname darf nicht leer oder bereits vorhanden sein.", lockedDataEdit: "Bitte die Daten zuerst entschlüsseln." });
@@ -539,6 +543,17 @@
       heatmapOrderX: "",
       heatmapOrderY: "",
       heatmapSwapAxes: false,
+      heatmapBars: false,
+      heatmapBarX: "",
+      heatmapBarValue: "",
+      heatmapBarN: "",
+      heatmapBarPanel: "",
+      heatmapHatchCondition: "none",
+      heatmapHatchThreshold: "0",
+      heatmapHatchSpacing: 8,
+      heatmapHatchWidth: 1,
+      heatmapHatchColor: "#151515",
+      heatmapHatchDirection: "forward",
       matrixRow: "",
       matrixColumn: "",
       matrixColor: "",
@@ -1197,6 +1212,7 @@
       </div>
       ${renderVisualizeColumns(type)}
       ${type === "heatmap" || (type === "matrixHeatmap" && state.chart.matrixColorMode === "numeric") ? renderHeatmapColorControls() : ""}
+      ${["heatmap", "matrixHeatmap"].includes(type) ? renderHeatmapOverlayControls() : ""}
       ${type === "map" ? renderMapDesignControls() : ""}
       ${axisTypes.includes(type) ? renderAxisControls() : ""}
       ${renderAxisScaleControls(type)}
@@ -1389,6 +1405,20 @@
     const palette = state.chart.heatmapPalette || "theme";
     const stops = Array.isArray(state.chart.heatmapStops) ? state.chart.heatmapStops : [];
     return `<div class="panel"><h2 class="panel-title">${esc(t("heatmapColors"))}</h2><label>${esc(t("heatmapColors"))}<select data-bind="chart.heatmapPalette">${option("theme", t("heatmapTheme"), palette)}${option("ryg", t("heatmapRyg"), palette)}${option("custom", t("heatmapCustom"), palette)}</select></label>${palette !== "theme" ? `<label>${esc(t("heatmapInterpolation"))}<select data-bind="chart.heatmapInterpolation">${option("continuous", t("heatmapContinuous"), state.chart.heatmapInterpolation)}${option("steps", t("heatmapSteps"), state.chart.heatmapInterpolation)}</select></label>${stops.map((stop, index) => `<div class="heatmap-stop"><label>${esc(t("heatmapThreshold"))} ${index + 1}<input type="number" step="any" data-heatmap-stop="${index}" data-stop-field="value" value="${esc(stop.value)}"></label><label>${esc(t("heatmapStopColor"))} ${index + 1}<input type="color" data-heatmap-stop="${index}" data-stop-field="color" value="${esc(stop.color)}"></label><button class="icon" type="button" data-remove-heatmap-stop="${index}" aria-label="${esc(t("heatmapRemoveStop"))} ${index + 1}" title="${esc(t("heatmapRemoveStop"))}"${stops.length <= 2 ? " disabled" : ""}>×</button></div>`).join("")}<button type="button" data-add-heatmap-stop${stops.length >= 8 ? " disabled" : ""}>${esc(t("heatmapAddStop"))}</button><p class="hint">${esc(t("heatmapStopHint"))}</p>${toggle("chart.heatmapShowLegend", t("heatmapLegend"))}` : ""}</div>`;
+  }
+
+  function heatmapBarData() {
+    const raw = String(state.data.heatmapBarText || "").trim();
+    if (!raw) return { rows: [], columns: [], invalid: false };
+    try { const rows = parseDelimited(raw); return { rows, columns: rows.columns || [], invalid: false }; }
+    catch { return { rows: [], columns: [], invalid: true }; }
+  }
+
+  function renderHeatmapOverlayControls() {
+    const bars = heatmapBarData();
+    const field = (key, label, optional) => `<label>${esc(t(label))}<select data-bind="chart.${key}"><option value="">${esc(optional ? t("none") : t("automatic"))}</option>${bars.columns.map((column) => option(column, column, state.chart[key])).join("")}</select></label>`;
+    const hatch = state.chart.type !== "matrixHeatmap" || state.chart.matrixColorMode === "numeric";
+    return `<div class="panel"><h2 class="panel-title">${esc(t("heatmapBars"))}</h2>${toggle("chart.heatmapBars", t("heatmapBars"))}${state.chart.heatmapBars ? `<label>${esc(t("heatmapBarsData"))}<textarea rows="5" data-heatmap-bar-data>${esc(state.data.heatmapBarText || "")}</textarea></label><label>${esc(t("fileChoose"))}<input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" data-heatmap-bar-file></label><p class="hint">${esc(t("heatmapBarsHint"))}</p><div class="field-row">${field("heatmapBarX", "heatmapBarsX", false)}${field("heatmapBarValue", "heatmapBarsValue", false)}</div><div class="field-row">${field("heatmapBarN", "heatmapBarsN", true)}${state.chart.smallMultiples && state.chart.type === "heatmap" ? field("heatmapBarPanel", "heatmapBarsPanel", true) : ""}</div>` : ""}${hatch ? `<h3 class="panel-title">${esc(t("heatmapHatch"))}</h3><label>${esc(t("heatmapHatchCondition"))}<select data-bind="chart.heatmapHatchCondition">${option("none", t("none"), state.chart.heatmapHatchCondition)}${["<", "<=", ">", ">=", "="].map((operator) => option(operator, operator, state.chart.heatmapHatchCondition)).join("")}</select></label>${state.chart.heatmapHatchCondition !== "none" ? `<label>${esc(t("heatmapHatchThreshold"))}<input type="number" step="any" data-bind="chart.heatmapHatchThreshold" value="${esc(state.chart.heatmapHatchThreshold)}"></label><div class="field-row"><label>${esc(t("heatmapHatchSpacing"))}<input type="number" min="3" max="30" data-bind="chart.heatmapHatchSpacing" value="${esc(state.chart.heatmapHatchSpacing)}"></label><label>${esc(t("heatmapHatchWidth"))}<input type="number" min="0.3" max="5" step="0.1" data-bind="chart.heatmapHatchWidth" value="${esc(state.chart.heatmapHatchWidth)}"></label></div><div class="field-row"><label>${esc(t("heatmapHatchColor"))}<input type="color" data-bind="chart.heatmapHatchColor" value="${esc(state.chart.heatmapHatchColor)}"></label><label>${esc(t("heatmapHatchDirection"))}<select data-bind="chart.heatmapHatchDirection">${option("forward", t("heatmapHatchForward"), state.chart.heatmapHatchDirection)}${option("backward", t("heatmapHatchBackward"), state.chart.heatmapHatchDirection)}</select></label></div>` : ""}` : ""}</div>`;
   }
 
   function matrixCategories() {
@@ -1755,7 +1785,7 @@
           const axis = input.dataset.bind.match(/category([XY])/)[1];
           state.chart[`category${axis}Ticks`] = categoryAxisValues(axis);
         }
-        if (input.type === "number" && !/^chart\.(?:(?:axis|scatter[XY]|dualLeft|dualRight)(?:Min|Max)|tableScale(?:Min|Max))$/.test(input.dataset.bind)) value = Number(value);
+        if (input.type === "number" && !/^chart\.(?:(?:axis|scatter[XY]|dualLeft|dualRight)(?:Min|Max)|tableScale(?:Min|Max)|heatmapHatchThreshold)$/.test(input.dataset.bind)) value = Number(value);
         set(input.dataset.bind, value);
         if (input.dataset.bind === "style.dark") {
           state.style.textColor = value ? "#f7f7f1" : "#151515";
@@ -1791,6 +1821,8 @@
           input.dataset.bind === "chart.areaStackMode" ||
           input.dataset.bind === "chart.smallMultiples" ||
           input.dataset.bind === "chart.heatmapPanelGroup" ||
+          input.dataset.bind === "chart.heatmapBars" ||
+          input.dataset.bind === "chart.heatmapHatchCondition" ||
           input.dataset.bind === "chart.heatmapSwapAxes" ||
           /^chart\.heatmapOrder[XY]$/.test(input.dataset.bind) ||
           input.dataset.bind === "chart.axisScale" ||
@@ -1811,6 +1843,25 @@
         updateAndSave(true);
       });
     });
+
+    function setHeatmapBarData(value) {
+      if (state.security.encrypted && !sessionPassword) return;
+      state.data.heatmapBarText = value;
+      const { columns: names } = heatmapBarData();
+      ["heatmapBarX", "heatmapBarValue", "heatmapBarN", "heatmapBarPanel"].forEach((key) => { if (!names.includes(state.chart[key])) state.chart[key] = ""; });
+      updateAndSave(true);
+    }
+    const barText = document.querySelector("[data-heatmap-bar-data]");
+    if (barText) {
+      barText.addEventListener("input", () => {
+        if (state.security.encrypted && !sessionPassword) return;
+        state.data.heatmapBarText = barText.value;
+        queueSave();
+      });
+      barText.addEventListener("change", () => setHeatmapBarData(barText.value));
+    }
+    const barFile = document.querySelector("[data-heatmap-bar-file]");
+    if (barFile) barFile.addEventListener("change", () => { const file = barFile.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => setHeatmapBarData(String(reader.result || "")); reader.readAsText(file); });
 
     document.querySelectorAll("[data-heatmap-mapping]").forEach((input) => input.addEventListener("change", () => {
       if (!Array.isArray(state.chart.heatmapWideMapping)) state.chart.heatmapWideMapping = [];
@@ -2650,6 +2701,8 @@
   }
 
   function chartDataProblem() {
+    if (["heatmap", "matrixHeatmap"].includes(state.chart.type) && state.chart.heatmapBars && !heatmapBarIndex()) return t("heatmapBarsInvalid");
+    if (["heatmap", "matrixHeatmap"].includes(state.chart.type) && state.chart.heatmapHatchCondition !== "none" && (state.chart.type !== "matrixHeatmap" || state.chart.matrixColorMode === "numeric") && (String(state.chart.heatmapHatchThreshold ?? "").trim() === "" || !Number.isFinite(parseNumber(state.chart.heatmapHatchThreshold)))) return t("heatmapHatchInvalid");
     if (state.chart.type === "heatmap" && state.chart.smallMultiples && state.chart.seriesLayout === "long" && !columns().includes(state.chart.heatmapPanelGroup)) return t("heatmapPanelRequired");
     if (state.chart.type === "heatmap" && state.chart.smallMultiples && state.chart.heatmapPanelGroup && !columns().includes(state.chart.heatmapPanelGroup)) return t("heatmapPanelRequired");
     if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date" && state.data.rows.some((row) => dateValue(row[state.chart.x]) === null)) return t("invalidDateAxis");
@@ -4270,6 +4323,60 @@
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722 > 0.179 ? "#151515" : "#ffffff";
   }
 
+  function heatmapBarIndex() {
+    const data = heatmapBarData(), names = data.columns;
+    const x = state.chart.heatmapBarX || names[0], value = state.chart.heatmapBarValue || names[1], n = state.chart.heatmapBarN;
+    const panel = state.chart.type === "heatmap" && state.chart.smallMultiples ? state.chart.heatmapBarPanel : "";
+    if (data.invalid || !data.rows.length || !names.includes(x) || !names.includes(value) || x === value || (n && !names.includes(n)) || (panel && !names.includes(panel))) return null;
+    const entries = new Map();
+    for (const row of data.rows) {
+      const category = String(row[x] ?? "").trim(), group = panel ? String(row[panel] ?? "").trim() : "";
+      const raw = String(row[value] ?? "").trim();
+      if (!category || (panel && !group)) return null;
+      const key = JSON.stringify([group, category]);
+      if (entries.has(key)) return null;
+      const parsed = raw && !/^#+$/.test(raw) ? parseNumber(raw) : null;
+      if (parsed !== null && !Number.isFinite(parsed)) return null;
+      entries.set(key, { value: parsed, n: n ? String(row[n] ?? "").trim() : "" });
+    }
+    return { entries, panel: Boolean(panel) };
+  }
+
+  function heatmapBarOverlay(index, xValues, groups, panel, left, top, cellW, fg) {
+    if (!index) return "";
+    const lookup = (group, x) => index.entries.get(JSON.stringify([index.panel ? group : "", String(x)]));
+    const values = groups.flatMap((group) => xValues.map((x) => lookup(group, x)?.value)).filter(Number.isFinite);
+    const min = Math.min(0, ...values), max = Math.max(0, ...values), span = max - min || 1;
+    const plotY = top + 32, plotHeight = 62, zero = plotY + max / span * plotHeight;
+    const color = /^#[0-9a-f]{6}$/i.test(chartColors()[0]) ? chartColors()[0] : "#1b73e8";
+    const size = labelFontSize("valueFontSize");
+    return `<line x1="${left}" x2="${left + xValues.length * cellW}" y1="${zero}" y2="${zero}" stroke="${fg}" stroke-opacity="0.25"/>` + xValues.map((x, i) => {
+      const item = lookup(panel, x); if (!item) return "";
+      const center = left + (i + 0.5) * cellW, text = item.value === null ? "" : format(item.value), nText = item.n ? `n=${item.n}` : "";
+      const font = (value) => Math.max(2, Math.min(size, (cellW - 4) / Math.max(1, value.length * 0.6)));
+      const labels = `${text ? `<text class="heatmap-bar-value" x="${center}" y="${top + 12}" text-anchor="middle" font-size="${font(text)}" fill="${fg}">${esc(text)}</text>` : ""}${nText ? `<text class="heatmap-bar-n" x="${center}" y="${top + 27}" text-anchor="middle" font-size="${font(nText)}" fill="${fg}">${esc(nText)}</text>` : ""}`;
+      if (item.value === null) return labels;
+      const end = plotY + (max - item.value) / span * plotHeight;
+      return `${labels}<rect class="heatmap-bar" x="${center - cellW * 0.3}" y="${Math.min(zero, end)}" width="${cellW * 0.6}" height="${Math.abs(zero - end)}" fill="${color}"><title>${esc(x)}: ${esc(text)}${nText ? ` (${esc(nText)})` : ""}</title></rect>`;
+    }).join("");
+  }
+
+  function heatmapHatch(value, x, y, width, height) {
+    const op = state.chart.heatmapHatchCondition, threshold = parseNumber(state.chart.heatmapHatchThreshold);
+    if (!Number.isFinite(value) || !Number.isFinite(threshold) || !({ "<": value < threshold, "<=": value <= threshold, ">": value > threshold, ">=": value >= threshold, "=": value === threshold })[op]) return "";
+    const spacing = Math.max(3, Math.min(30, Number(state.chart.heatmapHatchSpacing) || 8));
+    const lineWidth = Math.max(0.3, Math.min(5, Number(state.chart.heatmapHatchWidth) || 1));
+    const color = /^#[0-9a-f]{6}$/i.test(state.chart.heatmapHatchColor) ? state.chart.heatmapHatchColor : "#151515";
+    let path = "";
+    for (let offset = -height; offset <= width; offset += spacing) {
+      const a = Math.max(0, offset), b = Math.min(width, offset + height);
+      if (b <= a) continue;
+      const ay = height - (a - offset), by = height - (b - offset);
+      path += `M${x + a},${y + (state.chart.heatmapHatchDirection === "backward" ? height - ay : ay)} L${x + b},${y + (state.chart.heatmapHatchDirection === "backward" ? height - by : by)} `;
+    }
+    return `<path class="heatmap-hatch" d="${path}" fill="none" stroke="${color}" stroke-opacity="0.65" stroke-width="${lineWidth}"/>`;
+  }
+
   function heatmapAxisValues(values) {
     if (!state.chart.fixedDecimals || values.some((value) => String(value).trim() === "" || !Number.isFinite(parseNumber(value)))) return values;
     const digits = Math.max(0, Math.min(6, Number(state.chart.decimalPlaces) || 0));
@@ -4307,7 +4414,8 @@
     const maxColumnWidth = Math.max(0, ...columnNames.map((name) => legendTextWidth(name, font)));
     const cell = Math.max(16, Math.min(80, Number(state.chart.matrixCellSize) || 32));
     const cellW = Math.max(cell, angle === 0 ? maxColumnWidth + 10 : angle === 45 ? maxColumnWidth * Math.SQRT1_2 + font : cell);
-    const left = Math.ceil(maxRowWidth + 18), top = Math.ceil(angle === 90 ? maxColumnWidth + 18 : angle === 45 ? maxColumnWidth * Math.SQRT1_2 + 22 : font + 18);
+    const barIndex = state.chart.heatmapBars ? heatmapBarIndex() : null, barBlock = barIndex ? 112 : 0;
+    const left = Math.ceil(maxRowWidth + 18), top = barBlock + Math.ceil(angle === 90 ? maxColumnWidth + 18 : angle === 45 ? maxColumnWidth * Math.SQRT1_2 + 22 : font + 18);
     const numericLegend = matrixColorMode === "numeric" && state.chart.heatmapPalette !== "theme" && state.chart.heatmapShowLegend;
     const categoricalLegend = matrixColorMode === "categorical" && categories.length > 0;
     const width = Math.max(320, Math.ceil(left + columnNames.length * cellW + 24 + (angle === 45 ? maxColumnWidth * Math.SQRT1_2 : 0)));
@@ -4335,10 +4443,11 @@
       const x = left + columnIndex * cellW, y = top + rowIndex * cell;
       const title = `${rowName} / ${columnName}${value ? `: ${value}` : ""}${label ? ` (${label})` : ""}`;
       const size = Math.max(2, Math.min(labelFontSize("valueFontSize"), (cellW - 8) / Math.max(1, legendTextWidth(label, 1))));
-      return `<rect class="${color ? "matrix-colored" : "matrix-missing"}" x="${x}" y="${y}" width="${cellW}" height="${cell}" fill="${color || "none"}" stroke="${state.style.dark ? "#606060" : "#d8dcdd"}" stroke-width="0.7"><title>${esc(title)}</title></rect>${label ? `<text x="${x + cellW / 2}" y="${y + cell / 2 + size * 0.35}" text-anchor="middle" font-size="${size}" font-weight="650" fill="${color ? heatmapTextColor(color) : fg}">${esc(label)}</text>` : ""}`;
+      const hatch = color && matrixColorMode === "numeric" ? heatmapHatch(parseNumber(value), x, y, cellW, cell) : "";
+      return `<rect class="${color ? "matrix-colored" : "matrix-missing"}" x="${x}" y="${y}" width="${cellW}" height="${cell}" fill="${color || "none"}" stroke="${state.style.dark ? "#606060" : "#d8dcdd"}" stroke-width="0.7"><title>${esc(title)}</title></rect>${hatch}${label ? `<text x="${x + cellW / 2}" y="${y + cell / 2 + size * 0.35}" text-anchor="middle" font-size="${size}" font-weight="650" fill="${color ? heatmapTextColor(color) : fg}">${esc(label)}</text>` : ""}`;
     }).join("")).join("");
     const key = numericLegend ? heatmapLegend(width, height, fg) : categoricalLegend ? legend(categories, categoryColors, width, height, fg, true, left) : "";
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${axisText}${cells}${key}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${heatmapBarOverlay(barIndex, columnNames, [""], "", left, 0, cellW, fg)}${axisText}${cells}${key}</svg>`;
   }
 
   function heatmapLegend(width, height, fg) {
@@ -4371,8 +4480,9 @@
     if (state.chart.smallMultiples) return renderHeatmapMultiples();
     const { xValues, groups, matrix } = categoryFilterData(state.chart.seriesLayout === "wide" ? groupedData() : logSeriesData(), true);
     const xAxisValues = heatmapAxisValues(xValues), yAxisValues = heatmapAxisValues(groups);
-    const width = Number(state.style.width) || 860, height = Number(state.style.height) || 440;
-    const top = 20, xAxisTitle = axisTitle("x");
+    const barIndex = state.chart.heatmapBars ? heatmapBarIndex() : null, barBlock = barIndex ? 112 : 0;
+    const width = Number(state.style.width) || 860, height = (Number(state.style.height) || 440) + barBlock;
+    const top = 20 + barBlock, xAxisTitle = axisTitle("x");
     const yAxisTitle = state.chart.yAxisLabelMode === "column" && state.chart.seriesLayout === "long" ? state.chart.group || "" : axisTitle("y");
     const pad = 80 + (yAxisTitle ? Math.max(0, axisGap("y")) : 0);
     const custom = state.chart.heatmapPalette !== "theme", showLegend = custom && state.chart.heatmapShowLegend;
@@ -4381,18 +4491,18 @@
     const max = Math.max(1, ...matrix.flat().filter(Number.isFinite).map(Math.abs));
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor, cells = [], labels = [];
     groups.forEach((group, gi) => matrix[gi].forEach((value, xi) => {
-      const x = pad + xi * cellW, y = top + gi * cellH, w = Math.max(1, cellW - 2), h = Math.max(1, cellH - 2);
+      const x = pad + xi * cellW + 1, y = top + gi * cellH, w = Math.max(1, cellW - 2), h = Math.max(1, cellH - 2);
       if (value === null) { cells.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${fg}" opacity="0.16"/>`); return; }
       const color = custom ? heatmapColor(value) : chartColors()[0];
       const opacity = custom ? 1 : 0.12 + Math.abs(value) / max * 0.78;
       const text = format(value);
       if (state.chart.showLabels && text.length * labelFontSize("valueFontSize") * 0.56 + 6 <= w && h >= labelFontSize("valueFontSize") + 7) labels.push(labelLayer([{ x: x + w / 2, y: y + h / 2 + 4, text }], { x, y, w, h }, custom ? heatmapTextColor(color) : fg));
-      cells.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${color}" opacity="${opacity}"><title>${esc(yAxisValues[gi])} / ${esc(xAxisValues[xi])}: ${esc(text)}</title></rect>`);
+      cells.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${color}" opacity="${opacity}"><title>${esc(yAxisValues[gi])} / ${esc(xAxisValues[xi])}: ${esc(text)}</title></rect>${heatmapHatch(value, x, y, w, h)}`);
     }));
     const xStride = Math.max(1, Math.ceil(42 / cellW)), yStride = Math.max(1, Math.ceil(15 / cellH));
     const xLabels = xAxisValues.map((value, i) => !categoryTickVisible("X", xValues[i]) || (state.chart.categoryXTicksMode !== "custom" && i % xStride) ? "" : `<text x="${pad + i * cellW + cellW / 2}" y="${top + plotHeight + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, Math.max(4, Math.floor(cellW * xStride / 7))))}</text>`).join("");
     const yLabels = yAxisValues.map((value, i) => !categoryTickVisible("Y", groups[i]) || (state.chart.categoryYTicksMode !== "custom" && i % yStride) ? "" : `<text x="${pad - 8}" y="${top + i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, 10))}</text>`).join("");
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${cells.join("")}${labels.join("")}${xLabels}${yLabels}${xAxisTitle ? `<text x="${pad + (width - pad - 20) / 2}" y="${top + plotHeight + 38 + axisGap("x")}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="${18 - Math.min(0, axisGap("y"))}" y="${top + plotHeight / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${18 - Math.min(0, axisGap("y"))} ${top + plotHeight / 2})">${esc(yAxisTitle)}</text>` : ""}${showLegend ? heatmapLegend(width, height, fg) : ""}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${heatmapBarOverlay(barIndex, xValues, [""], "", pad, 20, cellW, fg)}${cells.join("")}${labels.join("")}${xLabels}${yLabels}${xAxisTitle ? `<text x="${pad + (width - pad - 20) / 2}" y="${top + plotHeight + 38 + axisGap("x")}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="${18 - Math.min(0, axisGap("y"))}" y="${top + plotHeight / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${18 - Math.min(0, axisGap("y"))} ${top + plotHeight / 2})">${esc(yAxisTitle)}</text>` : ""}${showLegend ? heatmapLegend(width, height, fg) : ""}</svg>`;
   }
 
   function renderHeatmapMultiples() {
@@ -4415,7 +4525,8 @@
     const xLabelWidth = Math.max(...xValues.map((value) => String(value).length), 1) * labelSize * 0.65;
     const rotateX = xLabelWidth > cellW - 8;
     const bottom = (rotateX ? xLabelWidth + 12 : labelSize + 12) + (xTitle ? 24 + Math.max(0, axisGap("x")) : 0);
-    const panelHeight = 32 + yValues.length * cellH + bottom + (showLegend ? 34 : 0);
+    const barIndex = state.chart.heatmapBars ? heatmapBarIndex() : null, barBlock = barIndex ? 112 : 0;
+    const panelHeight = 32 + barBlock + yValues.length * cellH + bottom + (showLegend ? 34 : 0);
     const width = Math.max(Number(state.style.width) || 860, panelWidth * columnsCount), height = Math.max(Number(state.style.height) || 440, panelHeight * rowsCount);
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor, base = chartColors()[0];
     const custom = state.chart.heatmapPalette !== "theme", independent = state.chart.multipleScale === "independent";
@@ -4428,15 +4539,15 @@
       return heatmapColor(Number(stops[0].value) + ratio * (Number(stops[stops.length - 1].value) - Number(stops[0].value)));
     };
     const content = panels.map((panel, index) => {
-      const ox = index % columnsCount * panelWidth, oy = Math.floor(index / columnsCount) * panelHeight, top = oy + 28;
+      const ox = index % columnsCount * panelWidth, oy = Math.floor(index / columnsCount) * panelHeight, top = oy + 28 + barBlock;
       const values = panel.matrix.flat().filter(Number.isFinite), range = domain(independent ? values : shared);
       const title = (state.chart.heatmapPanelLabels || []).find((entry) => entry.key === panel.key)?.label || panel.key;
       const marks = panel.matrix.map((row, yi) => row.map((value, xi) => {
-        const x = ox + left + xi * cellW, y = top + yi * cellH, w = cellW - 1, h = cellH - 1;
+        const x = ox + left + xi * cellW + 0.5, y = top + yi * cellH, w = cellW - 1, h = cellH - 1;
         if (value === null) return `<rect class="heatmap-missing" x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${fg}" stroke-opacity="0.16"/>`;
         const color = colorFor(value, range), text = format(value);
         const label = state.chart.showLabels && text.length * valueSize * 0.56 + 6 <= w && h >= valueSize + 6 ? `<text x="${x + w / 2}" y="${y + h / 2 + valueSize * 0.35}" text-anchor="middle" font-size="${valueSize}" fill="${heatmapTextColor(color)}">${esc(text)}</text>` : "";
-        return `<rect class="heatmap-cell" x="${x}" y="${y}" width="${w}" height="${h}" fill="${color}"><title>${esc(title)} / ${esc(yValues[yi])} / ${esc(xValues[xi])}: ${esc(text)}</title></rect>${label}`;
+        return `<rect class="heatmap-cell" x="${x}" y="${y}" width="${w}" height="${h}" fill="${color}"><title>${esc(title)} / ${esc(yValues[yi])} / ${esc(xValues[xi])}: ${esc(text)}</title></rect>${heatmapHatch(value, x, y, w, h)}${label}`;
       }).join("")).join("");
       const yLabels = yValues.map((value, i) => categoryTickVisible("Y", value) ? `<text x="${ox + left - 7}" y="${top + (i + 0.5) * cellH + labelSize * 0.35}" text-anchor="end" font-size="${labelSize}" fill="${fg}">${esc(value)}</text>` : "").join("");
       const xLabels = xValues.map((value, i) => { if (!categoryTickVisible("X", value)) return ""; const x = ox + left + (i + 0.5) * cellW, y = top + yValues.length * cellH + (rotateX ? 5 : labelSize + 3); return `<text x="${x}" y="${y}" text-anchor="${rotateX ? "end" : "middle"}" font-size="${labelSize}" fill="${fg}"${rotateX ? ` transform="rotate(-90 ${x} ${y})"` : ""}>${esc(value)}</text>`; }).join("");
@@ -4447,7 +4558,7 @@
         scale = Array.from({ length: 24 }, (_, i) => { const val = legendRange[0] + (legendRange[1] - legendRange[0]) * (i + 0.5) / 24; return `<rect x="${ox + left + i * legendWidth / 24}" y="${legendY}" width="${legendWidth / 24 + 0.2}" height="8" fill="${colorFor(val, range)}"/>`; }).join("") + `<text x="${ox + left}" y="${legendY + 22}" text-anchor="start" font-size="${labelSize}" fill="${fg}">${esc(format(legendRange[0]))}</text><text x="${ox + left + legendWidth}" y="${legendY + 22}" text-anchor="end" font-size="${labelSize}" fill="${fg}">${esc(format(legendRange[1]))}</text>`;
       }
       const axisTitles = `${xTitle ? `<text x="${ox + left + xValues.length * cellW / 2}" y="${top + yValues.length * cellH + bottom - 6}" text-anchor="middle" font-size="${labelSize}" font-weight="650" fill="${fg}">${esc(xTitle)}</text>` : ""}${yTitle ? `<text x="${ox + 12}" y="${top + yValues.length * cellH / 2}" transform="rotate(-90 ${ox + 12} ${top + yValues.length * cellH / 2})" text-anchor="middle" font-size="${labelSize}" font-weight="650" fill="${fg}">${esc(yTitle)}</text>` : ""}`;
-      return `<g class="heatmap-panel"><text x="${ox + left}" y="${oy + 18}" font-size="${Math.max(12, labelSize + 1)}" font-weight="650" fill="${fg}">${esc(title)}</text>${marks}${xLabels}${yLabels}${axisTitles}${scale}</g>`;
+      return `<g class="heatmap-panel"><text x="${ox + left}" y="${oy + 18}" font-size="${Math.max(12, labelSize + 1)}" font-weight="650" fill="${fg}">${esc(title)}</text>${heatmapBarOverlay(barIndex, xValues, panels.map((item) => item.key), panel.key, ox + left, oy + 28, cellW, fg)}${marks}${xLabels}${yLabels}${axisTitles}${scale}</g>`;
     }).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${content}</svg>`;
   }
