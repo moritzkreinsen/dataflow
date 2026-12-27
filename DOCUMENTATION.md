@@ -324,6 +324,21 @@ the configured absolute thresholds. Independent scales map each panel's visible
 numeric range to the full color range, with a separate legend for each panel;
 the same color can therefore represent different values in different panels.
 
+An optional column chart can be placed above a heatmap or matrix heatmap. Enter
+or upload separate CSV/TSV data, then assign its category and numeric value
+columns and, optionally, columns for the `n` label and panel group. Categories
+must match the visible heatmap columns. Each category/panel combination must be
+unique; without a panel column the same values are used in each panel. Missing
+bar values leave the corresponding position empty. Visible-axis filters apply to
+both layers, and all panels use a common bar scale. These additional data are
+saved with the project data and are covered by the project's password protection
+when enabled.
+
+Numeric heatmap cells can also be hatched when their displayed, aggregated value
+meets a chosen comparison and threshold. Line direction, spacing, width and
+color are adjustable. Hatching overlays the cell color and does not apply to
+missing cells. The overlay and bars are included in PNG, SVG and TikZ exports.
+
 The number-format panel can display a fixed number of decimal places, including
 trailing zeroes. This setting applies to formatted values in the visualization
 and exports; it does not modify the underlying data.
