@@ -109,6 +109,8 @@
   Object.assign(translations.en, { confidenceStyle: "Display", confidenceFill: "Band", confidenceBars: "Error bars", confidenceBoth: "Band and error bars" });
   Object.assign(translations.de, { tableGroups: "Spaltengruppen", tableGroupsHint: "Eine Gruppenebene pro Zeile, von oben nach unten. Benachbarte Spalten mit gleichem Pfad werden zusammengefasst.", tableSharedScale: "Gemeinsame Farbskala", tableSharedColumns: "Spalten der gemeinsamen Farbskala", tableScaleMin: "Minimum (leer: automatisch)", tableScaleMax: "Maximum (leer: automatisch)", tableScaleLow: "Farbe Minimum", tableScaleHigh: "Farbe Maximum" });
   Object.assign(translations.en, { tableGroups: "Column groups", tableGroupsHint: "One group level per line, from top to bottom. Adjacent columns with the same path are grouped together.", tableSharedScale: "Shared color scale", tableSharedColumns: "Columns using the shared color scale", tableScaleMin: "Minimum (blank: automatic)", tableScaleMax: "Maximum (blank: automatic)", tableScaleLow: "Minimum color", tableScaleHigh: "Maximum color" });
+  Object.assign(translations.de, { tableDisplayHeading: "Anzeigeüberschrift", tableDisplayHeadingHint: "Leer: Name der Datenspalte", tableRotateHeading: "Überschrift um 90° drehen", tableRotateAllHeadings: "Alle Spaltenüberschriften um 90° drehen" });
+  Object.assign(translations.en, { tableDisplayHeading: "Display heading", tableDisplayHeadingHint: "Blank: data column name", tableRotateHeading: "Rotate heading 90°", tableRotateAllHeadings: "Rotate all column headings 90°" });
   Object.assign(translations.de, { scatterTrend: "Lineare Trendlinie", trendNone: "Keine", trendOverall: "Alle Daten", trendGroups: "Je Gruppe", trendLogError: "Lineare Trendlinien sind nur mit linearen Achsen verfügbar.", trendLabel: "Lineare Regression", trendSlope: "Steigung", trendInsufficient: "Für eine Trendlinie werden mindestens zwei Punkte mit verschiedenen X-Werten benötigt." });
   Object.assign(translations.en, { scatterTrend: "Linear trend line", trendNone: "None", trendOverall: "All data", trendGroups: "Per group", trendLogError: "Linear trend lines require linear axes.", trendLabel: "Linear regression", trendSlope: "Slope", trendInsufficient: "A trend line requires at least two points with different X values." });
   Object.assign(translations.de, { backgroundComparison: "Vergleich im Hintergrund", backgroundComparisonHint: "Für eine einzelne Datenreihe ohne Stapelung; fehlende Vergleichswerte bleiben leer.", backgroundComparisonError: "Für den Hintergrund eine andere numerische Spalte und Summe oder Durchschnitt wählen." });
@@ -597,6 +599,9 @@
       tableSearchable: true,
       tableStickyFirst: true,
       tableCompact: false,
+      tableRotateHeaders: false,
+      tableDecimalPlaces: 2,
+      tableFixedDecimals: false,
       tableSortable: true,
       tableHighlightFirst: false,
       tableCellStyle: "none",
@@ -1175,7 +1180,7 @@
       ${type === "map" ? renderMapDesignControls() : ""}
       ${axisTypes.includes(type) ? renderAxisControls() : ""}
       ${renderAxisScaleControls(type)}
-      ${["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet", "pie", "heatmap", "cards"].includes(type) ? renderNumberControls(type) : ""}
+      ${["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet", "pie", "heatmap", "cards", "table"].includes(type) ? renderNumberControls(type) : ""}
       ${renderVisualizeAppearance(type)}
     `;
   }
@@ -1219,7 +1224,7 @@
         <h3 class="panel-title">${esc(t("tableColumnDesign"))}</h3>
         ${columns().filter((column) => !Array.isArray(visibleColumns) || visibleColumns.includes(column)).map((column) => {
           const settings = tableColumnSettings(column);
-          return `<details class="table-column-settings"><summary>${esc(column)}</summary><label>${esc(t("tableCellStyle"))}<select data-column-style="${esc(column)}" data-column-field="mode">${option("inherit", t("inheritStyle"), settings.mode)}${option("text", t("cellText"), settings.mode)}${option("heatmap", t("heatmapCells"), settings.mode)}${option("bar", t("barsInCells"), settings.mode)}${option("category", t("cellCategory"), settings.mode)}${option("line", t("cellLine"), settings.mode)}${option("columns", t("cellColumns"), settings.mode)}${option("image", t("cellImage"), settings.mode)}${option("flag", t("cellFlag"), settings.mode)}</select></label>${settings.mode === "category" ? `<label>${esc(t("cellColorBy"))}<select data-column-style="${esc(column)}" data-column-field="colorBy"><option value="">${esc(t("cellSelf"))}</option>${columnOptions(settings.colorBy, false)}</select></label>` : ""}<label>${esc(t("tableAlignment"))}<select data-column-style="${esc(column)}" data-column-field="alignment">${option("inherit", t("inheritStyle"), settings.alignment)}${option("left", t("alignLeft"), settings.alignment)}${option("center", t("alignCenter"), settings.alignment)}${option("right", t("alignRight"), settings.alignment)}</select></label><label class="check-option"><input type="checkbox" data-column-style="${esc(column)}" data-column-field="customColors"${settings.customColors ? " checked" : ""}><span>${esc(t("columnColors"))}</span></label>${settings.customColors ? `<div class="field-row"><label>${esc(t("text"))}<input type="color" data-column-style="${esc(column)}" data-column-field="textColor" value="${esc(settings.textColor)}"></label><label>${esc(t("background"))}<input type="color" data-column-style="${esc(column)}" data-column-field="background" value="${esc(settings.background)}"></label></div>` : ""}<label class="check-option"><input type="checkbox" data-column-style="${esc(column)}" data-column-field="sortable"${settings.sortable ? " checked" : ""}><span>${esc(t("cellSortable"))}</span></label></details>`;
+          return `<details class="table-column-settings"><summary>${esc(column)}</summary><label>${esc(t("tableDisplayHeading"))}<input data-column-style="${esc(column)}" data-column-field="heading" value="${esc(settings.heading)}" placeholder="${esc(t("tableDisplayHeadingHint"))}"></label><label class="check-option"><input type="checkbox" data-column-style="${esc(column)}" data-column-field="rotateHeading"${settings.rotateHeading ? " checked" : ""}><span>${esc(t("tableRotateHeading"))}</span></label><label>${esc(t("tableCellStyle"))}<select data-column-style="${esc(column)}" data-column-field="mode">${option("inherit", t("inheritStyle"), settings.mode)}${option("text", t("cellText"), settings.mode)}${option("heatmap", t("heatmapCells"), settings.mode)}${option("bar", t("barsInCells"), settings.mode)}${option("category", t("cellCategory"), settings.mode)}${option("line", t("cellLine"), settings.mode)}${option("columns", t("cellColumns"), settings.mode)}${option("image", t("cellImage"), settings.mode)}${option("flag", t("cellFlag"), settings.mode)}</select></label>${settings.mode === "category" ? `<label>${esc(t("cellColorBy"))}<select data-column-style="${esc(column)}" data-column-field="colorBy"><option value="">${esc(t("cellSelf"))}</option>${columnOptions(settings.colorBy, false)}</select></label>` : ""}<label>${esc(t("tableAlignment"))}<select data-column-style="${esc(column)}" data-column-field="alignment">${option("inherit", t("inheritStyle"), settings.alignment)}${option("left", t("alignLeft"), settings.alignment)}${option("center", t("alignCenter"), settings.alignment)}${option("right", t("alignRight"), settings.alignment)}</select></label><label class="check-option"><input type="checkbox" data-column-style="${esc(column)}" data-column-field="customColors"${settings.customColors ? " checked" : ""}><span>${esc(t("columnColors"))}</span></label>${settings.customColors ? `<div class="field-row"><label>${esc(t("text"))}<input type="color" data-column-style="${esc(column)}" data-column-field="textColor" value="${esc(settings.textColor)}"></label><label>${esc(t("background"))}<input type="color" data-column-style="${esc(column)}" data-column-field="background" value="${esc(settings.background)}"></label></div>` : ""}<label class="check-option"><input type="checkbox" data-column-style="${esc(column)}" data-column-field="sortable"${settings.sortable ? " checked" : ""}><span>${esc(t("cellSortable"))}</span></label></details>`;
         }).join("")}
         <h3 class="panel-title">${esc(t("rowHighlight"))}</h3><label>${esc(t("rowMatchColumn"))}<select data-bind="chart.tableHighlightColumn"><option value="">${esc(t("noHighlight"))}</option>${columnOptions(state.chart.tableHighlightColumn, false)}</select></label>${state.chart.tableHighlightColumn ? `<label>${esc(t("rowMatchValue"))}<input data-bind="chart.tableHighlightValue" value="${esc(state.chart.tableHighlightValue)}"></label><label>${esc(t("rowHighlightColor"))}<input type="color" data-bind="chart.tableHighlightColor" value="${esc(state.chart.tableHighlightColor)}"></label>` : ""}
         <p class="hint">${esc(t("sparklineHint"))} ${esc(t("imagePrivacy"))}</p>
@@ -1312,6 +1317,7 @@
   }
 
   function renderNumberControls(type) {
+    if (type === "table") return `<div class="panel"><h2 class="panel-title">${esc(t("numberFormat"))}</h2><label>${esc(t("decimalPlaces"))}<select data-bind="chart.tableDecimalPlaces">${[0, 1, 2, 3, 4, 5, 6].map((n) => option(String(n), String(n), String(state.chart.tableDecimalPlaces))).join("")}</select></label>${toggle("chart.tableFixedDecimals", t("fixedDecimals"))}</div>`;
     const units = type === "dual" ? "" : `<div class="field-row"><label>${esc(t("valuePrefix"))}<input data-bind="chart.valuePrefix" value="${esc(state.chart.valuePrefix)}"></label><label>${esc(t("valueSuffix"))}<input data-bind="chart.valueSuffix" value="${esc(state.chart.valueSuffix)}"></label></div>`;
     const scale = type === "line" ? `<label>${esc(t("axisScale"))}<select data-bind="chart.axisScale">${option("linear", t("linearScale"), state.chart.axisScale)}${option("log", t("logScale"), state.chart.axisScale)}</select></label>` : "";
     const scatterAxes = type === "scatter" ? ["X", "Y"].map((axis) => `<label>${esc(t(`scatter${axis}Scale`))}<select data-bind="chart.scatter${axis}Scale">${option("linear", t("linearScale"), state.chart[`scatter${axis}Scale`])}${option("log", t("logScale"), state.chart[`scatter${axis}Scale`])}</select></label>`).join("") : "";
@@ -1397,7 +1403,7 @@
     if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
     if (type === "waterfall") controls.push(toggle("chart.waterfallTotal", t("waterfallTotal")));
     if (type === "pie") controls.push(toggle("chart.donut", t("donut")));
-    if (type === "table") controls.push(toggle("chart.tableSearchable", t("searchable")), toggle("chart.tablePagination", t("pagination")), toggle("chart.tableStickyFirst", t("stickyFirstColumn")), toggle("chart.tableCompact", t("compactTable")), toggle("chart.tableSortable", t("sortableColumns")), toggle("chart.tableHighlightFirst", t("highlightFirstRow")), toggle("chart.tableMobileCards", t("mobileCards")));
+    if (type === "table") controls.push(toggle("chart.tableSearchable", t("searchable")), toggle("chart.tablePagination", t("pagination")), toggle("chart.tableStickyFirst", t("stickyFirstColumn")), toggle("chart.tableCompact", t("compactTable")), toggle("chart.tableSortable", t("sortableColumns")), toggle("chart.tableHighlightFirst", t("highlightFirstRow")), toggle("chart.tableMobileCards", t("mobileCards")), toggle("chart.tableRotateHeaders", t("tableRotateAllHeadings")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap"].includes(type)) {
       controls.push(`<label class="toggle-line"><span>${esc(t("labelDensity"))}</span><select data-bind="chart.labelDensity">${option("smart", t("labelSmart"), state.chart.labelDensity)}${option("all", t("labelAll"), state.chart.labelDensity)}${option("none", t("labelNone"), state.chart.labelDensity)}</select></label>`);
     }
@@ -1535,7 +1541,16 @@
 
   function tableColumnSettings(column) {
     const stored = Array.isArray(state.chart.tableColumnStyles) ? state.chart.tableColumnStyles.find((entry) => entry.column === column) : null;
-    return { mode: "inherit", colorBy: "", sortable: true, alignment: "inherit", customColors: false, textColor: "#151515", background: "#ffffff", ...(stored || {}) };
+    return { mode: "inherit", colorBy: "", sortable: true, heading: "", rotateHeading: false, alignment: "inherit", customColors: false, textColor: "#151515", background: "#ffffff", ...(stored || {}) };
+  }
+
+  function tableHeading(column) {
+    return String(tableColumnSettings(column).heading || "").trim() || column;
+  }
+
+  function tableFormat(value) {
+    const digits = Math.max(0, Math.min(6, Number(state.chart.tableDecimalPlaces) || 0));
+    return new Intl.NumberFormat(language() === "en" ? "en-US" : "de-DE", { minimumFractionDigits: state.chart.tableFixedDecimals ? digits : 0, maximumFractionDigits: digits }).format(num(value));
   }
 
   function tableGroupPath(column) {
@@ -1578,7 +1593,7 @@
       const settings = visualization ? tableColumnSettings(column) : { mode: "text" };
       const mode = settings.mode === "inherit" ? cellStyle : settings.mode;
       const path = paths[displayColumns.indexOf(column)] || [];
-      const dataLabel = ` data-label="${esc([...path, column].join(" / "))}"`;
+      const dataLabel = ` data-label="${esc([...path, visualization ? tableHeading(column) : column].join(" / "))}"`;
       if (String(value).trim() === "") return `<td${dataLabel}></td>`;
       const currentAlignment = settings.alignment && settings.alignment !== "inherit" ? settings.alignment : alignment;
       const classNames = [numeric ? "is-number" : "", ["left", "right", "center"].includes(currentAlignment) ? `align-${currentAlignment}` : "", settings.customColors ? "custom-column-colors" : ""].filter(Boolean).join(" ");
@@ -1591,7 +1606,7 @@
         const high = /^#[0-9a-f]{6}$/i.test(state.chart.tableScaleHigh) ? state.chart.tableScaleHigh : "#3276d2";
         const ratio = sharedMax === sharedMin ? 0.5 : Math.max(0, Math.min(1, (parseNumber(value) - sharedMin) / (sharedMax - sharedMin)));
         const color = interpolateHeatmapColor(low, high, ratio);
-        return `<td${dataLabel} class="${classNames}" style="background-color:${color};color:${heatmapTextColor(color)}">${esc(format(value))}</td>`;
+        return `<td${dataLabel} class="${classNames}" style="background-color:${color};color:${heatmapTextColor(color)}">${esc(tableFormat(value))}</td>`;
       }
       if (mode === "category") {
         const keyColumn = settings.colorBy && columns().includes(settings.colorBy) ? settings.colorBy : column;
@@ -1614,18 +1629,23 @@
       }
       if (mode === "heatmap" && numeric) {
         const alpha = Math.min(0.82, 0.12 + Math.abs(num(value)) / numericMaximum[column] * 0.7);
-        return `<td${dataLabel} class="${classNames}" style="${customStyle}--cell-heat:${alpha}">${esc(format(value))}</td>`;
+        return `<td${dataLabel} class="${classNames}" style="${customStyle}--cell-heat:${alpha}">${esc(tableFormat(value))}</td>`;
       }
       if (mode === "bar" && numeric) {
         const ratio = Math.min(100, Math.abs(num(value)) / numericMaximum[column] * 100);
-        return `<td${attributes}><span><span class="table-cell-bar" style="--cell-bar:${ratio}%"></span><span>${esc(format(value))}</span></span></td>`;
+        return `<td${attributes}><span><span class="table-cell-bar" style="--cell-bar:${ratio}%"></span><span>${esc(tableFormat(value))}</span></span></td>`;
       }
-      return `<td${attributes}>${esc(numeric ? format(value) : value)}</td>`;
+      return `<td${attributes}>${esc(numeric ? tableFormat(value) : value)}</td>`;
     };
     const headers = displayColumns.map((column) => {
       const active = state.chart.tableSort === column;
       const arrow = active ? (state.chart.tableSortDirection === "asc" ? " ↑" : " ↓") : "";
-      return `<th scope="col">${interactive && state.chart.tableSortable && tableColumnSettings(column).sortable ? `<button class="table-sort" data-table-sort="${esc(column)}">${esc(column)}${arrow}</button>` : esc(column)}</th>`;
+      const settings = tableColumnSettings(column);
+      const heading = interactive ? tableHeading(column) : column;
+      const rotated = interactive && (state.chart.tableRotateHeaders || settings.rotateHeading);
+      const label = `<span class="table-header-label${rotated ? " table-header-rotated" : ""}">${esc(heading)}${arrow}</span>`;
+      const accessible = [...paths[displayColumns.indexOf(column)], heading].join(" / ");
+      return `<th scope="col">${interactive && state.chart.tableSortable && settings.sortable ? `<button class="table-sort" data-table-sort="${esc(column)}" aria-label="${esc(accessible)}">${label}</button>` : label}</th>`;
     }).join("");
     const highlightColor = /^#[0-9a-f]{6}$/i.test(state.chart.tableHighlightColor) ? state.chart.tableHighlightColor : "#e9f1ff";
     const groupRows = Array.from({ length: groupDepth }, (_, level) => {
@@ -1875,10 +1895,10 @@
     }));
 
     document.querySelectorAll("[data-column-style]").forEach((input) => {
-      input.addEventListener("change", () => {
+      input.addEventListener(input.dataset.columnField === "heading" ? "input" : "change", () => {
         const column = input.dataset.columnStyle;
         const field = input.dataset.columnField;
-        if (!["mode", "colorBy", "sortable", "alignment", "customColors", "textColor", "background"].includes(field)) return;
+        if (!["mode", "colorBy", "sortable", "heading", "rotateHeading", "alignment", "customColors", "textColor", "background"].includes(field)) return;
         if (!Array.isArray(state.chart.tableColumnStyles)) state.chart.tableColumnStyles = [];
         let settings = state.chart.tableColumnStyles.find((entry) => entry.column === column);
         if (!settings) { settings = { column }; state.chart.tableColumnStyles.push(settings); }
@@ -2290,7 +2310,10 @@
 
   function mergeDefaults(project) {
     const merged = clone(defaults);
-    return deepMerge(merged, project || {});
+    deepMerge(merged, project || {});
+    if (project?.chart && !Object.hasOwn(project.chart, "tableDecimalPlaces")) merged.chart.tableDecimalPlaces = project.chart.decimalPlaces ?? merged.chart.tableDecimalPlaces;
+    if (project?.chart && !Object.hasOwn(project.chart, "tableFixedDecimals")) merged.chart.tableFixedDecimals = project.chart.fixedDecimals ?? merged.chart.tableFixedDecimals;
+    return merged;
   }
 
   function deepMerge(target, source) {

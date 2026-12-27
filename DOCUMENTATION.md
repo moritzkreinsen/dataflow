@@ -179,6 +179,13 @@ selected columns and all source rows, independently of sorting or pagination.
 Values outside explicit limits use the nearest endpoint color. Group headers
 and shared cell colors are included in PNG and TikZ exports.
 
+Each column's design settings can specify a display heading independently of
+its unique data-column name. Repeated display headings are allowed, while
+sorting and other column assignments continue to use the data-column name.
+Headings can be rotated 90 degrees individually or together. Table-specific
+number-format controls set the number of decimal places and optionally retain
+trailing zeroes. These settings are included in PNG and TikZ exports.
+
 Each visible column can override the cell visualization: text, numeric heatmap,
 numeric bar, category color (optionally based on another column), mini line,
 mini columns, image URL, or ISO two-letter country flag. Mini charts accept a
