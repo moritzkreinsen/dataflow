@@ -307,6 +307,20 @@ Continuous mode interpolates colors between stops; discrete mode applies each
 color from its threshold until the next threshold. Values beyond the endpoints
 use the nearest endpoint color. The optional legend is included in exports.
 
+Heatmap small multiples can use long-form data with separate X category, Y
+category, value and panel-group columns. Wide-form data can use a group column
+with one numeric column per category, or assign each numeric column to a panel
+and a category label. The axes can be swapped, so items in wide rows can appear
+vertically. The grid column count, panel titles, category order, visible ranges,
+and value labels are configurable. List custom category orders one per line;
+unlisted categories follow in their original order. Duplicate observations use
+the selected aggregation. Empty or nonnumeric observations do not become zero.
+
+Shared theme scales use a common range for all panels. Shared custom scales use
+the configured absolute thresholds. Independent scales map each panel's visible
+numeric range to the full color range, with a separate legend for each panel;
+the same color can therefore represent different values in different panels.
+
 The number-format panel can display a fixed number of decimal places, including
 trailing zeroes. This setting applies to formatted values in the visualization
 and exports; it does not modify the underlying data.

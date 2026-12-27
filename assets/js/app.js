@@ -127,6 +127,10 @@
   Object.assign(translations.en, { splitBars: "Split bars", splitColumns: "Value columns (2 to 6)", splitScale: "Panel scale", splitShared: "Shared scale", splitIndependent: "Independent scales", splitMirror: "Mirror two panels", splitInvalid: "Select two to six numeric value columns.", splitMirrorError: "The mirrored display requires exactly two columns of non-negative values." });
   Object.assign(translations.de, { fixedDecimals: "Feste Nachkommastellen anzeigen", heatmapColors: "Heatmap-Farbskala", heatmapTheme: "Theme-Farbe", heatmapRyg: "Rot–Gelb–Grün", heatmapCustom: "Eigene Farbskala", heatmapInterpolation: "Farbverlauf", heatmapContinuous: "Stufenlos", heatmapSteps: "Feste Farbstufen", heatmapThreshold: "Grenzwert", heatmapStopColor: "Farbe", heatmapAddStop: "Farbstopp hinzufügen", heatmapRemoveStop: "Farbstopp entfernen", heatmapInvalidStops: "Bitte zwei bis acht Farbstopps mit gültigen, streng aufsteigenden Grenzwerten angeben.", heatmapStopHint: "Werte außerhalb der Grenzwerte erhalten die jeweilige Randfarbe. Bei festen Farbstufen gilt jede Farbe ab ihrem Grenzwert.", heatmapLegend: "Farbskala anzeigen" });
   Object.assign(translations.en, { fixedDecimals: "Show fixed decimal places", heatmapColors: "Heatmap color scale", heatmapTheme: "Theme color", heatmapRyg: "Red–yellow–green", heatmapCustom: "Custom color scale", heatmapInterpolation: "Color mapping", heatmapContinuous: "Continuous", heatmapSteps: "Discrete steps", heatmapThreshold: "Threshold", heatmapStopColor: "Color", heatmapAddStop: "Add color stop", heatmapRemoveStop: "Remove color stop", heatmapInvalidStops: "Enter two to eight color stops with valid, strictly increasing thresholds.", heatmapStopHint: "Values outside the thresholds use the nearest endpoint color. In discrete mode, each color starts at its threshold.", heatmapLegend: "Show color scale" });
+  Object.assign(translations.de, { heatmapPanelGroup: "Gruppenspalte für Teilgrafiken", heatmapWideMapping: "Gruppen aus Wertespalten zuordnen", heatmapPanel: "Teilgrafik", heatmapSubcolumn: "Spaltenlabel", heatmapPanelTitles: "Titel der Teilgrafiken", heatmapOrderX: "Reihenfolge der Spalten (eine je Zeile)", heatmapOrderY: "Reihenfolge der Zeilen (eine je Zeile)", heatmapOrderHint: "Nicht aufgeführte Kategorien folgen in ihrer ursprünglichen Reihenfolge.", heatmapPanelRequired: "Bitte eine Gruppenspalte für die Teilgrafiken wählen.", heatmapScaleHint: "Individuelle Farbskalen beziehen die Farben auf den Wertebereich der jeweiligen Teilgrafik." });
+  Object.assign(translations.en, { heatmapPanelGroup: "Group column for panels", heatmapWideMapping: "Assign groups from value columns", heatmapPanel: "Panel", heatmapSubcolumn: "Column label", heatmapPanelTitles: "Panel titles", heatmapOrderX: "Column order (one per line)", heatmapOrderY: "Row order (one per line)", heatmapOrderHint: "Unlisted categories follow in their original order.", heatmapPanelRequired: "Select a grouping column for the panels.", heatmapScaleHint: "Individual color scales map colors to each panel's value range." });
+  Object.assign(translations.de, { heatmapSwapAxes: "Zeilen und Spalten vertauschen" });
+  Object.assign(translations.en, { heatmapSwapAxes: "Swap rows and columns" });
   Object.assign(translations.de, { refreshApp: "App aktualisieren", refreshAppHint: "App-Dateien neu laden; gespeicherte Projekte bleiben erhalten." });
   Object.assign(translations.en, { refreshApp: "Refresh app", refreshAppHint: "Reload app files; saved projects are preserved." });
   Object.assign(translations.de, { editData: "Daten bearbeiten", editColumn: "Spaltenname", editCell: "Zeile {row}, {column}", addDataRow: "Zeile hinzufügen", addDataColumn: "Spalte hinzufügen", transposeData: "Zeilen und Spalten vertauschen", transposeInvalid: "Zum Transponieren müssen alle Werte der ersten Spalte eindeutig und nicht leer sein und dürfen nicht dem ersten Spaltennamen entsprechen.", invalidColumnName: "Der Spaltenname darf nicht leer oder bereits vorhanden sein.", lockedDataEdit: "Bitte die Daten zuerst entschlüsseln." });
@@ -527,6 +531,12 @@
       heatmapShowLegend: true,
       heatmapStops: [{ value: "0", color: "#d73027" }, { value: "0.5", color: "#fee08b" }, { value: "1", color: "#1a9850" }],
       heatmapSavedStops: {},
+      heatmapPanelGroup: "",
+      heatmapWideMapping: [],
+      heatmapPanelLabels: [],
+      heatmapOrderX: "",
+      heatmapOrderY: "",
+      heatmapSwapAxes: false,
       matrixRow: "",
       matrixColumn: "",
       matrixColor: "",
@@ -729,8 +739,9 @@
 
   function isNumericColumn(column) {
     const rows = state.data.rows.slice(0, 30);
-    return rows.length > 0 && rows.some((row) => String(row[column] ?? "").trim() !== "") &&
-      rows.every((row) => String(row[column] ?? "").trim() === "" || Number.isFinite(parseNumber(row[column])));
+    const missing = (value) => String(value ?? "").trim() === "" || (state.chart.type === "heatmap" && /^#+$/.test(String(value).trim()));
+    return rows.length > 0 && rows.some((row) => !missing(row[column]) && Number.isFinite(parseNumber(row[column]))) &&
+      rows.every((row) => missing(row[column]) || Number.isFinite(parseNumber(row[column])));
   }
 
   function columns() {
@@ -1276,6 +1287,7 @@
       const pieGroup = type === "pie" && state.chart.smallMultiples ? `<label>${esc(t("pieGroup"))}<select data-bind="chart.group"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.group, false)}</select></label>` : "";
       return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><div class="field-row">${category}${value}</div>${pieGroup}<div class="field-row">${type === "seats" ? seatAggregation : aggregation}${sorting}</div></div>`;
     }
+    if (type === "heatmap" && state.chart.smallMultiples) return renderHeatmapMultiplesControls();
     const supportsWide = ["bar", "barHorizontal", "line", "area", "dot", "heatmap"].includes(type);
     const seriesChoice = supportsWide ? `<label>${esc(t("seriesLayout"))}<select data-bind="chart.seriesLayout">${option("long", t("longSeries"), state.chart.seriesLayout)}${option("wide", t("wideSeries"), state.chart.seriesLayout)}</select></label>` : "";
     const seriesFields = supportsWide && state.chart.seriesLayout === "wide"
@@ -1291,6 +1303,17 @@
 
   function renderConfidenceControls(styleChoice) {
     return `<h3 class="panel-title">${esc(t("confidenceBand"))}</h3><div class="field-row"><label>${esc(t("confidenceLower"))}<select data-bind="chart.confidenceLower"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceLower, true)}</select></label><label>${esc(t("confidenceUpper"))}<select data-bind="chart.confidenceUpper"><option value="">${esc(t("none"))}</option>${columnOptions(state.chart.confidenceUpper, true)}</select></label></div>${styleChoice ? `<label>${esc(t("confidenceStyle"))}<select data-bind="chart.confidenceStyle">${option("band", t("confidenceFill"), state.chart.confidenceStyle || "band")}${option("bars", t("confidenceBars"), state.chart.confidenceStyle)}${option("both", t("confidenceBoth"), state.chart.confidenceStyle)}</select></label>` : ""}`;
+  }
+
+  function renderHeatmapMultiplesControls() {
+    const wide = state.chart.seriesLayout === "wide";
+    const selected = (state.chart.seriesColumns || []).filter((column) => columns().includes(column) && isNumericColumn(column));
+    const mappings = state.chart.heatmapWideMapping || [];
+    const mapping = (column) => mappings.find((entry) => entry.column === column) || { column, panel: column, label: column };
+    const groupField = `<label>${esc(t("heatmapPanelGroup"))}<select data-bind="chart.heatmapPanelGroup"><option value="">${esc(wide ? t("heatmapWideMapping") : t("none"))}</option>${columnOptions(state.chart.heatmapPanelGroup, false)}</select></label>`;
+    const fields = wide ? `<div class="table-columns"><span class="hint">${esc(t("seriesColumns"))}</span>${columns().filter(isNumericColumn).map((column) => `<label class="check-option"><input type="checkbox" data-series-column="${esc(column)}"${selected.includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</div>${selected.map((column) => { const entry = mapping(column); return `<div class="field-row">${!state.chart.heatmapPanelGroup ? `<label>${esc(column)}: ${esc(t("heatmapPanel"))}<input data-heatmap-mapping="${esc(column)}" data-heatmap-field="panel" value="${esc(entry.panel)}"></label>` : ""}<label>${esc(column)}: ${esc(t("heatmapSubcolumn"))}<input data-heatmap-mapping="${esc(column)}" data-heatmap-field="label" value="${esc(entry.label)}"></label></div>`; }).join("")}` : `<div class="field-row"><label>${esc(t("yValue"))}<select data-bind="chart.y">${columnOptions(state.chart.y, true)}</select></label><label>${esc(t("group"))}<select data-bind="chart.group">${columnOptions(state.chart.group, false)}</select></label></div>`;
+    const labels = heatmapMultiplesData().panels.map((panel) => { const entry = (state.chart.heatmapPanelLabels || []).find((item) => item.key === panel.key); return `<label>${esc(panel.key)}<input data-heatmap-panel-label="${esc(panel.key)}" value="${esc(entry?.label || "")}" placeholder="${esc(panel.key)}"></label>`; }).join("");
+    return `<div class="panel"><h2 class="panel-title">${esc(t("columns"))}</h2><label>${esc(t("category"))}<select data-bind="chart.x">${columnOptions(state.chart.x, false)}</select></label><label>${esc(t("seriesLayout"))}<select data-bind="chart.seriesLayout">${option("long", t("longSeries"), state.chart.seriesLayout)}${option("wide", t("wideSeries"), state.chart.seriesLayout)}</select></label>${groupField}${fields}<label>${esc(t("aggregation"))}<select data-bind="chart.aggregate">${option("sum", t("sum"), state.chart.aggregate)}${option("avg", t("average"), state.chart.aggregate)}${option("count", t("count"), state.chart.aggregate)}</select></label><h3 class="panel-title">${esc(t("heatmapPanelTitles"))}</h3>${labels}<label>${esc(t("heatmapOrderX"))}<textarea rows="3" data-bind="chart.heatmapOrderX">${esc(state.chart.heatmapOrderX || "")}</textarea></label><label>${esc(t("heatmapOrderY"))}<textarea rows="3" data-bind="chart.heatmapOrderY">${esc(state.chart.heatmapOrderY || "")}</textarea></label><p class="hint">${esc(t("heatmapOrderHint"))}</p></div>`;
   }
 
   function dualSeriesTypes() {
@@ -1395,10 +1418,12 @@
     if (["line", "area", "dual", "scatter", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("lineWidth"))}<input type="number" min="0.5" max="12" step="0.5" data-bind="chart.lineWidth" value="${esc(state.chart.lineWidth)}"></label>`);
     if (["line", "area", "dual", "scatter", "dot", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("markerSize"))}<input type="number" min="1" max="16" step="0.5" data-bind="chart.markerSize" value="${esc(state.chart.markerSize)}"></label>`);
     if (!["table", "cards", "map", "pie", "seats"].includes(type)) controls.push(`<label>${esc(t("axisFontSize"))}<input type="number" min="8" max="24" data-bind="chart.axisFontSize" value="${esc(state.chart.axisFontSize)}"></label><label>${esc(t("valueFontSize"))}<input type="number" min="8" max="24" data-bind="chart.valueFontSize" value="${esc(state.chart.valueFontSize)}"></label>`);
+    if (type === "heatmap" && state.chart.smallMultiples) controls.push(toggle("chart.heatmapSwapAxes", t("heatmapSwapAxes")));
+    if (type === "heatmap" && state.chart.smallMultiples && state.chart.heatmapPalette === "theme") controls.push(toggle("chart.heatmapShowLegend", t("heatmapLegend")));
     if (type === "area" && !state.chart.smallMultiples) controls.push(`<label>${esc(t("areaStackMode"))}<select data-bind="chart.areaStackMode">${option("overlay", t("areaOverlay"), state.chart.areaStackMode)}${option("stacked", t("areaStacked"), state.chart.areaStackMode)}${option("percent", t("areaPercent"), state.chart.areaStackMode)}</select></label>${state.chart.areaStackMode !== "overlay" ? `<p class="hint">${esc(t("areaStackHint"))}</p>` : ""}`);
-    if (["bar", "barHorizontal", "line", "area", "pie"].includes(type)) {
+    if (["bar", "barHorizontal", "line", "area", "pie", "heatmap"].includes(type)) {
       controls.push(toggle("chart.smallMultiples", t("multiples")));
-      if (state.chart.smallMultiples) controls.push(`<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="4" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label>${type !== "pie" ? `<label>${esc(t("multipleScale"))}<select data-bind="chart.multipleScale">${option("shared", t("sharedScale"), state.chart.multipleScale)}${option("independent", t("separateScale"), state.chart.multipleScale)}</select></label>` : ""}`);
+      if (state.chart.smallMultiples) controls.push(`<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="${type === "heatmap" ? 6 : 4}" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label>${type !== "pie" ? `<label>${esc(t("multipleScale"))}<select data-bind="chart.multipleScale">${option("shared", t("sharedScale"), state.chart.multipleScale)}${option("independent", t("separateScale"), state.chart.multipleScale)}</select></label>${type === "heatmap" ? `<p class="hint">${esc(t("heatmapScaleHint"))}</p>` : ""}` : ""}`);
     }
     if (type === "bar" && !state.chart.smallMultiples) controls.push(toggle("chart.horizontal", t("horizontalBars")));
     if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples) controls.push(toggle("chart.stacked", t("stackSeries")), toggle("chart.stackedPercent", t("stackPercent")));
@@ -1718,7 +1743,7 @@
     });
 
     document.querySelectorAll("[data-bind]").forEach((input) => {
-      const event = input.type === "checkbox" || input.tagName === "SELECT" || input.type === "color" ? "change" : "input";
+      const event = input.type === "checkbox" || input.tagName === "SELECT" || input.type === "color" || /^chart\.heatmapOrder[XY]$/.test(input.dataset.bind) ? "change" : "input";
       input.addEventListener(event, () => {
         let value = input.type === "checkbox" ? input.checked : input.value;
         const previousHeatmapPalette = state.chart.heatmapPalette;
@@ -1761,6 +1786,9 @@
           input.dataset.bind === "chart.lollipop" ||
           input.dataset.bind === "chart.areaStackMode" ||
           input.dataset.bind === "chart.smallMultiples" ||
+          input.dataset.bind === "chart.heatmapPanelGroup" ||
+          input.dataset.bind === "chart.heatmapSwapAxes" ||
+          /^chart\.heatmapOrder[XY]$/.test(input.dataset.bind) ||
           input.dataset.bind === "chart.axisScale" ||
           input.dataset.bind === "chart.xScaleMode" ||
           /^chart\.category[XY]TicksMode$/.test(input.dataset.bind) ||
@@ -1779,6 +1807,23 @@
         updateAndSave(true);
       });
     });
+
+    document.querySelectorAll("[data-heatmap-mapping]").forEach((input) => input.addEventListener("change", () => {
+      if (!Array.isArray(state.chart.heatmapWideMapping)) state.chart.heatmapWideMapping = [];
+      const column = input.dataset.heatmapMapping, field = input.dataset.heatmapField;
+      let entry = state.chart.heatmapWideMapping.find((item) => item.column === column);
+      if (!entry) { entry = { column, panel: column, label: column }; state.chart.heatmapWideMapping.push(entry); }
+      if (["panel", "label"].includes(field)) entry[field] = input.value.trim() || column;
+      updateAndSave(true);
+    }));
+    document.querySelectorAll("[data-heatmap-panel-label]").forEach((input) => input.addEventListener("input", () => {
+      if (!Array.isArray(state.chart.heatmapPanelLabels)) state.chart.heatmapPanelLabels = [];
+      const key = input.dataset.heatmapPanelLabel;
+      let entry = state.chart.heatmapPanelLabels.find((item) => item.key === key);
+      if (!entry) { entry = { key, label: "" }; state.chart.heatmapPanelLabels.push(entry); }
+      entry.label = input.value;
+      updateAndSave(false);
+    }));
 
     document.querySelectorAll("[data-category-axis]").forEach((input) => input.addEventListener("change", () => {
       const axis = input.dataset.categoryAxis, value = categoryAxisValues(axis)[Number(input.dataset.categoryIndex)];
@@ -2459,13 +2504,14 @@
       Object.defineProperty(row, name, { value, writable: true, enumerable: true, configurable: true });
     });
     state.data.columns[index] = name;
-    ["x", "y", "y2", "group", "lat", "lon", "label", "mapRegion", "scatterGroup", "scatterSize", "confidenceLower", "confidenceUpper", "backgroundColumn", "tableSort", "tableHighlightColumn", "matrixRow", "matrixColumn", "matrixColor", "matrixText"].forEach((key) => {
+    ["x", "y", "y2", "group", "lat", "lon", "label", "mapRegion", "scatterGroup", "scatterSize", "confidenceLower", "confidenceUpper", "backgroundColumn", "tableSort", "tableHighlightColumn", "matrixRow", "matrixColumn", "matrixColor", "matrixText", "heatmapPanelGroup"].forEach((key) => {
       if (state.chart[key] === old) state.chart[key] = name;
     });
     ["seriesColumns", "splitColumns", "tableColumns", "tableSharedColumns"].forEach((key) => {
       if (Array.isArray(state.chart[key])) state.chart[key] = state.chart[key].map((column) => column === old ? name : column);
     });
     (state.chart.dualExtraSeries || []).forEach((series) => { if (series.column === old) series.column = name; });
+    (state.chart.heatmapWideMapping || []).forEach((entry) => { if (entry.column === old) entry.column = name; });
     (state.chart.tableGroupPaths || []).forEach((entry) => { if (entry.column === old) entry.column = name; });
     (state.chart.tableColumnStyles || []).forEach((style) => {
       if (style.column === old) style.column = name;
@@ -2600,6 +2646,8 @@
   }
 
   function chartDataProblem() {
+    if (state.chart.type === "heatmap" && state.chart.smallMultiples && state.chart.seriesLayout === "long" && !columns().includes(state.chart.heatmapPanelGroup)) return t("heatmapPanelRequired");
+    if (state.chart.type === "heatmap" && state.chart.smallMultiples && state.chart.heatmapPanelGroup && !columns().includes(state.chart.heatmapPanelGroup)) return t("heatmapPanelRequired");
     if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date" && state.data.rows.some((row) => dateValue(row[state.chart.x]) === null)) return t("invalidDateAxis");
     if (["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date") {
       const range = dateAxisRange(state.data.rows.map((row) => row[state.chart.x]));
@@ -2746,6 +2794,36 @@
     return Array.from(new Set(items.map((item) => String(item))));
   }
 
+  function heatmapMultiplesData() {
+    const wide = state.chart.seriesLayout === "wide", panelColumn = state.chart.heatmapPanelGroup;
+    const selected = (state.chart.seriesColumns || []).filter((column) => columns().includes(column) && isNumericColumn(column));
+    const mappings = state.chart.heatmapWideMapping || [], cells = new Map(), panelKeys = [], xs = [], ys = [];
+    const remember = (array, value) => { if (!array.includes(value)) array.push(value); };
+    const add = (panel, x, y, raw) => {
+      if (state.chart.heatmapSwapAxes) [x, y] = [y, x];
+      panel = String(panel ?? "").trim(); x = String(x ?? "").trim(); y = String(y ?? "").trim();
+      if (!panel || !x || !y) return;
+      remember(panelKeys, panel); remember(xs, x); remember(ys, y);
+      const text = String(raw ?? "").trim();
+      if (!text || /^#+$/.test(text)) return;
+      const number = parseNumber(raw);
+      if (!Number.isFinite(number)) return;
+      const key = JSON.stringify([panel, x, y]), bucket = cells.get(key) || { sum: 0, count: 0 };
+      bucket.sum += number; bucket.count++; cells.set(key, bucket);
+    };
+    state.data.rows.forEach((row) => {
+      if (wide) selected.forEach((column) => {
+        const mapping = mappings.find((entry) => entry.column === column) || {};
+        add(panelColumn ? row[panelColumn] : mapping.panel || column, row[state.chart.x], mapping.label || column, row[column]);
+      });
+      else if (panelColumn) add(row[panelColumn], row[state.chart.x], row[state.chart.group], row[state.chart.y]);
+    });
+    const order = (values, raw) => { const requested = unique(String(raw || "").split(/\r?\n/).map((value) => value.trim()).filter(Boolean)); return [...requested.filter((value) => values.includes(value)), ...values.filter((value) => !requested.includes(value))]; };
+    const xValues = order(xs, state.chart.heatmapOrderX), yValues = order(ys, state.chart.heatmapOrderY);
+    const panels = panelKeys.map((key) => ({ key, matrix: yValues.map((y) => xValues.map((x) => { const cell = cells.get(JSON.stringify([key, x, y])); return !cell ? null : state.chart.aggregate === "count" ? cell.count : state.chart.aggregate === "avg" ? cell.sum / cell.count : cell.sum; })) }));
+    return { xValues, yValues, panels };
+  }
+
   function matrixAxisValues() {
     const rows = unique(state.data.rows.map((row) => String(row[state.chart.matrixRow] ?? "").trim()));
     const cols = unique(state.data.rows.map((row) => String(row[state.chart.matrixColumn] ?? "").trim()));
@@ -2759,6 +2837,7 @@
     if (!state.data.rows.length) return [];
     if (type === "matrixHeatmap") return matrixAxisValues()[axis];
     if (type === "heatmap") {
+      if (state.chart.smallMultiples) { const data = heatmapMultiplesData(); return axis === "X" ? data.xValues : data.yValues; }
       const data = state.chart.seriesLayout === "wide" ? groupedData() : logSeriesData();
       return axis === "X" ? data.xValues : data.groups;
     }
@@ -4283,6 +4362,7 @@
   }
 
   function renderHeatmap() {
+    if (state.chart.smallMultiples) return renderHeatmapMultiples();
     const { xValues, groups, matrix } = categoryFilterData(state.chart.seriesLayout === "wide" ? groupedData() : logSeriesData(), true);
     const xAxisValues = heatmapAxisValues(xValues), yAxisValues = heatmapAxisValues(groups);
     const width = Number(state.style.width) || 860, height = Number(state.style.height) || 440;
@@ -4307,6 +4387,63 @@
     const xLabels = xAxisValues.map((value, i) => !categoryTickVisible("X", xValues[i]) || (state.chart.categoryXTicksMode !== "custom" && i % xStride) ? "" : `<text x="${pad + i * cellW + cellW / 2}" y="${top + plotHeight + 18}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, Math.max(4, Math.floor(cellW * xStride / 7))))}</text>`).join("");
     const yLabels = yAxisValues.map((value, i) => !categoryTickVisible("Y", groups[i]) || (state.chart.categoryYTicksMode !== "custom" && i % yStride) ? "" : `<text x="${pad - 8}" y="${top + i * cellH + cellH / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.68">${esc(shorten(value, 10))}</text>`).join("");
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${cells.join("")}${labels.join("")}${xLabels}${yLabels}${xAxisTitle ? `<text x="${pad + (width - pad - 20) / 2}" y="${top + plotHeight + 38 + axisGap("x")}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}${yAxisTitle ? `<text x="${18 - Math.min(0, axisGap("y"))}" y="${top + plotHeight / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${18 - Math.min(0, axisGap("y"))} ${top + plotHeight / 2})">${esc(yAxisTitle)}</text>` : ""}${showLegend ? heatmapLegend(width, height, fg) : ""}</svg>`;
+  }
+
+  function renderHeatmapMultiples() {
+    const data = heatmapMultiplesData();
+    if (!data.panels.length || !data.xValues.length || !data.yValues.length) return `<div class="empty-state">${esc(t("previewAfterUpload"))}</div>`;
+    const xValues = categorySlice("X", data.xValues), yValues = categorySlice("Y", data.yValues);
+    const xIndices = xValues.map((value) => data.xValues.indexOf(value)), yIndices = yValues.map((value) => data.yValues.indexOf(value));
+    const panels = data.panels.map((panel) => ({ ...panel, matrix: yIndices.map((y) => xIndices.map((x) => panel.matrix[y][x])) }));
+    const shared = panels.flatMap((panel) => panel.matrix.flat().filter(Number.isFinite));
+    const columnsCount = Math.max(1, Math.min(6, Number(state.chart.multipleColumns) || 2, panels.length));
+    const rowsCount = Math.ceil(panels.length / columnsCount);
+    const labelSize = labelFontSize("axisFontSize"), valueSize = labelFontSize("valueFontSize");
+    const swapped = state.chart.heatmapSwapAxes;
+    const xTitle = swapped && state.chart.xAxisLabelMode === "column" ? (state.chart.seriesLayout === "long" ? state.chart.group || "" : "") : axisTitle("x");
+    const yTitle = state.chart.yAxisLabelMode === "column" ? (swapped ? state.chart.x || "" : state.chart.seriesLayout === "long" ? state.chart.group || "" : "") : axisTitle("y");
+    const left = Math.max(70, Math.max(...yValues.map((v) => String(v).length), 1) * labelSize * 0.65 + 12) + (yTitle ? 24 + Math.max(0, axisGap("y")) : 0);
+    const cellW = Math.max(46, Math.min(100, (Math.max(860, Number(state.style.width) || 860) / columnsCount - left - 24) / Math.max(1, xValues.length)));
+    const cellH = Math.max(22, valueSize + 8), panelWidth = left + xValues.length * cellW + 16;
+    const showLegend = state.chart.heatmapShowLegend;
+    const xLabelWidth = Math.max(...xValues.map((value) => String(value).length), 1) * labelSize * 0.65;
+    const rotateX = xLabelWidth > cellW - 8;
+    const bottom = (rotateX ? xLabelWidth + 12 : labelSize + 12) + (xTitle ? 24 + Math.max(0, axisGap("x")) : 0);
+    const panelHeight = 32 + yValues.length * cellH + bottom + (showLegend ? 34 : 0);
+    const width = Math.max(Number(state.style.width) || 860, panelWidth * columnsCount), height = Math.max(Number(state.style.height) || 440, panelHeight * rowsCount);
+    const fg = state.style.dark ? "#f7f7f1" : state.style.textColor, base = chartColors()[0];
+    const custom = state.chart.heatmapPalette !== "theme", independent = state.chart.multipleScale === "independent";
+    const domain = (values) => values.length ? [Math.min(...values), Math.max(...values)] : [0, 1];
+    const colorFor = (value, range) => {
+      const ratio = range[1] === range[0] ? 0.5 : Math.max(0, Math.min(1, (value - range[0]) / (range[1] - range[0])));
+      if (!custom) return interpolateHeatmapColor("#eef2f4", base, ratio);
+      if (!independent) return heatmapColor(value);
+      const stops = state.chart.heatmapStops;
+      return heatmapColor(Number(stops[0].value) + ratio * (Number(stops[stops.length - 1].value) - Number(stops[0].value)));
+    };
+    const content = panels.map((panel, index) => {
+      const ox = index % columnsCount * panelWidth, oy = Math.floor(index / columnsCount) * panelHeight, top = oy + 28;
+      const values = panel.matrix.flat().filter(Number.isFinite), range = domain(independent ? values : shared);
+      const title = (state.chart.heatmapPanelLabels || []).find((entry) => entry.key === panel.key)?.label || panel.key;
+      const marks = panel.matrix.map((row, yi) => row.map((value, xi) => {
+        const x = ox + left + xi * cellW, y = top + yi * cellH, w = cellW - 1, h = cellH - 1;
+        if (value === null) return `<rect class="heatmap-missing" x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${fg}" stroke-opacity="0.16"/>`;
+        const color = colorFor(value, range), text = format(value);
+        const label = state.chart.showLabels && text.length * valueSize * 0.56 + 6 <= w && h >= valueSize + 6 ? `<text x="${x + w / 2}" y="${y + h / 2 + valueSize * 0.35}" text-anchor="middle" font-size="${valueSize}" fill="${heatmapTextColor(color)}">${esc(text)}</text>` : "";
+        return `<rect class="heatmap-cell" x="${x}" y="${y}" width="${w}" height="${h}" fill="${color}"><title>${esc(title)} / ${esc(yValues[yi])} / ${esc(xValues[xi])}: ${esc(text)}</title></rect>${label}`;
+      }).join("")).join("");
+      const yLabels = yValues.map((value, i) => categoryTickVisible("Y", value) ? `<text x="${ox + left - 7}" y="${top + (i + 0.5) * cellH + labelSize * 0.35}" text-anchor="end" font-size="${labelSize}" fill="${fg}">${esc(value)}</text>` : "").join("");
+      const xLabels = xValues.map((value, i) => { if (!categoryTickVisible("X", value)) return ""; const x = ox + left + (i + 0.5) * cellW, y = top + yValues.length * cellH + (rotateX ? 5 : labelSize + 3); return `<text x="${x}" y="${y}" text-anchor="${rotateX ? "end" : "middle"}" font-size="${labelSize}" fill="${fg}"${rotateX ? ` transform="rotate(-90 ${x} ${y})"` : ""}>${esc(value)}</text>`; }).join("");
+      let scale = "";
+      if (showLegend && values.length) {
+        const legendRange = custom && !independent ? [Number(state.chart.heatmapStops[0].value), Number(state.chart.heatmapStops[state.chart.heatmapStops.length - 1].value)] : range;
+        const legendWidth = Math.min(180, xValues.length * cellW), legendY = top + yValues.length * cellH + bottom + 2;
+        scale = Array.from({ length: 24 }, (_, i) => { const val = legendRange[0] + (legendRange[1] - legendRange[0]) * (i + 0.5) / 24; return `<rect x="${ox + left + i * legendWidth / 24}" y="${legendY}" width="${legendWidth / 24 + 0.2}" height="8" fill="${colorFor(val, range)}"/>`; }).join("") + `<text x="${ox + left}" y="${legendY + 22}" text-anchor="start" font-size="${labelSize}" fill="${fg}">${esc(format(legendRange[0]))}</text><text x="${ox + left + legendWidth}" y="${legendY + 22}" text-anchor="end" font-size="${labelSize}" fill="${fg}">${esc(format(legendRange[1]))}</text>`;
+      }
+      const axisTitles = `${xTitle ? `<text x="${ox + left + xValues.length * cellW / 2}" y="${top + yValues.length * cellH + bottom - 6}" text-anchor="middle" font-size="${labelSize}" font-weight="650" fill="${fg}">${esc(xTitle)}</text>` : ""}${yTitle ? `<text x="${ox + 12}" y="${top + yValues.length * cellH / 2}" transform="rotate(-90 ${ox + 12} ${top + yValues.length * cellH / 2})" text-anchor="middle" font-size="${labelSize}" font-weight="650" fill="${fg}">${esc(yTitle)}</text>` : ""}`;
+      return `<g class="heatmap-panel"><text x="${ox + left}" y="${oy + 18}" font-size="${Math.max(12, labelSize + 1)}" font-weight="650" fill="${fg}">${esc(title)}</text>${marks}${xLabels}${yLabels}${axisTitles}${scale}</g>`;
+    }).join("");
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${content}</svg>`;
   }
 
   function renderMap() {
@@ -4754,10 +4891,11 @@
     const viewBox = chart && chart.getAttribute && chart.getAttribute("viewBox");
     const viewBoxParts = viewBox && viewBox.trim().split(/\s+/).map(Number);
     const viewBoxWidth = viewBoxParts && viewBoxParts.length === 4 && viewBoxParts[2] > 0 ? viewBoxParts[2] : 0;
-    const originalWidth = state.chart.type === "matrixHeatmap" ? Math.max(Number(state.style.width) || 860, viewBoxWidth) : Number(state.style.width) || 860;
+    const expandedHeatmap = state.chart.type === "matrixHeatmap" || (state.chart.type === "heatmap" && state.chart.smallMultiples);
+    const originalWidth = expandedHeatmap ? Math.max(Number(state.style.width) || 860, viewBoxWidth) : Number(state.style.width) || 860;
     const chartWidth = Math.max(1, originalWidth - 64);
     const naturalHeight = viewBoxParts && viewBoxParts.length === 4 && viewBoxParts[3] > 0 ? viewBoxParts[3] : state.chart.type === "splitBars" ? splitChartHeight(splitData().xValues.length) : Number(state.style.height) || 440;
-    const chartHeight = naturalHeight * chartWidth / (state.chart.type === "matrixHeatmap" && viewBoxWidth ? viewBoxWidth : originalWidth);
+    const chartHeight = naturalHeight * chartWidth / (expandedHeatmap && viewBoxWidth ? viewBoxWidth : originalWidth);
     const width = chartWidth + margin * 2;
     const titleSize = Number(state.style.titleSize) || 28;
     const descriptionSize = Number(state.style.descriptionSize) || 16;
