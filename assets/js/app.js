@@ -107,6 +107,8 @@
   Object.assign(translations.en, { confidenceBand: "Confidence interval", confidenceLower: "Lower bound", confidenceUpper: "Upper bound", invalidConfidence: "Choose two different interval columns. Each date and group may have at most one complete row, and lower bound ≤ value ≤ upper bound must hold." });
   Object.assign(translations.de, { confidenceStyle: "Darstellung", confidenceFill: "Fläche", confidenceBars: "Fehlerbalken", confidenceBoth: "Fläche und Fehlerbalken" });
   Object.assign(translations.en, { confidenceStyle: "Display", confidenceFill: "Band", confidenceBars: "Error bars", confidenceBoth: "Band and error bars" });
+  Object.assign(translations.de, { tableGroups: "Spaltengruppen", tableGroupsHint: "Eine Gruppenebene pro Zeile, von oben nach unten. Benachbarte Spalten mit gleichem Pfad werden zusammengefasst.", tableSharedScale: "Gemeinsame Farbskala", tableSharedColumns: "Spalten der gemeinsamen Farbskala", tableScaleMin: "Minimum (leer: automatisch)", tableScaleMax: "Maximum (leer: automatisch)", tableScaleLow: "Farbe Minimum", tableScaleHigh: "Farbe Maximum" });
+  Object.assign(translations.en, { tableGroups: "Column groups", tableGroupsHint: "One group level per line, from top to bottom. Adjacent columns with the same path are grouped together.", tableSharedScale: "Shared color scale", tableSharedColumns: "Columns using the shared color scale", tableScaleMin: "Minimum (blank: automatic)", tableScaleMax: "Maximum (blank: automatic)", tableScaleLow: "Minimum color", tableScaleHigh: "Maximum color" });
   Object.assign(translations.de, { scatterTrend: "Lineare Trendlinie", trendNone: "Keine", trendOverall: "Alle Daten", trendGroups: "Je Gruppe", trendLogError: "Lineare Trendlinien sind nur mit linearen Achsen verfügbar.", trendLabel: "Lineare Regression", trendSlope: "Steigung", trendInsufficient: "Für eine Trendlinie werden mindestens zwei Punkte mit verschiedenen X-Werten benötigt." });
   Object.assign(translations.en, { scatterTrend: "Linear trend line", trendNone: "None", trendOverall: "All data", trendGroups: "Per group", trendLogError: "Linear trend lines require linear axes.", trendLabel: "Linear regression", trendSlope: "Slope", trendInsufficient: "A trend line requires at least two points with different X values." });
   Object.assign(translations.de, { backgroundComparison: "Vergleich im Hintergrund", backgroundComparisonHint: "Für eine einzelne Datenreihe ohne Stapelung; fehlende Vergleichswerte bleiben leer.", backgroundComparisonError: "Für den Hintergrund eine andere numerische Spalte und Summe oder Durchschnitt wählen." });
@@ -600,6 +602,12 @@
       tableCellStyle: "none",
       tableAlignment: "auto",
       tableColumnStyles: [],
+      tableGroupPaths: [],
+      tableSharedColumns: [],
+      tableScaleMin: "",
+      tableScaleMax: "",
+      tableScaleLow: "#ffffff",
+      tableScaleHigh: "#3276d2",
       tableMobileCards: false,
       tableHighlightColumn: "",
       tableHighlightValue: "",
@@ -1206,6 +1214,8 @@
         <div class="field-row"><label>${esc(t("rowsPerPage"))}<select data-bind="chart.tablePageSize">${[5, 10, 25, 50].map((size) => option(String(size), String(size), String(state.chart.tablePageSize))).join("")}</select></label><label>${esc(t("tableCellStyle"))}<select data-bind="chart.tableCellStyle">${option("none", t("noCellStyle"), state.chart.tableCellStyle)}${option("heatmap", t("heatmapCells"), state.chart.tableCellStyle)}${option("bar", t("barsInCells"), state.chart.tableCellStyle)}</select></label></div>
         <label>${esc(t("tableAlignment"))}<select data-bind="chart.tableAlignment">${option("auto", t("autoAlignment"), state.chart.tableAlignment)}${option("left", t("alignLeft"), state.chart.tableAlignment)}${option("center", t("alignCenter"), state.chart.tableAlignment)}${option("right", t("alignRight"), state.chart.tableAlignment)}</select></label>
         <div class="table-columns"><span class="hint">${esc(t("visibleColumns"))}</span>${columns().map((column) => `<label class="check-option"><input type="checkbox" data-table-column="${esc(column)}"${!Array.isArray(visibleColumns) || visibleColumns.includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</div>
+        <h3 class="panel-title">${esc(t("tableGroups"))}</h3><p class="hint">${esc(t("tableGroupsHint"))}</p>${columns().filter((column) => !Array.isArray(visibleColumns) || visibleColumns.includes(column)).map((column) => `<label>${esc(column)}<textarea rows="2" data-table-group="${esc(column)}">${esc(tableGroupPath(column))}</textarea></label>`).join("")}
+        <h3 class="panel-title">${esc(t("tableSharedScale"))}</h3><div class="table-columns"><span class="hint">${esc(t("tableSharedColumns"))}</span>${columns().filter(isNumericColumn).map((column) => `<label class="check-option"><input type="checkbox" data-table-shared="${esc(column)}"${(state.chart.tableSharedColumns || []).includes(column) ? " checked" : ""}><span>${esc(column)}</span></label>`).join("")}</div><div class="field-row"><label>${esc(t("tableScaleMin"))}<input type="number" step="any" data-bind="chart.tableScaleMin" value="${esc(state.chart.tableScaleMin ?? "")}"></label><label>${esc(t("tableScaleMax"))}<input type="number" step="any" data-bind="chart.tableScaleMax" value="${esc(state.chart.tableScaleMax ?? "")}"></label></div><div class="field-row"><label>${esc(t("tableScaleLow"))}<input type="color" data-bind="chart.tableScaleLow" value="${esc(state.chart.tableScaleLow || "#ffffff")}"></label><label>${esc(t("tableScaleHigh"))}<input type="color" data-bind="chart.tableScaleHigh" value="${esc(state.chart.tableScaleHigh || "#3276d2")}"></label></div>
         <h3 class="panel-title">${esc(t("tableColumnDesign"))}</h3>
         ${columns().filter((column) => !Array.isArray(visibleColumns) || visibleColumns.includes(column)).map((column) => {
           const settings = tableColumnSettings(column);
@@ -1528,6 +1538,10 @@
     return { mode: "inherit", colorBy: "", sortable: true, alignment: "inherit", customColors: false, textColor: "#151515", background: "#ffffff", ...(stored || {}) };
   }
 
+  function tableGroupPath(column) {
+    return (Array.isArray(state.chart.tableGroupPaths) ? state.chart.tableGroupPaths.find((entry) => entry.column === column)?.path : "") || "";
+  }
+
   function tableSparkline(value, kind) {
     let values;
     try { values = String(value).trim().startsWith("[") ? JSON.parse(value) : String(value).split(";"); } catch (error) { return ""; }
@@ -1549,13 +1563,22 @@
     const alignment = state.chart.tableAlignment || "auto";
     const cellStyle = state.chart.tableCellStyle || "none";
     const sourceRows = visualization ? state.data.rows : rows;
+    const sharedColumns = visualization ? (state.chart.tableSharedColumns || []).filter((column) => columns().includes(column) && isNumericColumn(column)) : [];
+    const sharedValues = sharedColumns.flatMap((column) => sourceRows.map((row) => row[column]).filter((value) => String(value ?? "").trim() !== "").map(parseNumber).filter(Number.isFinite));
+    const rawMin = String(state.chart.tableScaleMin ?? "").trim(), rawMax = String(state.chart.tableScaleMax ?? "").trim();
+    const sharedMin = rawMin === "" ? Math.min(...sharedValues) : parseNumber(rawMin);
+    const sharedMax = rawMax === "" ? Math.max(...sharedValues) : parseNumber(rawMax);
+    if (sharedColumns.length && sharedValues.length && (!Number.isFinite(sharedMin) || !Number.isFinite(sharedMax) || sharedMin > sharedMax || (rawMin !== "" && rawMax !== "" && sharedMin === sharedMax))) return `<div class="empty-state">${esc(t("invalidRange"))}</div>`;
+    const paths = displayColumns.map((column) => String(tableGroupPath(column)).split(/\r?\n/).map((part) => part.trim()).filter(Boolean));
+    const groupDepth = visualization ? Math.max(0, ...paths.map((path) => path.length)) : 0;
     const numericMaximum = Object.fromEntries(displayColumns.filter(isNumericColumn).map((column) => [column, Math.max(1, ...sourceRows.map((row) => Math.abs(num(row[column]))))]));
     const cell = (row, column) => {
       const value = row[column] ?? "";
       const numeric = isNumericColumn(column);
       const settings = visualization ? tableColumnSettings(column) : { mode: "text" };
       const mode = settings.mode === "inherit" ? cellStyle : settings.mode;
-      const dataLabel = ` data-label="${esc(column)}"`;
+      const path = paths[displayColumns.indexOf(column)] || [];
+      const dataLabel = ` data-label="${esc([...path, column].join(" / "))}"`;
       if (String(value).trim() === "") return `<td${dataLabel}></td>`;
       const currentAlignment = settings.alignment && settings.alignment !== "inherit" ? settings.alignment : alignment;
       const classNames = [numeric ? "is-number" : "", ["left", "right", "center"].includes(currentAlignment) ? `align-${currentAlignment}` : "", settings.customColors ? "custom-column-colors" : ""].filter(Boolean).join(" ");
@@ -1563,6 +1586,13 @@
       const background = /^#[0-9a-f]{6}$/i.test(settings.background) ? settings.background : "#ffffff";
       const customStyle = settings.customColors ? `--column-text:${textColor};--column-background:${background};` : "";
       const attributes = `${dataLabel} class="${classNames}" style="${customStyle}"`;
+      if (sharedColumns.includes(column) && Number.isFinite(parseNumber(value))) {
+        const low = /^#[0-9a-f]{6}$/i.test(state.chart.tableScaleLow) ? state.chart.tableScaleLow : "#ffffff";
+        const high = /^#[0-9a-f]{6}$/i.test(state.chart.tableScaleHigh) ? state.chart.tableScaleHigh : "#3276d2";
+        const ratio = sharedMax === sharedMin ? 0.5 : Math.max(0, Math.min(1, (parseNumber(value) - sharedMin) / (sharedMax - sharedMin)));
+        const color = interpolateHeatmapColor(low, high, ratio);
+        return `<td${dataLabel} class="${classNames}" style="background-color:${color};color:${heatmapTextColor(color)}">${esc(format(value))}</td>`;
+      }
       if (mode === "category") {
         const keyColumn = settings.colorBy && columns().includes(settings.colorBy) ? settings.colorBy : column;
         const categories = unique(sourceRows.map((entry) => entry[keyColumn] ?? ""));
@@ -1598,7 +1628,19 @@
       return `<th scope="col">${interactive && state.chart.tableSortable && tableColumnSettings(column).sortable ? `<button class="table-sort" data-table-sort="${esc(column)}">${esc(column)}${arrow}</button>` : esc(column)}</th>`;
     }).join("");
     const highlightColor = /^#[0-9a-f]{6}$/i.test(state.chart.tableHighlightColor) ? state.chart.tableHighlightColor : "#e9f1ff";
-    const table = `<table class="data-table ${state.chart.tableStickyFirst ? "sticky-first" : ""} ${state.chart.tableCompact ? "compact" : ""} ${state.chart.tableHighlightFirst ? "highlight-first" : ""} ${visualization && state.chart.tableMobileCards ? "mobile-cards" : ""}"><thead><tr>${headers}</tr></thead><tbody>${rows.map((row) => { const matches = visualization && state.chart.tableHighlightColumn && state.chart.tableHighlightValue !== "" && String(row[state.chart.tableHighlightColumn] ?? "") === state.chart.tableHighlightValue; return `<tr${matches ? ` class="highlight-match" style="--row-highlight:${highlightColor}"` : ""}>${displayColumns.map((column) => cell(row, column)).join("")}</tr>`; }).join("")}</tbody></table>`;
+    const groupRows = Array.from({ length: groupDepth }, (_, level) => {
+      let cells = "";
+      for (let index = 0; index < displayColumns.length;) {
+        const label = paths[index][level] || "";
+        const key = JSON.stringify(paths[index].slice(0, level + 1));
+        let end = index + 1;
+        while (label && end < displayColumns.length && JSON.stringify(paths[end].slice(0, level + 1)) === key) end++;
+        cells += `<th class="table-group-heading" scope="colgroup" colspan="${end - index}">${esc(label)}</th>`;
+        index = end;
+      }
+      return `<tr class="table-group-row">${cells}</tr>`;
+    }).join("");
+    const table = `<table class="data-table ${state.chart.tableStickyFirst ? "sticky-first" : ""} ${state.chart.tableCompact ? "compact" : ""} ${state.chart.tableHighlightFirst ? "highlight-first" : ""} ${visualization && state.chart.tableMobileCards ? "mobile-cards" : ""}"><thead>${groupRows}<tr class="table-leaf-row">${headers}</tr></thead><tbody>${rows.map((row) => { const matches = visualization && state.chart.tableHighlightColumn && state.chart.tableHighlightValue !== "" && String(row[state.chart.tableHighlightColumn] ?? "") === state.chart.tableHighlightValue; return `<tr${matches ? ` class="highlight-match" style="--row-highlight:${highlightColor}"` : ""}>${displayColumns.map((column) => cell(row, column)).join("")}</tr>`; }).join("")}</tbody></table>`;
     return interactive ? `<div class="data-table-wrap table-visualization">${table}</div>` : table;
   }
 
@@ -1655,7 +1697,7 @@
           const axis = input.dataset.bind.match(/category([XY])/)[1];
           state.chart[`category${axis}Ticks`] = categoryAxisValues(axis);
         }
-        if (input.type === "number" && !/^chart\.(?:axis|scatter[XY]|dualLeft|dualRight)(?:Min|Max)$/.test(input.dataset.bind)) value = Number(value);
+        if (input.type === "number" && !/^chart\.(?:(?:axis|scatter[XY]|dualLeft|dualRight)(?:Min|Max)|tableScale(?:Min|Max))$/.test(input.dataset.bind)) value = Number(value);
         set(input.dataset.bind, value);
         if (input.dataset.bind === "style.dark") {
           state.style.textColor = value ? "#f7f7f1" : "#151515";
@@ -1819,6 +1861,18 @@
         updateAndSave(true);
       });
     });
+
+    document.querySelectorAll("[data-table-group]").forEach((input) => input.addEventListener("input", () => {
+      if (!Array.isArray(state.chart.tableGroupPaths)) state.chart.tableGroupPaths = [];
+      let group = state.chart.tableGroupPaths.find((entry) => entry.column === input.dataset.tableGroup);
+      if (!group) { group = { column: input.dataset.tableGroup, path: "" }; state.chart.tableGroupPaths.push(group); }
+      group.path = input.value;
+      updateAndSave(false);
+    }));
+    document.querySelectorAll("[data-table-shared]").forEach((input) => input.addEventListener("change", () => {
+      state.chart.tableSharedColumns = Array.from(document.querySelectorAll("[data-table-shared]:checked")).map((entry) => entry.dataset.tableShared);
+      updateAndSave(false);
+    }));
 
     document.querySelectorAll("[data-column-style]").forEach((input) => {
       input.addEventListener("change", () => {
@@ -2376,10 +2430,11 @@
     ["x", "y", "y2", "group", "lat", "lon", "label", "mapRegion", "scatterGroup", "scatterSize", "confidenceLower", "confidenceUpper", "backgroundColumn", "tableSort", "tableHighlightColumn", "matrixRow", "matrixColumn", "matrixColor", "matrixText"].forEach((key) => {
       if (state.chart[key] === old) state.chart[key] = name;
     });
-    ["seriesColumns", "splitColumns", "tableColumns"].forEach((key) => {
+    ["seriesColumns", "splitColumns", "tableColumns", "tableSharedColumns"].forEach((key) => {
       if (Array.isArray(state.chart[key])) state.chart[key] = state.chart[key].map((column) => column === old ? name : column);
     });
     (state.chart.dualExtraSeries || []).forEach((series) => { if (series.column === old) series.column = name; });
+    (state.chart.tableGroupPaths || []).forEach((entry) => { if (entry.column === old) entry.column = name; });
     (state.chart.tableColumnStyles || []).forEach((style) => {
       if (style.column === old) style.column = name;
       if (style.colorBy === old) style.colorBy = name;
@@ -4498,6 +4553,7 @@
     const settings = pngExportDimensions();
     const clone = stage.cloneNode(true);
     if (state.chart.type === "table") clone.querySelector(".chart-host").innerHTML = renderTableViz(true);
+    clone.querySelectorAll(".data-table.mobile-cards").forEach((element) => element.classList.remove("mobile-cards"));
     clone.querySelectorAll(".table-search, .table-pagination, .chart-tooltip").forEach((element) => element.remove());
     clone.querySelectorAll(".data-table-wrap, .chart-host").forEach((element) => { element.style.maxHeight = "none"; element.style.overflow = "visible"; });
     clone.querySelectorAll(".data-table.sticky-first").forEach((element) => element.classList.remove("sticky-first"));
