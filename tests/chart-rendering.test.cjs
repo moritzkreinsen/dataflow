@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, stackedBarSegment, verticalBars, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format, bubbleHeatmapData, labelLayer, labelIntersectsLine, configuredTicks, niceTicks, axisTickFormatter }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, suggestedColorCount, resizeCustomPalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, stackedBarSegment, verticalBars, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format, bubbleHeatmapData, labelLayer, labelIntersectsLine, configuredTicks, niceTicks, axisTickFormatter }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}), querySelector: () => null }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -19,6 +19,27 @@ assert.equal(new Set(chartColors()).size, 9);
 assert.equal(shadePalette("invalid")[4], "#1b73e8");
 assert.equal(mergeDefaults({ style: { palette: "Editorial" } }).style.palette, "Editorial");
 state.style.palette = "Dataflow";
+{
+  const savedData = JSON.parse(JSON.stringify(state.data)), savedChart = JSON.parse(JSON.stringify(state.chart)), savedStyle = JSON.parse(JSON.stringify(state.style));
+  state.data.columns = ["Category", "Group", "Value"];
+  state.data.rows = [{ Category: "A", Group: "One", Value: 1 }, { Category: "B", Group: "Two", Value: 2 }, { Category: "C", Group: "Three", Value: 3 }];
+  Object.assign(state.chart, { type: "bar", x: "Category", y: "Value", group: "Group", seriesLayout: "long" });
+  assert.equal(context.chartTest.suggestedColorCount(), 3);
+  state.chart.type = "pie";
+  assert.equal(context.chartTest.suggestedColorCount(), 3);
+  state.chart.type = "scatter"; state.chart.scatterGroup = "Group";
+  assert.equal(context.chartTest.suggestedColorCount(), 3);
+  context.chartTest.resizeCustomPalette(24, false);
+  assert.equal(new Set(state.style.customColors).size, 24);
+  state.style.customColors[0] = "#123456";
+  context.chartTest.resizeCustomPalette(30);
+  assert.equal(state.style.customColors.length, 30);
+  assert.equal(state.style.customColors[0], "#123456");
+  assert.equal(new Set(state.style.customColors).size, 30);
+  context.chartTest.resizeCustomPalette(2);
+  assert.equal(state.style.customColors[0], "#123456");
+  Object.assign(state.data, savedData); Object.assign(state.chart, savedChart); state.style = savedStyle;
+}
 
 state.data.columns = ["Category", "Actual", "Target", "Previous"];
 state.data.rows = [
@@ -74,6 +95,7 @@ for (const type of ["interval", "arrow", "bullet", "bar", "barHorizontal", "line
   assert.ok(blue.y > 309 && blue.y < 330, "blue label lies inside its segment");
   assert.ok(red.y > 279 && red.y < 309, "red label lies inside its segment");
   assert.equal(labels.filter((label) => label.value === "0").length, 2);
+  assert.ok(labels.filter((label) => label.value === "0").every((label) => total.y < label.y), "total appears above zero labels");
   const tight = context.chartTest.verticalBars(["18"], ["Blue", "Red", "Yellow", "Green"], [[7], [10], [0], [0]], { x: 0, y: 30, w: 80, h: 100 }, 0, 100, ["#00f", "#f00", "#ff0", "#0f0"], "#111", false, [[7], [10], [0], [0]], { x: 0, y: 0, w: 80, h: 130 });
   const tightLabels = [...tight.matchAll(/<text class="value-label(?: stack-total-label)?" x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)<\/text>/g)].map((m) => ({ x: +m[1], y: +m[2], value: m[3] }));
   const tightBlue = tightLabels.find((label) => label.value === "7"), tightRed = tightLabels.find((label) => label.value === "10"), tightTotal = tightLabels.find((label) => label.value === "17");
@@ -81,6 +103,7 @@ for (const type of ["interval", "arrow", "bullet", "bar", "barHorizontal", "line
   assert.equal(tightBlue.x, tightRed.x);
   assert.equal(tightRed.x, tightTotal.x);
   assert.ok(tightBlue.y > tightRed.y && tightRed.y > tightTotal.y, "displaced labels remain ordered");
+  assert.ok(tightLabels.filter((label) => label.value === "0").every((label) => tightTotal.y < label.y), "total remains above displaced zero labels");
   Object.assign(state.chart, saved);
 }
 {
