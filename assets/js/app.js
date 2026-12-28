@@ -5598,7 +5598,7 @@
     const settings = pngExportDimensions();
     const clone = stage.cloneNode(true);
     const cloneSvg = clone.querySelector(".chart-host svg");
-    if (cloneSvg) applyChartExportInset(cloneSvg, settings.chartLeftInset);
+    if (cloneSvg) applyChartExportInset(cloneSvg, settings.chartLeftInset, settings.chartRightInset);
     if (state.chart.type === "table") clone.querySelector(".chart-host").innerHTML = renderTableViz(true);
     if (state.chart.type === "table") { const host = clone.querySelector(".chart-host"); host.style.minHeight = host.style.height; host.style.height = "auto"; }
     clone.querySelectorAll(".data-table.mobile-cards").forEach((element) => element.classList.remove("mobile-cards"));
@@ -5747,7 +5747,7 @@
     const bg = state.style.dark ? "#161819" : state.style.background;
     const fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const muted = state.style.dark ? "#b6bcc2" : "#666b73";
-    const chartSource = chartSvgForExport(chartSvg, chartWidth, chartHeight, headerHeight, pad, dimensions.chartLeftInset);
+    const chartSource = chartSvgForExport(chartSvg, chartWidth, chartHeight, headerHeight, pad, dimensions.chartLeftInset, dimensions.chartRightInset);
     const footerY = headerHeight + chartHeight + footerGap;
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${dimensions.pixelWidth}" height="${dimensions.pixelHeight}" viewBox="0 0 ${width} ${height}">
@@ -5769,12 +5769,13 @@
     const viewBox = chart && chart.getAttribute && chart.getAttribute("viewBox");
     const viewBoxParts = viewBox && viewBox.trim().split(/\s+/).map(Number);
     const viewBoxWidth = viewBoxParts && viewBoxParts.length === 4 && viewBoxParts[2] > 0 ? viewBoxParts[2] : 0;
-    const chartLeftInset = ["table", "cards"].includes(state.chart.type) ? 0 : chartExportLeftInset(chart, viewBoxParts);
+    const insets = ["table", "cards"].includes(state.chart.type) ? { left: 0, right: 0 } : chartExportInsets(chart, viewBoxParts);
+    const chartLeftInset = insets.left, chartRightInset = insets.right;
     const expandedHeatmap = ["matrixHeatmap", "bubbleHeatmap"].includes(state.chart.type) || (state.chart.type === "heatmap" && state.chart.smallMultiples);
     const originalWidth = expandedHeatmap ? Math.max(Number(state.style.width) || 860, viewBoxWidth) : Number(state.style.width) || 860;
     const chartWidth = Math.max(1, originalWidth - 64);
     const naturalHeight = viewBoxParts && viewBoxParts.length === 4 && viewBoxParts[3] > 0 ? viewBoxParts[3] : state.chart.type === "splitBars" ? splitChartHeight(splitData().xValues.length) : Number(state.style.height) || 440;
-    const chartHeight = naturalHeight * chartWidth / Math.max(1, (expandedHeatmap && viewBoxWidth ? viewBoxWidth : originalWidth) - chartLeftInset);
+    const chartHeight = naturalHeight * chartWidth / Math.max(1, (expandedHeatmap && viewBoxWidth ? viewBoxWidth : originalWidth) - chartLeftInset - chartRightInset);
     const width = chartWidth + margin * 2;
     const titleSize = Number(state.style.titleSize) || 28;
     const descriptionSize = Number(state.style.descriptionSize) || 16;
@@ -5782,30 +5783,33 @@
     const hasTitle = Boolean(state.meta.title), hasFooter = Boolean(state.meta.source || state.meta.byline);
     const headerHeight = margin + (hasTitle ? titleSize + 28 : 0) + descriptionLines.length * (descriptionSize + 6) + (hasTitle || descriptionLines.length ? 18 : 0);
     const height = headerHeight + chartHeight + (hasFooter ? 46 : 0) + margin;
-    return { margin, scale, width, chartWidth, chartHeight, chartLeftInset, headerHeight, height, hasTitle, hasFooter, pixelWidth: Math.round(width * scale), pixelHeight: Math.round(height * scale) };
+    return { margin, scale, width, chartWidth, chartHeight, chartLeftInset, chartRightInset, headerHeight, height, hasTitle, hasFooter, pixelWidth: Math.round(width * scale), pixelHeight: Math.round(height * scale) };
   }
 
-  function chartExportLeftInset(svg, viewBox) {
-    if (!svg || !viewBox || viewBox.length !== 4 || !(viewBox[2] > 0) || typeof svg.getBBox !== "function") return 0;
+  function chartExportInsets(svg, viewBox) {
+    const none = { left: 0, right: 0 };
+    if (!svg || !viewBox || viewBox.length !== 4 || !viewBox.every(Number.isFinite) || !(viewBox[2] > 0) || typeof svg.getBBox !== "function") return none;
     try {
       const box = svg.getBBox();
-      if (!Number.isFinite(box.x) || !(box.width > 0)) return 0;
+      if (!Number.isFinite(box.x) || !Number.isFinite(box.width) || !(box.width > 0)) return none;
       const stroke = typeof svg.querySelectorAll === "function" ? Array.from(svg.querySelectorAll("[stroke-width]")).reduce((maximum, element) => Math.max(maximum, Number(element.getAttribute("stroke-width")) || 0), 0) : 0;
       const clearance = Math.max(2, stroke / 2 + 1);
-      return Math.max(0, Math.min(viewBox[2] - 1, Math.floor(box.x - viewBox[0] - clearance)));
-    } catch { return 0; }
+      const left = Math.max(0, Math.min(viewBox[2] - 1, Math.floor(box.x - viewBox[0] - clearance)));
+      const right = Math.max(0, Math.min(viewBox[2] - left - 1, Math.floor(viewBox[0] + viewBox[2] - box.x - box.width - clearance)));
+      return { left, right };
+    } catch { return none; }
   }
 
-  function applyChartExportInset(svg, inset) {
-    if (!(inset > 0)) return;
+  function applyChartExportInset(svg, left, right = 0) {
+    if (!(left > 0 || right > 0)) return;
     const viewBox = String(svg.getAttribute("viewBox") || "").trim().split(/\s+/).map(Number);
-    if (viewBox.length !== 4 || !(viewBox[2] > inset)) return;
-    svg.setAttribute("viewBox", `${viewBox[0] + inset} ${viewBox[1]} ${viewBox[2] - inset} ${viewBox[3]}`);
+    if (viewBox.length !== 4 || !(viewBox[2] > left + right)) return;
+    svg.setAttribute("viewBox", `${viewBox[0] + left} ${viewBox[1]} ${viewBox[2] - left - right} ${viewBox[3]}`);
   }
 
-  function chartSvgForExport(chartSvg, width, height, y, x = 0, inset = 0) {
+  function chartSvgForExport(chartSvg, width, height, y, x = 0, left = 0, right = 0) {
     const cloneSvg = chartSvg.cloneNode(true);
-    applyChartExportInset(cloneSvg, inset);
+    applyChartExportInset(cloneSvg, left, right);
     cloneSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     cloneSvg.setAttribute("x", String(x));
     cloneSvg.setAttribute("y", String(y));

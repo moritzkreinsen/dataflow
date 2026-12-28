@@ -343,7 +343,7 @@ The publishing panel offers a margin from 0 to 100 pixels and a scale factor
 from 1 to 4. The default margin is 32 pixels and the default scale is 1. The
 displayed output dimensions include the margin and scale factor. Scaling
 increases the pixel dimensions of the complete image, including its text.
-Unused space at the left of SVG charts is trimmed in exports while preserving
+Unused space at both sides of SVG charts is trimmed in exports while preserving
 visible content and stroke clearance; the chosen margin is then added outside it.
 Table and metric-card images are rendered locally in the browser with the
 bundled html2canvas 1.4.1 library, distributed under its MIT license in
