@@ -875,6 +875,73 @@ label {
   padding: 3px;
 }
 
+.color-picker-control {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+}
+
+.color-picker-control input[type="color"] {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+}
+
+.color-palette-button {
+  flex: 0 0 28px;
+  width: 28px;
+  min-height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.color-palette-button::after {
+  content: "";
+  border: 5px solid transparent;
+  border-top-color: currentColor;
+  transform: translateY(3px);
+}
+
+.color-palette-popup {
+  position: fixed;
+  z-index: 1000;
+  width: min(300px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid #b9bdbb;
+  border-radius: 6px;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.18);
+}
+
+.color-palette-heading {
+  color: #252525;
+  font-size: 12px;
+  font-weight: 650;
+  margin: 3px 0 7px;
+}
+
+.color-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+  margin-bottom: 10px;
+}
+
+.color-palette-swatch {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1;
+  border: 1px solid rgba(0, 0, 0, 0.22);
+  border-radius: 0;
+  padding: 0;
+}
+
 .toggle-line {
   display: flex;
   align-items: center;

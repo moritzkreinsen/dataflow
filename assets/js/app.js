@@ -77,6 +77,10 @@
   Object.assign(translations.en, { paletteContrast: "High contrast (24 colors)", paletteShades: "Shades", paletteBase: "Base color", paletteHint: "With many categories, colors alone are not always easy to distinguish." });
   Object.assign(translations.de, { customColorCount: "Anzahl Farben", detectColorCount: "Anzahl automatisch ermitteln", customColorHint: "Die Anzahl wird anhand der aktuellen Visualisierung geschätzt; einzelne Farben bleiben anpassbar." });
   Object.assign(translations.en, { customColorCount: "Number of colors", detectColorCount: "Detect number automatically", customColorHint: "The count is estimated from the current visualization; individual colors remain editable." });
+  Object.assign(translations.de, { automaticColorCount: "Automatische Farbanzahl", customColorHint: "Die Automatik passt die Anzahl an Daten und Visualisierung an. Manuell geänderte Farben bleiben erhalten." });
+  Object.assign(translations.en, { automaticColorCount: "Automatic color count", customColorHint: "Automatic mode adjusts the count to the data and visualization. Edited colors are preserved." });
+  Object.assign(translations.de, { colorPalette: "Farbpalette öffnen", paletteThemeColors: "Themefarben", paletteStandardColors: "Standardfarben" });
+  Object.assign(translations.en, { colorPalette: "Open color palette", paletteThemeColors: "Theme colors", paletteStandardColors: "Standard colors" });
   Object.assign(translations.de, { scatterGroup: "Farbe nach Gruppe", scatterSize: "Blasengröße nach Wert", scatterNoPoints: "Keine Zeile mit zwei gültigen Zahlen gefunden.", scatterInvalidSize: "Blasengrößen müssen nichtnegative Zahlen sein." });
   Object.assign(translations.en, { scatterGroup: "Color by group", scatterSize: "Bubble size by value", scatterNoPoints: "No row contains two valid numbers.", scatterInvalidSize: "Bubble sizes must be non-negative numbers." });
   Object.assign(translations.de, { scatterXScale: "Skala X-Achse", scatterYScale: "Skala Y-Achse", scatterXMin: "X-Minimum", scatterXMax: "X-Maximum", scatterYMin: "Y-Minimum", scatterYMax: "Y-Maximum" });
@@ -822,8 +826,12 @@
   }
 
   function chartColors() {
-    if (state.style.palette === "Eigenes") return state.style.customColors || defaults.style.customColors;
-    if (state.style.palette === "Shades") return shadePalette(state.style.paletteBaseColor);
+    if (state.style.palette === "Eigenes") {
+      const count = customColorCount();
+      resizeCustomPalette(count);
+      return state.style.customColors.slice(0, count);
+    }
+    if (state.style.palette === "Shades") return shadePalette(state.style.paletteBaseColor, suggestedColorCount());
     return palettes[state.style.palette] || palettes.Dataflow;
   }
 
@@ -849,7 +857,7 @@
 
   function resizeCustomPalette(count, preserve = true) {
     count = Math.max(1, Math.min(64, Math.round(Number(count) || 1)));
-    const colors = preserve && Array.isArray(state.style.customColors) ? state.style.customColors.slice(0, count) : [];
+    const colors = preserve && Array.isArray(state.style.customColors) ? state.style.customColors.slice() : [];
     let index = 0;
     while (colors.length < count) {
       const color = generatedPaletteColor(index++);
@@ -859,13 +867,84 @@
     state.style.customPaletteInitialized = true;
   }
 
-  function shadePalette(base) {
+  function customColorCount() {
+    if (state.style.customColorCountMode !== "manual") return suggestedColorCount();
+    return Math.max(1, Math.min(64, Math.round(Number(state.style.customColorCount) || (state.style.customColors || []).length || 1)));
+  }
+
+  function shadePalette(base, count = 9) {
     const hex = /^#[0-9a-f]{6}$/i.test(base || "") ? base : defaults.style.paletteBaseColor;
-    const rgb = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
-    return Array.from({ length: 9 }, (_, index) => {
-      const factor = Math.abs(index - 4) / 5;
-      const target = index < 4 ? 0 : 255;
-      return "#" + rgb.map((channel) => Math.round(channel * (1 - factor) + target * factor).toString(16).padStart(2, "0")).join("");
+    const rgb = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
+    const max = Math.max(...rgb), min = Math.min(...rgb), delta = max - min, baseLightness = (max + min) / 2;
+    const saturation = delta ? delta / (1 - Math.abs(2 * baseLightness - 1)) : 0;
+    let hue = delta ? max === rgb[0] ? ((rgb[1] - rgb[2]) / delta) % 6 : max === rgb[1] ? (rgb[2] - rgb[0]) / delta + 2 : (rgb[0] - rgb[1]) / delta + 4 : 0;
+    hue = (hue * 60 + 360) % 360;
+    count = Math.max(1, Math.min(64, Math.round(Number(count) || 1)));
+    if (count === 1) return [hex];
+    const middle = Math.max(0.3, Math.min(0.6, baseLightness));
+    return Array.from({ length: count }, (_, index) => {
+      const position = index / (count - 1);
+      const lightness = position <= 0.5 ? 0.22 + position * 2 * (middle - 0.22) : middle + (position - 0.5) * 2 * (0.68 - middle);
+      const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation, x = chroma * (1 - Math.abs((hue / 60) % 2 - 1)), m = lightness - chroma / 2;
+      const values = hue < 60 ? [chroma, x, 0] : hue < 120 ? [x, chroma, 0] : hue < 180 ? [0, chroma, x] : hue < 240 ? [0, x, chroma] : hue < 300 ? [x, 0, chroma] : [chroma, 0, x];
+      return "#" + values.map((value) => Math.round((value + m) * 255).toString(16).padStart(2, "0")).join("");
+    });
+  }
+
+  function colorPaletteSwatches() {
+    const bases = ["#ffffff", "#000000", "#e7e7e7", "#122b45", "#176282", "#ef7939", "#176c2c", "#159fd0", "#9b2587", "#4da52f"];
+    const standard = ["#c00000", "#ff0000", "#ffc000", "#ffff00", "#92d050", "#00b050", "#00b0f0", "#0070c0", "#002060", "#7030a0"];
+    const mix = (color, target, amount) => "#" + [1, 3, 5].map((offset) => Math.round(parseInt(color.slice(offset, offset + 2), 16) * (1 - amount) + target * amount).toString(16).padStart(2, "0")).join("");
+    return { theme: bases.concat([0.75, 0.5, 0.25, -0.25, -0.5].flatMap((step) => bases.map((color) => mix(color, step > 0 ? 255 : 0, Math.abs(step))))), standard };
+  }
+
+  function bindColorPalettes() {
+    document.querySelectorAll('input[type="color"]').forEach((input) => {
+      if (input.parentElement?.classList.contains("color-picker-control")) return;
+      const fieldName = input.getAttribute("aria-label") || input.closest("label")?.textContent.trim() || "";
+      const wrapper = document.createElement("span"), button = document.createElement("button");
+      wrapper.className = "color-picker-control";
+      input.parentNode.insertBefore(wrapper, input);
+      wrapper.appendChild(input);
+      button.type = "button"; button.className = "color-palette-button";
+      if (fieldName) input.setAttribute("aria-label", fieldName);
+      button.title = t("colorPalette"); button.setAttribute("aria-label", `${t("colorPalette")}${fieldName ? `: ${fieldName}` : ""}`); button.setAttribute("aria-expanded", "false");
+      wrapper.appendChild(button);
+      button.addEventListener("click", (event) => {
+        event.preventDefault(); event.stopPropagation();
+        const existing = document.querySelector(".color-palette-popup");
+        if (existing) { existing.dispatchEvent(new Event("palette-close")); if (existing._owner === button) return; }
+        const popup = document.createElement("div");
+        popup.className = "color-palette-popup"; popup._owner = button;
+        popup.setAttribute("role", "group"); popup.setAttribute("aria-label", t("colorPalette"));
+        const groups = colorPaletteSwatches();
+        for (const [label, colors] of [[t("paletteThemeColors"), groups.theme], [t("paletteStandardColors"), groups.standard]]) {
+          const heading = document.createElement("div"), grid = document.createElement("div");
+          heading.className = "color-palette-heading"; heading.textContent = label; grid.className = "color-palette-grid";
+          colors.forEach((color) => {
+            const swatch = document.createElement("button");
+            swatch.type = "button"; swatch.className = "color-palette-swatch"; swatch.style.backgroundColor = color;
+            swatch.title = color; swatch.setAttribute("aria-label", color);
+            swatch.addEventListener("click", (click) => {
+              click.preventDefault(); click.stopPropagation(); close();
+              input.value = color; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+            grid.appendChild(swatch);
+          });
+          popup.appendChild(heading); popup.appendChild(grid);
+        }
+        const close = () => { popup.remove(); button.setAttribute("aria-expanded", "false"); document.removeEventListener("click", outside); document.removeEventListener("keydown", keydown); document.removeEventListener("scroll", scroll, true); };
+        const outside = (e) => { if (!popup.contains(e.target) && e.target !== button) close(); };
+        const keydown = (e) => { if (e.key === "Escape") { close(); button.focus(); } };
+        const scroll = (e) => { if (!popup.contains(e.target)) close(); };
+        popup.addEventListener("palette-close", close);
+        document.body.appendChild(popup);
+        const rect = button.getBoundingClientRect(), width = popup.offsetWidth, height = popup.offsetHeight;
+        popup.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+        popup.style.top = `${Math.max(8, Math.min(rect.bottom + 5, window.innerHeight - height - 8))}px`;
+        button.setAttribute("aria-expanded", "true");
+        document.addEventListener("click", outside); document.addEventListener("keydown", keydown); document.addEventListener("scroll", scroll, true);
+      });
     });
   }
 
@@ -1067,6 +1146,7 @@
     `;
 
     bindEvents();
+    bindColorPalettes();
     bindChartInteraction();
     if (activeTab === "publish") scheduleTikzPreview();
   }
@@ -1640,8 +1720,8 @@
         </div>
         ${state.style.palette === "Contrast" ? `<p class="hint">${esc(t("paletteHint"))}</p>` : ""}
         ${state.style.palette === "Shades" ? `<label>${esc(t("paletteBase"))}<input type="color" data-bind="style.paletteBaseColor" value="${esc(state.style.paletteBaseColor || defaults.style.paletteBaseColor)}"></label>` : ""}
-        ${state.style.palette === "Eigenes" ? `<label>${esc(t("customColorCount"))}<input type="number" min="1" max="64" step="1" data-custom-color-count value="${(state.style.customColors || defaults.style.customColors).length}"></label><button type="button" data-detect-color-count>${esc(t("detectColorCount"))}</button><p class="hint">${esc(t("customColorHint"))}</p><div class="custom-colors">
-          ${(state.style.customColors || defaults.style.customColors).map((color, index) => `<label>${esc(t("color"))} ${index + 1}<input type="color" data-custom-color="${index}" value="${esc(color)}"></label>`).join("")}
+        ${state.style.palette === "Eigenes" ? `<label class="check-option"><input type="checkbox" data-automatic-color-count${state.style.customColorCountMode !== "manual" ? " checked" : ""}><span>${esc(t("automaticColorCount"))}</span></label><label>${esc(t("customColorCount"))}<input type="number" min="1" max="64" step="1" data-custom-color-count value="${customColorCount()}"></label><p class="hint">${esc(t("customColorHint"))}</p><div class="custom-colors">
+          ${chartColors().map((color, index) => `<label>${esc(t("color"))} ${index + 1}<input type="color" data-custom-color="${index}" value="${esc(color)}"></label>`).join("")}
         </div>` : ""}
         <div class="field-row">
           <label>${esc(t("background"))}<input type="color" data-bind="style.background" value="${esc(state.style.background)}"></label>
@@ -2166,9 +2246,9 @@
       });
     });
     const colorCount = document.querySelector("[data-custom-color-count]");
-    if (colorCount) colorCount.addEventListener("change", () => { resizeCustomPalette(colorCount.value); updateAndSave(true); });
-    const detectColors = document.querySelector("[data-detect-color-count]");
-    if (detectColors) detectColors.addEventListener("click", () => { resizeCustomPalette(suggestedColorCount()); updateAndSave(true); });
+    if (colorCount) colorCount.addEventListener("change", () => { state.style.customColorCountMode = "manual"; state.style.customColorCount = Math.max(1, Math.min(64, Math.round(Number(colorCount.value) || 1))); resizeCustomPalette(state.style.customColorCount); updateAndSave(true); });
+    const automaticColors = document.querySelector("[data-automatic-color-count]");
+    if (automaticColors) automaticColors.addEventListener("change", () => { state.style.customColorCount = customColorCount(); state.style.customColorCountMode = automaticColors.checked ? "auto" : "manual"; updateAndSave(true); });
 
     document.querySelectorAll("[data-table-column]").forEach((input) => {
       input.addEventListener("change", () => {
