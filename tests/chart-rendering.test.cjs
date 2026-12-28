@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format, bubbleHeatmapData, labelLayer, labelIntersectsLine, configuredTicks, niceTicks, axisTickFormatter }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, stackedBarSegment, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format, bubbleHeatmapData, labelLayer, labelIntersectsLine, configuredTicks, niceTicks, axisTickFormatter }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}), querySelector: () => null }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -62,6 +62,24 @@ for (const type of ["interval", "arrow", "bullet", "bar", "barHorizontal", "line
   assert.doesNotMatch(svg, /(?:NaN|Infinity|undefined)/, `${type} contains invalid geometry`);
 }
 {
+  const savedRadius = state.style.rounded;
+  state.style.rounded = 8;
+  const segment = (a, b, horizontal = false) => context.chartTest.stackedBarSegment(10, 20, 0, 100, a, b, horizontal, "#123456", "sample");
+  const tiny = segment(0, 0.5), adjacent = segment(0.5, 50), middle = segment(20, 50), end = segment(95, 100);
+  assert.match(tiny, / A8,8 0 0 0 /);
+  assert.match(adjacent, / A8,8 0 0 0 /);
+  assert.doesNotMatch(middle, / A/);
+  assert.match(end, / A8,8 0 0 0 /);
+  const boundary = 8 - Math.sqrt(64 - 7.5 ** 2);
+  assert.ok(tiny.includes(`L${30 - boundary},0.5`));
+  assert.ok(adjacent.includes(`M${10 + boundary},0.5`));
+  assert.match(segment(0, 0.5, true), / A8,8 0 0 1 /);
+  state.style.rounded = 0;
+  assert.doesNotMatch(segment(0, 100), / A/);
+  assert.equal(segment(50, 50), "");
+  state.style.rounded = savedRadius;
+}
+{
   const savedData = JSON.parse(JSON.stringify(state.data));
   const savedChart = JSON.parse(JSON.stringify(state.chart));
   state.data.columns = ["Category", "Large", "Small", "Tiny", "Negative"];
@@ -72,6 +90,7 @@ for (const type of ["interval", "arrow", "bullet", "bar", "barHorizontal", "line
   ];
   Object.assign(state.chart, { type: "bar", horizontal: false, x: "Category", seriesLayout: "wide", seriesColumns: ["Large", "Small", "Tiny", "Negative"], aggregate: "sum", stacked: true, stackedPercent: false, showStackTotals: true, showLabels: true, labelDensity: "all", valueLabelBackground: true });
   const stacked = renderChart();
+  assert.equal((stacked.match(/class="stacked-bar-segment"/g) || []).length, 7);
   const totals = [...stacked.matchAll(/<text class="value-label stack-total-label"[^>]*>([^<]+)<\/text>/g)].map((match) => match[1]);
   assert.deepEqual(totals.sort(), ["100", "40.3"].sort());
   assert.doesNotMatch(stacked, /(?:NaN|Infinity|undefined)/);
@@ -83,6 +102,10 @@ for (const type of ["interval", "arrow", "bullet", "bar", "barHorizontal", "line
   }
   state.chart.stackedPercent = true;
   assert.deepEqual([...renderChart().matchAll(/<text class="value-label stack-total-label"[^>]*>([^<]+)<\/text>/g)].map((match) => match[1]).sort(), totals.sort());
+  state.chart.type = "barHorizontal";
+  assert.equal((renderChart().match(/class="stacked-bar-segment"/g) || []).length, 7);
+  assert.doesNotMatch(renderChart(), /(?:NaN|Infinity|undefined)/);
+  state.chart.type = "bar";
   state.chart.showLabels = false;
   state.chart.labelDensity = "none";
   assert.equal((renderChart().match(/stack-total-label/g) || []).length, 2);
