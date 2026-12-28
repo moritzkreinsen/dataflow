@@ -429,6 +429,13 @@ SVG and TikZ exports. Separate German and English fictional demos are provided.
 Panel titles can optionally be centered on gray bands, X categories placed
 horizontally above the matrix, and an axis title added below each panel. Use two
 grid columns for a 2-by-2 arrangement of four groups.
+Panel titles can alternatively appear vertically on the left. Row height can
+be set directly, or fitted to the chart height in the Format settings; width
+and grid columns remain independent. Circle sizes and axis text shrink with the
+rows. When the target height cannot accommodate the minimum row spacing and
+the selected legends, the chart grows beyond that target instead of overlapping.
+The chart height does not include the separate project title, description or
+footer, which can add height to exported images.
 
 ## Date axes
 
