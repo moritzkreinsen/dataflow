@@ -61,6 +61,36 @@ for (const type of ["interval", "arrow", "bullet", "bar", "barHorizontal", "line
   assert.match(svg, /<svg/);
   assert.doesNotMatch(svg, /(?:NaN|Infinity|undefined)/, `${type} contains invalid geometry`);
 }
+{
+  const savedData = JSON.parse(JSON.stringify(state.data));
+  const savedChart = JSON.parse(JSON.stringify(state.chart));
+  state.data.columns = ["Category", "Large", "Small", "Tiny", "Negative"];
+  state.data.rows = [
+    { Category: "A", Large: 100, Small: 1, Tiny: 2, Negative: -3 },
+    { Category: "B", Large: 40, Small: 0.1, Tiny: 0.2, Negative: 0 },
+    { Category: "C", Large: "", Small: "", Tiny: "", Negative: "" }
+  ];
+  Object.assign(state.chart, { type: "bar", horizontal: false, x: "Category", seriesLayout: "wide", seriesColumns: ["Large", "Small", "Tiny", "Negative"], aggregate: "sum", stacked: true, stackedPercent: false, showStackTotals: true, showLabels: true, labelDensity: "all", valueLabelBackground: true });
+  const stacked = renderChart();
+  const totals = [...stacked.matchAll(/<text class="value-label stack-total-label"[^>]*>([^<]+)<\/text>/g)].map((match) => match[1]);
+  assert.deepEqual(totals.sort(), ["100", "40.3"].sort());
+  assert.doesNotMatch(stacked, /(?:NaN|Infinity|undefined)/);
+  const boxes = [...stacked.matchAll(/<rect class="value-label-background" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4] }));
+  assert.ok(boxes.length >= 8, "small segment labels remain visible");
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, "stack labels must not overlap");
+  }
+  state.chart.stackedPercent = true;
+  assert.deepEqual([...renderChart().matchAll(/<text class="value-label stack-total-label"[^>]*>([^<]+)<\/text>/g)].map((match) => match[1]).sort(), totals.sort());
+  state.chart.showLabels = false;
+  state.chart.labelDensity = "none";
+  assert.equal((renderChart().match(/stack-total-label/g) || []).length, 2);
+  state.chart.showStackTotals = false;
+  assert.doesNotMatch(renderChart(), /stack-total-label/);
+  Object.assign(state.data, savedData);
+  Object.assign(state.chart, savedChart);
+}
 state.chart.type = "bar";
 state.chart.axisFontSize = 17;
 state.chart.valueFontSize = 19;

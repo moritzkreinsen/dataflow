@@ -70,6 +70,13 @@ positions and retains every label; labels moved far from their points get subtle
 are included in PNG, SVG and TikZ exports. Extremely dense charts may still
 require a larger output size to avoid overlaps.
 
+Stacked column charts can additionally show a total above each column,
+independently of the segment labels. The total is the signed sum of the
+original non-missing values, including when segments are shown as percentages.
+Small segment labels can move away from their segments with a connecting line;
+when there is not enough room for every label without overlap, increase the
+chart size or reduce the label font size.
+
 Single-series, unstacked columns and horizontal bars can show a second numeric
 column as a wider, translucent background comparison. Both series use the same
 axis, and the background values participate in automatic and manual axis

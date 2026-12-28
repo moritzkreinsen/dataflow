@@ -62,6 +62,11 @@ const labelLeader = { ...line, style: { ...line.style, opacity: "0.65", strokeWi
 const leaderFigure = await context.window.figureTikzExport({ ...stage, childNodes: [{ ...svg, children: [labelLeader] }] }, false);
 assert.match(leaderFigure, /draw opacity=0\.65/);
 assert.ok(leaderFigure.includes("(0,25) -- (10,25)"));
+const stackTotal = { ...line, localName: "text", textContent: "100.5", style: { ...style, textAnchor: "middle" }, getAttribute: (name) => ({ x: 80, y: 12 })[name] };
+const stackSegment = { ...stackTotal, textContent: "0.5", getAttribute: (name) => ({ x: 80, y: 30 })[name] };
+const stackFigure = await context.window.figureTikzExport({ ...stage, childNodes: [{ ...svg, children: [stackTotal, stackSegment] }] }, false);
+assert.match(stackFigure, /\{100\.5\}/);
+assert.match(stackFigure, /\{0\.5\}/);
 const mutedText = { ...stage, style: { ...style, color: "color(srgb 0.1 0.2 0.3 / 0.66)" } };
 assert.match(await context.window.figureTikzExport(mutedText, false), /text opacity=0\.66/);
 const unicodeText = { ...stage, childNodes: [{ nodeType: 3, textContent: "München Straße α ± 東京" }] };
