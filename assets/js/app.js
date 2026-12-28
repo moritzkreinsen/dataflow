@@ -3921,6 +3921,7 @@
         const y = Math.max(bounds.y + height, Math.min(bounds.y + bounds.h, baseY + offset[1]));
         if (verticalFirst && y > baseY) continue;
         const box = { left: x - width / 2 - margin, right: x + width / 2 + margin, top: y - height - margin, bottom: y + margin };
+        if (candidate.segmentBounds && (x - width / 2 < candidate.segmentBounds.left || x + width / 2 > candidate.segmentBounds.right || y - height < candidate.segmentBounds.top || y + 2 > candidate.segmentBounds.bottom)) continue;
         const overlap = placed.reduce((sum, other) => sum + Math.max(0, Math.min(box.right, other.right) - Math.max(box.left, other.left)) * Math.max(0, Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top)), 0);
         const orderConflicts = orderedPoints && verticalFirst ? placed.reduce((sum, other) => sum + Number(Number.isFinite(other.anchorX) && Math.abs(other.anchorX - candidate.anchorX) < 0.01 && other.anchorY > candidate.anchorY && box.left < other.right && box.right > other.left && box.bottom > other.top), 0) : 0;
         const lineHits = !overlap && lineSegments ? lineSegments.reduce((sum, segment) => sum + Number(labelIntersectsLine(box, segment)), 0) : 0;
@@ -4052,19 +4053,26 @@
         const segmentWidth = Math.max(1, barW * (backgroundComparisonEnabled() ? 0.56 : 1) - 2);
         out += lollipop ? `<line class="lollipop-stem" x1="${x + barW / 2}" y1="${startY}" x2="${x + barW / 2}" y2="${endY}" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/><circle class="lollipop-dot" cx="${x + barW / 2}" cy="${endY}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : stacked ? stackedBarSegment(x, segmentWidth, stackTop, stackBottom, y, y + h, false, colors[gi % colors.length], title, positiveTotal > 0, negativeTotal < 0) : `<rect x="${x}" y="${y}" width="${segmentWidth}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
         if (state.chart.showLabels) {
-          const inside = !lollipop && h >= 22;
-          const labelY = lollipop ? endY + (value < 0 ? 17 : -9) : inside ? y + Math.min(h - 6, h / 2 + 4) : Math.max(plot.y + 11, y - 4);
+          const labelSize = labelFontSize("valueFontSize");
+          const labelText = percent ? `${format(value)} %` : format(value);
+          const labelWidth = Math.max(12, labelText.length * labelSize * 0.56);
+          const inside = !lollipop && (stacked ? h >= labelSize * 1.1 + 4 && segmentWidth >= labelWidth + 4 : h >= 22);
+          const labelY = lollipop ? endY + (value < 0 ? 17 : -9) : inside ? y + h / 2 + (labelSize * 1.1 - 2) / 2 : Math.max(plot.y + 11, y - 4);
           const centerX = x + barW * (backgroundComparisonEnabled() ? 0.28 : 0.5);
-          labels.push({ x: centerX, y: labelY, text: percent ? `${format(value)} %` : format(value), color: colors[gi % colors.length], inside, forceSearch: stacked, avoidOverlap: stacked, ...(!inside && stacked ? { anchorX: centerX, anchorY: (startY + endY) / 2, anchorRadius: 0 } : {}), offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
+          labels.push({ x: centerX, y: labelY, text: labelText, color: colors[gi % colors.length], inside, zero: value === 0, forceSearch: stacked, avoidOverlap: stacked, ...(inside && stacked ? { segmentBounds: { left: x, right: x + segmentWidth, top: y, bottom: y + h } } : {}), ...(!inside && stacked ? { anchorX: centerX, anchorY: (startY + endY) / 2, anchorRadius: 0 } : {}), offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
         }
       });
       const originalValues = originalMatrix.map((row) => row[xi]).filter(Number.isFinite);
       if (isStackedSeries() && state.chart.showStackTotals && originalValues.length) {
         const x = plot.x + step * (xi + 0.5);
         const y = plot.y + plot.h - scaleRange(positive, min, max, plot.h) - 7;
-        labels.unshift({ x, y, text: format(originalValues.reduce((sum, value) => sum + value, 0)), total: true, always: true, forceSearch: true, avoidOverlap: true });
+        labels.push({ x, y, anchorX: x, anchorY: y + 6, anchorRadius: 0, text: format(originalValues.reduce((sum, value) => sum + value, 0)), total: true, always: true, forceSearch: true, avoidOverlap: true });
       }
     });
+    if (isStackedSeries()) {
+      const priority = (label) => label.inside ? 0 : label.zero ? 3 : label.total ? 2 : 1;
+      labels.sort((a, b) => priority(a) - priority(b) || (priority(a) === 1 ? b.anchorY - a.anchorY : 0));
+    }
     return out + labelLayer(labels, labelBounds, fg);
   }
 
