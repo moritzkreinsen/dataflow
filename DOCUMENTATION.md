@@ -83,9 +83,15 @@ require a larger output size to avoid overlaps.
 Stacked column charts can additionally show a total above each column,
 independently of the segment labels. The total is the signed sum of the
 original non-missing values, including when segments are shown as percentages.
+The total is placed above the segment labels, including zero values.
 Small segment labels can move away from their segments with a connecting line;
 when there is not enough room for every label without overlap, increase the
 chart size or reduce the label font size.
+
+Under the custom theme, the initial number of colors is estimated from the
+visualization's categories or series. The count can be changed from 1 to 64 or
+recalculated, and individual colors can be edited. Expanding the palette keeps
+existing custom colors and adds distinguishable starting colors.
 
 Single-series, unstacked columns and horizontal bars can show a second numeric
 column as a wider, translucent background comparison. Both series use the same

@@ -75,6 +75,8 @@
   Object.assign(translations.en, { columnColors: "Custom column colors", rowHighlight: "Highlight rows", rowMatchColumn: "Condition column", rowMatchValue: "Value equals", rowHighlightColor: "Row color", noHighlight: "No highlighting" });
   Object.assign(translations.de, { paletteContrast: "Kontrastreich (24 Farben)", paletteShades: "Abstufungen", paletteBase: "Basisfarbe", paletteHint: "Bei vielen Kategorien sind Farben allein nicht immer eindeutig unterscheidbar." });
   Object.assign(translations.en, { paletteContrast: "High contrast (24 colors)", paletteShades: "Shades", paletteBase: "Base color", paletteHint: "With many categories, colors alone are not always easy to distinguish." });
+  Object.assign(translations.de, { customColorCount: "Anzahl Farben", detectColorCount: "Anzahl automatisch ermitteln", customColorHint: "Die Anzahl wird anhand der aktuellen Visualisierung geschätzt; einzelne Farben bleiben anpassbar." });
+  Object.assign(translations.en, { customColorCount: "Number of colors", detectColorCount: "Detect number automatically", customColorHint: "The count is estimated from the current visualization; individual colors remain editable." });
   Object.assign(translations.de, { scatterGroup: "Farbe nach Gruppe", scatterSize: "Blasengröße nach Wert", scatterNoPoints: "Keine Zeile mit zwei gültigen Zahlen gefunden.", scatterInvalidSize: "Blasengrößen müssen nichtnegative Zahlen sein." });
   Object.assign(translations.en, { scatterGroup: "Color by group", scatterSize: "Bubble size by value", scatterNoPoints: "No row contains two valid numbers.", scatterInvalidSize: "Bubble sizes must be non-negative numbers." });
   Object.assign(translations.de, { scatterXScale: "Skala X-Achse", scatterYScale: "Skala Y-Achse", scatterXMin: "X-Minimum", scatterXMax: "X-Maximum", scatterYMin: "Y-Minimum", scatterYMax: "Y-Maximum" });
@@ -823,6 +825,38 @@
     if (state.style.palette === "Eigenes") return state.style.customColors || defaults.style.customColors;
     if (state.style.palette === "Shades") return shadePalette(state.style.paletteBaseColor);
     return palettes[state.style.palette] || palettes.Dataflow;
+  }
+
+  function suggestedColorCount() {
+    const type = state.chart.type, rows = state.data.rows || [];
+    let count = 1;
+    if (["pie", "seats"].includes(type)) count = unique(rows.map((row) => row[state.chart.x]).filter((value) => value !== null && value !== undefined && String(value).trim() !== "")).length;
+    else if (type === "scatter") count = state.chart.scatterGroup ? unique(rows.map((row) => row[state.chart.scatterGroup]).filter((value) => value !== null && value !== undefined && String(value).trim() !== "")).length : 1;
+    else if (type === "dual") count = 2 + (state.chart.dualExtraSeries || []).filter((entry) => entry && columns().includes(entry.column)).length;
+    else if (["bar", "barHorizontal", "line", "area", "dot", "splitBars"].includes(type)) {
+      count = state.chart.seriesLayout === "wide" ? (state.chart.seriesColumns || []).filter((column) => columns().includes(column) && isNumericColumn(column)).length : state.chart.group ? unique(rows.map((row) => row[state.chart.group]).filter((value) => value !== null && value !== undefined && String(value).trim() !== "")).length : 1;
+    }
+    return Math.max(1, Math.min(64, count || 1));
+  }
+
+  function generatedPaletteColor(index) {
+    if (index < palettes.Contrast.length) return palettes.Contrast[index];
+    const hue = ((index - palettes.Contrast.length) * 137.507764 + 22) % 360, saturation = 0.7, lightness = index % 2 ? 0.4 : 0.57;
+    const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation, x = chroma * (1 - Math.abs((hue / 60) % 2 - 1)), m = lightness - chroma / 2;
+    const rgb = hue < 60 ? [chroma, x, 0] : hue < 120 ? [x, chroma, 0] : hue < 180 ? [0, chroma, x] : hue < 240 ? [0, x, chroma] : hue < 300 ? [x, 0, chroma] : [chroma, 0, x];
+    return "#" + rgb.map((value) => Math.round((value + m) * 255).toString(16).padStart(2, "0")).join("");
+  }
+
+  function resizeCustomPalette(count, preserve = true) {
+    count = Math.max(1, Math.min(64, Math.round(Number(count) || 1)));
+    const colors = preserve && Array.isArray(state.style.customColors) ? state.style.customColors.slice(0, count) : [];
+    let index = 0;
+    while (colors.length < count) {
+      const color = generatedPaletteColor(index++);
+      if (!colors.some((existing) => String(existing).toLowerCase() === color.toLowerCase())) colors.push(color);
+    }
+    state.style.customColors = colors;
+    state.style.customPaletteInitialized = true;
   }
 
   function shadePalette(base) {
@@ -1606,7 +1640,7 @@
         </div>
         ${state.style.palette === "Contrast" ? `<p class="hint">${esc(t("paletteHint"))}</p>` : ""}
         ${state.style.palette === "Shades" ? `<label>${esc(t("paletteBase"))}<input type="color" data-bind="style.paletteBaseColor" value="${esc(state.style.paletteBaseColor || defaults.style.paletteBaseColor)}"></label>` : ""}
-        ${state.style.palette === "Eigenes" ? `<div class="custom-colors">
+        ${state.style.palette === "Eigenes" ? `<label>${esc(t("customColorCount"))}<input type="number" min="1" max="64" step="1" data-custom-color-count value="${(state.style.customColors || defaults.style.customColors).length}"></label><button type="button" data-detect-color-count>${esc(t("detectColorCount"))}</button><p class="hint">${esc(t("customColorHint"))}</p><div class="custom-colors">
           ${(state.style.customColors || defaults.style.customColors).map((color, index) => `<label>${esc(t("color"))} ${index + 1}<input type="color" data-custom-color="${index}" value="${esc(color)}"></label>`).join("")}
         </div>` : ""}
         <div class="field-row">
@@ -2127,9 +2161,14 @@
         state.style.customColors = state.style.customColors || clone(defaults.style.customColors);
         state.style.customColors[index] = input.value;
         state.style.palette = "Eigenes";
+        state.style.customPaletteInitialized = true;
         updateAndSave(true);
       });
     });
+    const colorCount = document.querySelector("[data-custom-color-count]");
+    if (colorCount) colorCount.addEventListener("change", () => { resizeCustomPalette(colorCount.value); updateAndSave(true); });
+    const detectColors = document.querySelector("[data-detect-color-count]");
+    if (detectColors) detectColors.addEventListener("click", () => { resizeCustomPalette(suggestedColorCount()); updateAndSave(true); });
 
     document.querySelectorAll("[data-table-column]").forEach((input) => {
       input.addEventListener("change", () => {
@@ -2178,9 +2217,12 @@
 
     document.querySelectorAll("[data-palette]").forEach((button) => {
       button.addEventListener("click", () => {
+        const previous = state.style.palette;
+        if (previous === "Eigenes") state.style.customPaletteInitialized = true;
         state.style.palette = button.dataset.palette;
-        if (state.style.palette !== "Eigenes") {
-          state.style.customColors = clone(state.style.palette === "Shades" ? shadePalette(state.style.paletteBaseColor) : (palettes[state.style.palette] || defaults.style.customColors));
+        if (state.style.palette === "Eigenes" && !state.style.customPaletteInitialized) {
+          if (previous === "Eigenes") state.style.customPaletteInitialized = true;
+          else resizeCustomPalette(suggestedColorCount(), false);
         }
         updateAndSave(true);
       });
@@ -3612,7 +3654,8 @@
       h: height - pad - 46 - xAxisTitleSpace - legendHeight
     };
     const stackTotals = type === "bar" && !horizontal && isStackedSeries() && state.chart.showStackTotals;
-    const labelHeadroom = stackTotals ? labelFontSize("valueFontSize") * 2 + 8 : (type === "line" || (type === "area" && !areaLayers.length)) ? valueLabelHeadroom(groups.length, plot.h) : 0;
+    const zeroLabels = stackTotals && state.chart.showLabels && state.chart.labelDensity !== "none" ? Math.max(0, ...xValues.map((_, index) => matrix.reduce((count, row) => count + Number(row[index] === 0), 0))) : 0;
+    const labelHeadroom = stackTotals ? Math.min(plot.h * 0.5, (zeroLabels + 2) * (labelFontSize("valueFontSize") * 1.1 + 7)) : (type === "line" || (type === "area" && !areaLayers.length)) ? valueLabelHeadroom(groups.length, plot.h) : 0;
     plot.y += labelHeadroom;
     plot.h -= labelHeadroom;
     const labelBounds = { ...plot, y: plot.y - labelHeadroom, h: plot.h + labelHeadroom };
@@ -4070,7 +4113,7 @@
       }
     });
     if (isStackedSeries()) {
-      const priority = (label) => label.inside ? 0 : label.zero ? 3 : label.total ? 2 : 1;
+      const priority = (label) => label.inside ? 0 : label.total ? 3 : label.zero ? 2 : 1;
       labels.sort((a, b) => priority(a) - priority(b) || (priority(a) === 1 ? b.anchorY - a.anchorY : 0));
     }
     return out + labelLayer(labels, labelBounds, fg);
