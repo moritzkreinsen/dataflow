@@ -88,10 +88,13 @@ Small segment labels can move away from their segments with a connecting line;
 when there is not enough room for every label without overlap, increase the
 chart size or reduce the label font size.
 
-Under the custom theme, the initial number of colors is estimated from the
-visualization's categories or series. The count can be changed from 1 to 64 or
-recalculated, and individual colors can be edited. Expanding the palette keeps
-existing custom colors and adds distinguishable starting colors.
+Under the custom theme, automatic color count follows the visualization's
+categories or series as data and settings change. Entering a count from 1 to 64
+switches to manual mode; the automatic checkbox re-enables detection. Edited
+colors remain stored when fewer are visible and return when the count grows.
+The shades theme distributes the needed colors across visible lightness levels
+of its selected base color. Color controls also offer a swatch palette alongside
+the browser's free color picker.
 
 Single-series, unstacked columns and horizontal bars can show a second numeric
 column as a wider, translucent background comparison. Both series use the same
