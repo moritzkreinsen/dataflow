@@ -166,7 +166,8 @@
         }
         const length = geometry.getTotalLength();
         if (!Number.isFinite(length) || length <= 0) continue;
-        const steps = Math.max(1, Math.min(12000, Math.ceil(length * Math.max(scale, 0.1) / 2)));
+        const minimumSteps = tag === "circle" || tag === "ellipse" ? 16 : 1;
+        const steps = Math.max(minimumSteps, Math.min(12000, Math.ceil(length * Math.max(scale, 0.1) / 2)));
         const points = [];
         for (let i = 0; i <= steps; i++) points.push(point(...transform(geometry.getPointAtLength(length * i / steps))));
         paths.push(points.join(" -- ") + ((part && /[zZ]\s*$/.test(part)) || ["rect", "circle", "ellipse", "polygon"].includes(tag) ? " -- cycle" : ""));

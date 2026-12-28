@@ -62,6 +62,11 @@ const labelLeader = { ...line, style: { ...line.style, opacity: "0.65", strokeWi
 const leaderFigure = await context.window.figureTikzExport({ ...stage, childNodes: [{ ...svg, children: [labelLeader] }] }, false);
 assert.match(leaderFigure, /draw opacity=0\.65/);
 assert.ok(leaderFigure.includes("(0,25) -- (10,25)"));
+let sampled = 0;
+const tinyCircle = { ...line, localName: "circle", style, getTotalLength: () => 0.6, getPointAtLength: (distance) => { sampled++; const angle = distance / 0.6 * Math.PI * 2; return { x: 10 + 0.095 * Math.cos(angle), y: 20 + 0.095 * Math.sin(angle) }; } };
+const tinyFigure = await context.window.figureTikzExport({ ...stage, childNodes: [{ ...svg, children: [tinyCircle] }] }, false);
+assert.ok(sampled >= 17, "small circles need enough points to retain their area");
+assert.match(tinyFigure, / -- cycle/);
 const stackTotal = { ...line, localName: "text", textContent: "100.5", style: { ...style, textAnchor: "middle" }, getAttribute: (name) => ({ x: 80, y: 12 })[name] };
 const stackSegment = { ...stackTotal, textContent: "0.5", getAttribute: (name) => ({ x: 80, y: 30 })[name] };
 const stackFigure = await context.window.figureTikzExport({ ...stage, childNodes: [{ ...svg, children: [stackTotal, stackSegment] }] }, false);

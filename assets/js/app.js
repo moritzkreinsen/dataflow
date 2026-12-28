@@ -155,6 +155,8 @@
   Object.assign(translations.en, { bubbleHeatmap: "Bubble heatmap", bubbleX: "X category", bubbleY: "Y category", bubbleColor: "Color value", bubbleSize: "Circle area", bubbleN: "n row", bubblePanel: "Panel group", bubbleSizeLegend: "Size legend", bubbleColorLegend: "Color legend", bubbleInvalid: "Select valid columns. Color and size values must be numeric; sizes cannot be negative.", bubbleDuplicate: "Each X/Y combination must be unique within its panel.", bubbleNConflict: "The n values must agree within each X category and panel.", bubbleZero: "Zero circle area" });
   Object.assign(translations.de, { bubblePanelHeaders: "Titel auf grauem Balken", bubbleTopLabels: "X-Kategorien oberhalb", bubbleXAxisTitle: "Achsenschrift unter Teilgrafiken", duplicateCheck: "Duplikatprüfung", duplicateComplete: "Vollständig identische Datensätze", duplicateConflict: "Gleiche Werte in ausgewählten Spalten", duplicateColumns: "Spalten für Konfliktprüfung", duplicateVisualColumns: "Spalten der aktuellen Visualisierung übernehmen", duplicateRows: "Betroffene Zeilen", duplicateNone: "Keine gefunden", duplicateCount: "{count} betroffene Zeilen", duplicateCriteria: "Geprüfte Spalten: {columns}", deleteDataRow: "Zeile löschen", rowNumber: "Zeile" });
   Object.assign(translations.en, { bubblePanelHeaders: "Titles on gray bars", bubbleTopLabels: "X categories above chart", bubbleXAxisTitle: "Axis title below panels", duplicateCheck: "Duplicate check", duplicateComplete: "Identical records", duplicateConflict: "Matching values in selected columns", duplicateColumns: "Columns for conflict check", duplicateVisualColumns: "Use current visualization columns", duplicateRows: "Affected rows", duplicateNone: "None found", duplicateCount: "{count} affected rows", duplicateCriteria: "Columns checked: {columns}", deleteDataRow: "Delete row", rowNumber: "Row" });
+  Object.assign(translations.de, { bubbleRowHeight: "Zeilenhöhe (px)", bubbleFitHeight: "An Diagrammhöhe aus Schritt 3 anpassen", bubbleFitHeightHint: "Die Höhe gilt für das gesamte Diagramm einschließlich Teilgrafiken und Legenden. Bei zu kleiner Zielhöhe bleibt der Mindestabstand erhalten.", bubblePanelTitlePosition: "Position der Gruppennamen", bubbleTitleTop: "Oberhalb", bubbleTitleLeft: "Links, um 90° gedreht" });
+  Object.assign(translations.en, { bubbleRowHeight: "Row height (px)", bubbleFitHeight: "Fit chart height from step 3", bubbleFitHeightHint: "The height applies to the complete chart, including panels and legends. Minimum spacing is retained if the target is too small.", bubblePanelTitlePosition: "Group title position", bubbleTitleTop: "Above", bubbleTitleLeft: "Left, rotated 90°" });
   Object.assign(translations.de, { duplicateVisualCheck: "Konflikte der aktuellen Visualisierung" });
   Object.assign(translations.en, { duplicateVisualCheck: "Current visualization conflicts" });
   Object.assign(translations.de, { insertDataRow: "Zeile darunter einfügen" });
@@ -580,7 +582,7 @@
       heatmapOrderY: "",
       heatmapSwapAxes: false,
       heatmapBars: false,
-      bubbleX: "", bubbleY: "", bubbleColor: "", bubbleSize: "", bubbleN: "", bubblePanel: "", bubbleGroups: null, bubbleAggregation: "none", bubbleSizeLegend: true, bubbleColorLegend: true, bubblePanelHeaders: false, bubbleTopLabels: false, bubbleXAxisTitle: "",
+      bubbleX: "", bubbleY: "", bubbleColor: "", bubbleSize: "", bubbleN: "", bubblePanel: "", bubbleGroups: null, bubbleAggregation: "none", bubbleSizeLegend: true, bubbleColorLegend: true, bubblePanelHeaders: false, bubbleTopLabels: false, bubbleXAxisTitle: "", bubbleRowHeight: 28, bubbleFitHeight: false, bubblePanelTitlePosition: "top",
       heatmapBarX: "",
       heatmapBarValue: "",
       heatmapBarN: "",
@@ -1664,7 +1666,7 @@
 
   function renderVisualizeAppearance(type) {
     const controls = [];
-    if (type === "bubbleHeatmap") controls.push(toggle("chart.smallMultiples", t("multiples")), state.chart.smallMultiples ? `<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="6" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label>${toggle("chart.bubblePanelHeaders", t("bubblePanelHeaders"))}` : "", toggle("chart.bubbleTopLabels", t("bubbleTopLabels")), `<label>${esc(t("bubbleXAxisTitle"))}<input data-bind="chart.bubbleXAxisTitle" value="${esc(state.chart.bubbleXAxisTitle || "")}"></label>`, toggle("chart.bubbleColorLegend", t("bubbleColorLegend")), toggle("chart.bubbleSizeLegend", t("bubbleSizeLegend")));
+    if (type === "bubbleHeatmap") controls.push(toggle("chart.smallMultiples", t("multiples")), state.chart.smallMultiples ? `<label>${esc(t("multipleColumns"))}<input type="number" min="1" max="6" data-bind="chart.multipleColumns" value="${esc(state.chart.multipleColumns)}"></label><label>${esc(t("bubblePanelTitlePosition"))}<select data-bind="chart.bubblePanelTitlePosition">${option("top", t("bubbleTitleTop"), state.chart.bubblePanelTitlePosition)}${option("left", t("bubbleTitleLeft"), state.chart.bubblePanelTitlePosition)}</select></label>${toggle("chart.bubblePanelHeaders", t("bubblePanelHeaders"))}` : "", toggle("chart.bubbleFitHeight", t("bubbleFitHeight")), `<label>${esc(t("bubbleRowHeight"))}<input type="number" min="8" max="80" step="1" data-bind="chart.bubbleRowHeight" value="${esc(state.chart.bubbleRowHeight)}"${state.chart.bubbleFitHeight ? " disabled" : ""}></label>${state.chart.bubbleFitHeight ? `<p class="hint">${esc(t("bubbleFitHeightHint"))}</p>` : ""}`, toggle("chart.bubbleTopLabels", t("bubbleTopLabels")), `<label>${esc(t("bubbleXAxisTitle"))}<input data-bind="chart.bubbleXAxisTitle" value="${esc(state.chart.bubbleXAxisTitle || "")}"></label>`, toggle("chart.bubbleColorLegend", t("bubbleColorLegend")), toggle("chart.bubbleSizeLegend", t("bubbleSizeLegend")));
     if (type === "matrixHeatmap") controls.push(toggle("chart.matrixLower", t("matrixLower")), `<label>${esc(t("matrixAngle"))}<select data-bind="chart.matrixAngle">${option("0", "0°", state.chart.matrixAngle)}${option("45", "45°", state.chart.matrixAngle)}${option("90", "90°", state.chart.matrixAngle)}</select></label><label>${esc(t("matrixCellSize"))}<input type="number" min="16" max="80" step="1" data-bind="chart.matrixCellSize" value="${esc(state.chart.matrixCellSize)}"></label>`);
     if (["line", "area", "dual", "scatter", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("lineWidth"))}<input type="number" min="0.5" max="12" step="0.5" data-bind="chart.lineWidth" value="${esc(state.chart.lineWidth)}"></label>`);
     if (["line", "area", "dual", "scatter", "dot", "interval", "arrow"].includes(type) || (["bar", "barHorizontal"].includes(type) && state.chart.lollipop)) controls.push(`<label>${esc(t("markerSize"))}<input type="number" min="1" max="16" step="0.5" data-bind="chart.markerSize" value="${esc(state.chart.markerSize)}"></label>`);
@@ -2043,6 +2045,7 @@
           input.dataset.bind === "chart.lollipop" ||
           input.dataset.bind === "chart.areaStackMode" ||
           input.dataset.bind === "chart.smallMultiples" ||
+          input.dataset.bind === "chart.bubbleFitHeight" ||
           input.dataset.bind === "chart.heatmapPanelGroup" ||
           /^chart\.bubble(?:X|Y|Color|Size|N|Panel|Aggregation)$/.test(input.dataset.bind) ||
           input.dataset.bind === "chart.heatmapBars" ||
@@ -3337,23 +3340,44 @@
     const custom = state.chart.heatmapPalette !== "theme", fg = state.style.dark ? "#f7f7f1" : state.style.textColor;
     const colorFor = (v) => custom ? heatmapColor(v) : interpolateHeatmapColor("#eef2f4", chartColors()[0], high === low ? 0.5 : (v - low) / (high - low));
     const columnsCount = state.chart.smallMultiples ? Math.max(1, Math.min(6, Number(state.chart.multipleColumns) || 2, data.panels.length)) : 1;
-    const font = labelFontSize("axisFontSize"), left = Math.max(80, Math.max(...ys.map((y) => y.length), state.chart.bubbleTopLabels ? String(state.chart.bubbleX || "").length : 0) * font * 0.62 + 14);
-    const horizontalX = Boolean(state.chart.bubbleTopLabels);
-    const cellW = Math.max(52, horizontalX ? Math.max(...xs.map((x) => x.length)) * font * 0.65 + 12 : 0, Math.min(110, ((Number(state.style.width) || 860) / columnsCount - left - 20) / xs.length));
-    const cellH = Math.max(28, font + 14), radius = Math.min(cellW, cellH) * 0.42;
-    const panelWidth = left + Math.max(xs.length * cellW, state.chart.bubbleColorLegend ? 180 : state.chart.bubbleSizeLegend ? 150 : 0) + 20;
+    const panelRows = Math.ceil(data.panels.length / columnsCount), targetHeight = Number(state.style.height) || 440;
+    const baseFont = labelFontSize("axisFontSize"), horizontalX = Boolean(state.chart.bubbleTopLabels);
+    const sideTitles = state.chart.smallMultiples && state.chart.bubblePanelTitlePosition === "left";
+    let cellH = Math.max(8, Math.min(80, Number(state.chart.bubbleRowHeight) || 28));
+    let font = Math.min(baseFont, cellH * 0.8);
+    const fixedHeight = (size, rowHeight) => {
+      const xLabels = horizontalX ? 12 : Math.max(size + 12, Math.max(...xs.map((x) => x.length)) * size * 0.62 + 8);
+      const header = (state.chart.smallMultiples && !sideTitles ? Math.max(25, size + 8) + 5 : 10) + (horizontalX ? size + 12 : 0) + (state.chart.bubbleN ? 24 : 0);
+      const sizeLegend = state.chart.bubbleSizeLegend ? Math.max(58, size * 2 + rowHeight * 0.84 + 14) : 0;
+      return header + xLabels + (state.chart.bubbleXAxisTitle ? size + 14 : 0) + (state.chart.bubbleColorLegend ? 48 : 0) + sizeLegend + 20;
+    };
+    if (state.chart.bubbleFitHeight) {
+      for (let i = 0; i < 10; i++) {
+        cellH = Math.max(8, Math.min(80, (targetHeight / panelRows - fixedHeight(font, cellH)) / ys.length));
+        font = Math.min(baseFont, cellH * 0.8);
+      }
+    }
+    const titleGutter = sideTitles ? Math.max(20, font + 12) : 0;
+    const left = Math.max(80, Math.max(...ys.map((y) => y.length), state.chart.bubbleTopLabels ? String(state.chart.bubbleX || "").length : 0) * font * 0.95 + 14);
+    const cellW = Math.max(52, horizontalX ? Math.max(...xs.map((x) => x.length)) * font * 0.95 + 12 : 0, Math.min(110, ((Number(state.style.width) || 860) / columnsCount - left - titleGutter - 20) / xs.length));
+    const radius = Math.min(cellW, cellH) * 0.42;
+    const panelWidth = titleGutter + left + Math.max(xs.length * cellW, state.chart.bubbleColorLegend ? 180 : state.chart.bubbleSizeLegend ? 150 : 0) + 20;
     const xLabelHeight = horizontalX ? 12 : Math.max(font + 12, Math.max(...xs.map((x) => x.length)) * font * 0.62 + 8);
-    const head = (state.chart.smallMultiples ? 30 : 10) + (horizontalX ? font + 12 : 0) + (state.chart.bubbleN ? 24 : 0);
+    const titleBarHeight = Math.max(25, font + 8);
+    const head = (state.chart.smallMultiples && !sideTitles ? titleBarHeight + 5 : 10) + (horizontalX ? font + 12 : 0) + (state.chart.bubbleN ? 24 : 0);
     const axisTitleHeight = state.chart.bubbleXAxisTitle ? font + 14 : 0;
-    const legendHeight = (state.chart.bubbleColorLegend ? 48 : 0) + (state.chart.bubbleSizeLegend ? 58 : 0);
+    const legendHeight = (state.chart.bubbleColorLegend ? 48 : 0) + (state.chart.bubbleSizeLegend ? Math.max(58, font * 2 + radius * 2 + 14) : 0);
     const panelHeight = head + ys.length * cellH + xLabelHeight + axisTitleHeight + legendHeight + 20;
-    const width = Math.max(Number(state.style.width) || 860, panelWidth * columnsCount), height = Math.max(Number(state.style.height) || 440, panelHeight * Math.ceil(data.panels.length / columnsCount));
+    const naturalHeight = panelHeight * panelRows;
+    const width = Math.max(Number(state.style.width) || 860, panelWidth * columnsCount), height = naturalHeight <= targetHeight + 1e-6 ? targetHeight : naturalHeight;
     const markup = data.panels.map((panel, pi) => {
-      const ox = pi % columnsCount * panelWidth, oy = Math.floor(pi / columnsCount) * panelHeight, top = oy + head, leftEdge = ox + left;
+      const ox = pi % columnsCount * panelWidth, oy = Math.floor(pi / columnsCount) * panelHeight, top = oy + head, leftEdge = ox + titleGutter + left;
       const displayPanel = data.panelTitles.get(panel) || "";
-      const headingWidth = panelWidth - left - 20;
+      const headingWidth = panelWidth - titleGutter - left - 20;
       const panelTitleSize = Math.min(font + 1, (headingWidth - 8) / Math.max(1, displayPanel.length * 0.65));
-      const panelTitle = state.chart.smallMultiples ? (state.chart.bubblePanelHeaders ? `<rect class="bubble-panel-header" x="${leftEdge}" y="${oy}" width="${headingWidth}" height="25" fill="#eeeeee"/><text x="${leftEdge + headingWidth / 2}" y="${oy + 17}" text-anchor="middle" font-size="${panelTitleSize}" font-weight="650" fill="#151515">${esc(displayPanel)}</text>` : `<text x="${leftEdge}" y="${oy + 18}" font-size="${panelTitleSize}" font-weight="650" fill="${fg}">${esc(displayPanel)}</text>`) : "";
+      const sideFont = Math.min(font + 1, Math.max(0, ys.length * cellH - 6) / Math.max(1, displayPanel.length));
+      const sideX = ox + titleGutter / 2 + sideFont * 0.35, sideY = top + ys.length * cellH / 2;
+      const panelTitle = !state.chart.smallMultiples ? "" : sideTitles ? `${state.chart.bubblePanelHeaders ? `<rect class="bubble-panel-header" x="${ox + 2}" y="${top}" width="${titleGutter - 4}" height="${ys.length * cellH}" fill="#eeeeee"/>` : ""}<text class="bubble-panel-title-side" x="${sideX}" y="${sideY}" transform="rotate(-90 ${sideX} ${sideY})" text-anchor="middle" font-size="${sideFont}" font-weight="650" fill="${state.chart.bubblePanelHeaders ? "#151515" : fg}">${esc(displayPanel)}</text>` : (state.chart.bubblePanelHeaders ? `<rect class="bubble-panel-header" x="${leftEdge}" y="${oy}" width="${headingWidth}" height="${titleBarHeight}" fill="#eeeeee"/><text x="${leftEdge + headingWidth / 2}" y="${oy + titleBarHeight / 2 + panelTitleSize * 0.35}" text-anchor="middle" font-size="${panelTitleSize}" font-weight="650" fill="#151515">${esc(displayPanel)}</text>` : `<text x="${leftEdge}" y="${oy + titleBarHeight / 2 + panelTitleSize * 0.35}" font-size="${panelTitleSize}" font-weight="650" fill="${fg}">${esc(displayPanel)}</text>`);
       const labels = `${panelTitle}${horizontalX ? `<text class="bubble-x-heading" x="${leftEdge - 8}" y="${top - (state.chart.bubbleN ? 30 : 8)}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(state.chart.bubbleX)}</text>` : ""}${state.chart.bubbleN ? `<text class="bubble-n-heading" x="${leftEdge - 8}" y="${top - 8}" text-anchor="end" font-size="${font}" fill="${fg}">n</text>${xs.map((x, i) => { const n = data.ns.get(JSON.stringify([panel, x])); if (n === undefined) return ""; const text = formatSize(n), size = Math.min(font, (cellW - 4) / (text.length * 0.6)); return `<text class="bubble-n" x="${leftEdge + (i + 0.5) * cellW}" y="${top - 8}" text-anchor="middle" font-size="${size}" fill="${fg}">${esc(text)}</text>`; }).join("")}` : ""}`;
       const marks = ys.map((y, yi) => xs.map((x, xi) => {
         const cell = data.cells.get(JSON.stringify([panel, x, y]));
@@ -3361,7 +3385,7 @@
         const cx = leftEdge + (xi + 0.5) * cellW, cy = top + (yi + 0.5) * cellH;
         const r = maxSize ? Math.sqrt(cell.size / maxSize) * radius : 0;
         const title = `${displayPanel ? `${displayPanel} / ` : ""}${y} / ${x}: ${state.chart.bubbleColor} ${format(cell.color)}, ${state.chart.bubbleSize} ${formatSize(cell.size)}`;
-        return cell.size === 0 ? `<circle class="bubble-zero" cx="${cx}" cy="${cy}" r="2" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-width="1"><title>${esc(title)}</title></circle>` : `<circle class="bubble-cell" cx="${cx}" cy="${cy}" r="${r}" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-opacity="0.2" stroke-width="0.5"><title>${esc(title)}</title></circle>`;
+        return cell.size === 0 ? `<circle class="bubble-zero" cx="${cx}" cy="${cy}" r="${Math.min(2, cellH * 0.32)}" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-width="1"><title>${esc(title)}</title></circle>` : `<circle class="bubble-cell" cx="${cx}" cy="${cy}" r="${r}" fill="${colorFor(cell.color)}" stroke="${fg}" stroke-opacity="0.2" stroke-width="0.5"><title>${esc(title)}</title></circle>`;
       }).join("")).join("");
       const axisTitleSize = Math.min(font, (xs.length * cellW - 8) / Math.max(1, String(state.chart.bubbleXAxisTitle || "").length * 0.6));
       const axisLabels = ys.map((y, i) => categoryTickVisible("Y", y) ? `<text x="${leftEdge - 8}" y="${top + (i + 0.5) * cellH + font * 0.35}" text-anchor="end" font-size="${font}" fill="${fg}">${esc(y)}</text>` : "").join("") + xs.map((x, i) => { if (!categoryTickVisible("X", x)) return ""; const xx = leftEdge + (i + 0.5) * cellW, yy = horizontalX ? top - (state.chart.bubbleN ? 30 : 8) : top + ys.length * cellH + 8; return horizontalX ? `<text class="bubble-x-top" x="${xx}" y="${yy}" text-anchor="middle" font-size="${font}" fill="${fg}">${esc(x)}</text>` : `<text x="${xx}" y="${yy}" transform="rotate(-90 ${xx} ${yy})" text-anchor="end" font-size="${font}" fill="${fg}">${esc(x)}</text>`; }).join("") + (state.chart.bubbleXAxisTitle ? `<text class="bubble-axis-title" x="${leftEdge + xs.length * cellW / 2}" y="${top + ys.length * cellH + xLabelHeight + font}" text-anchor="middle" font-size="${axisTitleSize}" fill="${fg}">${esc(state.chart.bubbleXAxisTitle)}</text>` : "");
