@@ -46,6 +46,7 @@ if ($token && !dataflow_valid_token((string) $token)) {
   <div id="app"></div>
   <script src="<?= $assetUrl('assets/vendor/html2canvas/html2canvas.min.js') ?>"></script>
   <script src="<?= $assetUrl('assets/vendor/jspdf/jspdf.umd.min.js') ?>"></script>
+  <script src="<?= $assetUrl('assets/vendor/fflate/index.js') ?>"></script>
   <script src="<?= $assetUrl('assets/js/tikz-export.js') ?>"></script>
   <script src="<?= $assetUrl('assets/js/app.js') ?>"></script>
 </body>

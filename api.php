@@ -46,8 +46,22 @@ try {
             json_response(['ok' => false, 'error' => 'Invalid project payload.'], 400);
         }
 
-        dataflow_write_project($token, $project);
+        dataflow_write_project($token, $project, true);
         json_response(['ok' => true, 'updatedAt' => gmdate('c')]);
+    }
+
+    if ($action === 'delete') {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' ||
+            ($_SERVER['HTTP_X_DATAFLOW_REQUEST'] ?? '') !== 'delete' ||
+            !str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') ||
+            (isset($_SERVER['HTTP_SEC_FETCH_SITE']) && !in_array($_SERVER['HTTP_SEC_FETCH_SITE'], ['same-origin', 'none'], true))) {
+            json_response(['ok' => false, 'error' => 'Invalid request.'], 403);
+        }
+        $body = json_decode(file_get_contents('php://input') ?: '', true);
+        $token = is_array($body) && is_string($body['token'] ?? null) ? $body['token'] : '';
+        if (!dataflow_valid_token($token)) json_response(['ok' => false, 'error' => 'Invalid project token.'], 400);
+        if (!dataflow_delete_project($token)) json_response(['ok' => false, 'error' => 'Project not found.'], 404);
+        json_response(['ok' => true]);
     }
 
     if ($action === 'link') {
