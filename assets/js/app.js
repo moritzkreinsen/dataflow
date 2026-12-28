@@ -3927,6 +3927,33 @@
     return categoryGrid(plot, positions.length, direction, positions);
   }
 
+  function stackedBarSegment(crossStart, crossSize, stackStart, stackEnd, segmentStart, segmentEnd, horizontal, color, title) {
+    const length = stackEnd - stackStart;
+    const a = Math.max(0, Math.min(length, segmentStart - stackStart));
+    const b = Math.max(a, Math.min(length, segmentEnd - stackStart));
+    const radius = Math.max(0, Math.min(Number(state.style.rounded) || 0, crossSize / 2, length / 2));
+    if (b <= a || crossSize <= 0) return "";
+    const point = (s, t) => horizontal ? `${stackStart + t},${crossStart + s}` : `${crossStart + s},${stackStart + t}`;
+    const inset = (t) => {
+      const d = Math.min(t, length - t);
+      return !radius || d >= radius ? 0 : radius - Math.sqrt(Math.max(0, radius * radius - (radius - d) ** 2));
+    };
+    const at = (t, right) => point(right ? crossSize - inset(t) : inset(t), t);
+    const breaks = [a, radius, length - radius, b].filter((t) => t >= a && t <= b).sort((x, y) => x - y).filter((t, i, list) => !i || t - list[i - 1] > 1e-9);
+    const sweep = horizontal ? 1 : 0;
+    let path = `M${at(a, false)}`;
+    for (let i = 1; i < breaks.length; i++) {
+      const previous = breaks[i - 1], current = breaks[i];
+      path += radius && (current <= radius || previous >= length - radius) ? ` A${radius},${radius} 0 0 ${sweep} ${at(current, false)}` : ` L${at(current, false)}`;
+    }
+    path += ` L${at(b, true)}`;
+    for (let i = breaks.length - 2; i >= 0; i--) {
+      const current = breaks[i], previous = breaks[i + 1];
+      path += radius && (previous <= radius || current >= length - radius) ? ` A${radius},${radius} 0 0 ${sweep} ${at(current, true)}` : ` L${at(current, true)}`;
+    }
+    return `<path class="stacked-bar-segment" d="${path} Z" fill="${color}"><title>${title}</title></path>`;
+  }
+
   function verticalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent, originalMatrix = matrix, labelBounds = plot) {
     const step = plot.w / Math.max(1, xValues.length);
     const gap = Math.min(18, step * 0.22);
@@ -3936,6 +3963,11 @@
     xValues.forEach((_, xi) => {
       let positive = 0;
       let negative = 0;
+      const values = matrix.map((row) => row[xi]).filter(Number.isFinite);
+      const positiveTotal = values.reduce((sum, value) => sum + Math.max(0, value), 0);
+      const negativeTotal = values.reduce((sum, value) => sum + Math.min(0, value), 0);
+      const stackTop = plot.y + plot.h - scaleRange(positiveTotal, min, max, plot.h);
+      const stackBottom = plot.y + plot.h - scaleRange(negativeTotal, min, max, plot.h);
       groups.forEach((group, gi) => {
         const value = matrix[gi][xi];
         if (value === null) return;
@@ -3950,7 +3982,8 @@
         const x = plot.x + step * xi + gap / 2 + (stacked ? 0 : gi * barW) + (backgroundComparisonEnabled() ? barW * 0.22 : 0);
         const y = Math.min(startY, endY);
         const title = `${esc(group)}: ${format(value)}`;
-        out += lollipop ? `<line class="lollipop-stem" x1="${x + barW / 2}" y1="${startY}" x2="${x + barW / 2}" y2="${endY}" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/><circle class="lollipop-dot" cx="${x + barW / 2}" cy="${endY}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : `<rect x="${x}" y="${y}" width="${Math.max(1, barW * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
+        const segmentWidth = Math.max(1, barW * (backgroundComparisonEnabled() ? 0.56 : 1) - 2);
+        out += lollipop ? `<line class="lollipop-stem" x1="${x + barW / 2}" y1="${startY}" x2="${x + barW / 2}" y2="${endY}" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/><circle class="lollipop-dot" cx="${x + barW / 2}" cy="${endY}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : stacked ? stackedBarSegment(x, segmentWidth, stackTop, stackBottom, y, y + h, false, colors[gi % colors.length], title) : `<rect x="${x}" y="${y}" width="${segmentWidth}" height="${h}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
         if (state.chart.showLabels) {
           const inside = !lollipop && h >= 22;
           const labelY = lollipop ? endY + (value < 0 ? 17 : -9) : inside ? y + Math.min(h - 6, h / 2 + 4) : Math.max(plot.y + 11, y - 4);
@@ -3958,11 +3991,11 @@
           labels.push({ x: centerX, y: labelY, text: percent ? `${format(value)} %` : format(value), color: colors[gi % colors.length], inside, forceSearch: stacked, avoidOverlap: stacked, ...(!inside && stacked ? { anchorX: centerX, anchorY: (startY + endY) / 2, anchorRadius: 0 } : {}), offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
         }
       });
-      const values = originalMatrix.map((row) => row[xi]).filter(Number.isFinite);
-      if (isStackedSeries() && state.chart.showStackTotals && values.length) {
+      const originalValues = originalMatrix.map((row) => row[xi]).filter(Number.isFinite);
+      if (isStackedSeries() && state.chart.showStackTotals && originalValues.length) {
         const x = plot.x + step * (xi + 0.5);
         const y = plot.y + plot.h - scaleRange(positive, min, max, plot.h) - 7;
-        labels.unshift({ x, y, text: format(values.reduce((sum, value) => sum + value, 0)), total: true, always: true, forceSearch: true, avoidOverlap: true });
+        labels.unshift({ x, y, text: format(originalValues.reduce((sum, value) => sum + value, 0)), total: true, always: true, forceSearch: true, avoidOverlap: true });
       }
     });
     return out + labelLayer(labels, labelBounds, fg);
@@ -3977,6 +4010,11 @@
       const groupHeight = Math.max(1, (step - 6) / (stacked ? 1 : Math.max(1, groups.length)));
       let positive = 0;
       let negative = 0;
+      const values = matrix.map((row) => row[index]).filter(Number.isFinite);
+      const positiveTotal = values.reduce((sum, value) => sum + Math.max(0, value), 0);
+      const negativeTotal = values.reduce((sum, value) => sum + Math.min(0, value), 0);
+      const stackLeft = plot.x + scaleRange(negativeTotal, min, max, plot.w);
+      const stackRight = plot.x + scaleRange(positiveTotal, min, max, plot.w);
       const categoryLabel = categoryTickVisible("X", category) ? `<text x="${plot.x - 8}" y="${plot.y + index * step + step / 2 + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.72">${esc(shorten(category, 14))}</text>` : "";
       return categoryLabel + groups.map((group, gi) => {
         const value = matrix[gi][index];
@@ -3989,7 +4027,8 @@
         const y = plot.y + index * step + 3 + (stacked ? 0 : gi * groupHeight) + (backgroundComparisonEnabled() ? groupHeight * 0.22 : 0);
         if (state.chart.showLabels) labels.push({ x: stacked ? (start + end) / 2 : end + (value < 0 ? -18 : 18), y: y + groupHeight * (backgroundComparisonEnabled() ? 0.28 : 0.5) + 4, text: percent ? `${format(value)} %` : format(value), color: colors[gi % colors.length], inside: stacked, offsets: [[0, 0], [0, -12], [0, 12]] });
         const title = `${esc(category)} / ${esc(group)}: ${format(value)}${percent ? " %" : ""}`;
-        return lollipop ? `<line class="lollipop-stem" x1="${start}" y1="${y + groupHeight / 2}" x2="${end}" y2="${y + groupHeight / 2}" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/><circle class="lollipop-dot" cx="${end}" cy="${y + groupHeight / 2}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : `<rect x="${Math.min(start, end)}" y="${y}" width="${Math.abs(end - start)}" height="${Math.max(1, groupHeight * (backgroundComparisonEnabled() ? 0.56 : 1) - 2)}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
+        const segmentHeight = Math.max(1, groupHeight * (backgroundComparisonEnabled() ? 0.56 : 1) - 2);
+        return lollipop ? `<line class="lollipop-stem" x1="${start}" y1="${y + groupHeight / 2}" x2="${end}" y2="${y + groupHeight / 2}" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/><circle class="lollipop-dot" cx="${end}" cy="${y + groupHeight / 2}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${title}</title></circle>` : stacked ? stackedBarSegment(y, segmentHeight, stackLeft, stackRight, Math.min(start, end), Math.max(start, end), true, colors[gi % colors.length], title) : `<rect x="${Math.min(start, end)}" y="${y}" width="${Math.abs(end - start)}" height="${segmentHeight}" rx="${state.style.rounded}" fill="${colors[gi % colors.length]}"><title>${title}</title></rect>`;
       }).join("");
     }).join("");
     return bars + labelLayer(labels, plot, fg);
