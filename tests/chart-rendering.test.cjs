@@ -887,4 +887,32 @@ const protectedLabel = context.chartTest.labelLayer([{ x: 50, y: 50, text: "0", 
 const backgroundRect = protectedLabel.match(/class="value-label-background" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/);
 assert.ok(backgroundRect);
 assert.equal(context.chartTest.labelIntersectsLine({ left: +backgroundRect[1], top: +backgroundRect[2], right: +backgroundRect[1] + +backgroundRect[3], bottom: +backgroundRect[2] + +backgroundRect[4] }, obstacle), false);
+Object.assign(state, mergeDefaults({}), { language: "en" });
+state.data.columns = ["Year", "Series", "Value"];
+state.data.rows = ["A", "B", "C", "D", "E"].flatMap((series, s) => Array.from({ length: 12 }, (_, i) => ({ Year: String(2010 + i), Series: series, Value: Number((0.2 + 0.12 * Math.sin(i * 1.1 + s * 1.5) + s * 0.003).toFixed(3)) })));
+Object.assign(state.chart, { type: "line", x: "Year", y: "Value", group: "Series", seriesLayout: "long", showLabels: true, labelDensity: "all", decimalPlaces: 3 });
+const denseSvg = renderChart();
+assert.equal((denseSvg.match(/class="value-label"/g) || []).length, 60);
+const denseBoxes = [...denseSvg.matchAll(/class="value-label-background" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4] }));
+assert.equal(denseBoxes.length, 60);
+for (let i = 0; i < denseBoxes.length; i++) for (let j = i + 1; j < denseBoxes.length; j++) {
+  const a = denseBoxes[i], b = denseBoxes[j];
+  assert.ok(!(a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y), `Dense labels ${i} and ${j} overlap`);
+}
+const leaders = [...denseSvg.matchAll(/class="value-label-leader" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g)];
+assert.ok(leaders.length > 0);
+assert.ok(denseSvg.lastIndexOf('class="value-label-leader"') < denseSvg.indexOf('class="value-label-background"'));
+const markerPoints = [...denseSvg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => [+m[1], +m[2]]);
+leaders.forEach((leader) => assert.ok(markerPoints.some(([x, y]) => Math.abs(x - +leader[1]) < 1e-8 && Math.abs(y - +leader[2]) < 1e-8)));
+state.data.rows = Array.from({ length: 8 }, (_, s) => Array.from({ length: 20 }, (_, i) => ({ Year: String(2000 + i), Series: `S${s}`, Value: Number((0.2 + 0.1 * Math.sin(i + s)).toFixed(3)) }))).flat();
+const veryDenseSvg = renderChart();
+assert.equal((veryDenseSvg.match(/class="value-label"/g) || []).length, 160);
+assert.doesNotMatch(veryDenseSvg, /NaN|Infinity|undefined/);
+const veryDenseBoxes = [...veryDenseSvg.matchAll(/class="value-label-background" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4] }));
+let veryDenseOverlaps = 0;
+for (let i = 0; i < veryDenseBoxes.length; i++) for (let j = i + 1; j < veryDenseBoxes.length; j++) {
+  const a = veryDenseBoxes[i], b = veryDenseBoxes[j];
+  if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) veryDenseOverlaps++;
+}
+assert.equal(veryDenseOverlaps, 0, `Unexpected dense-label overlaps: ${veryDenseOverlaps}`);
 console.log("Chart rendering regression tests passed.");

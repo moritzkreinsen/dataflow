@@ -66,7 +66,9 @@ Point charts share the line chart's data, axis and series settings, but show
 markers without connecting lines. Switching between these two types preserves
 the settings. Value labels are drawn above the series with a background for
 legibility. The all-values mode searches additional positions and retains every
-label; extremely dense charts may still require a larger output size.
+label; labels moved far from their points get subtle connecting lines. These
+are included in PNG, SVG and TikZ exports. Extremely dense charts may still
+require a larger output size to avoid overlaps.
 
 Single-series, unstacked columns and horizontal bars can show a second numeric
 column as a wider, translucent background comparison. Both series use the same

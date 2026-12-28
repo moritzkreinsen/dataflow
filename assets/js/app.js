@@ -3710,6 +3710,7 @@
 
   function labelIntersectsLine(box, segment) {
     const [a, b] = segment, dx = b[0] - a[0], dy = b[1] - a[1];
+    if (Math.max(a[0], b[0]) < box.left || Math.min(a[0], b[0]) > box.right || Math.max(a[1], b[1]) < box.top || Math.min(a[1], b[1]) > box.bottom) return false;
     let start = 0, end = 1;
     for (const [p, q] of [[-dx, a[0] - box.left], [dx, box.right - a[0]], [-dy, a[1] - box.top], [dy, box.bottom - a[1]]]) {
       if (p === 0) { if (q < 0) return false; continue; }
@@ -3722,7 +3723,7 @@
 
   function labelLayer(candidates, bounds, fg, lineSegments = null) {
     if (state.chart.labelDensity === "none") return "";
-    const placed = [], backgrounds = [], texts = [];
+    const placed = [], leaders = [], backgrounds = [], texts = [];
     const margin = 3;
     const fontSize = labelFontSize("valueFontSize");
     candidates.forEach((candidate) => {
@@ -3731,28 +3732,40 @@
       const height = fontSize * 1.1;
       const allOffsets = candidate.offsets || [[0, 0]];
       const offsets = state.chart.labelDensity === "all" ? [...allOffsets] : [allOffsets[0]];
-      if (state.chart.labelDensity === "all") for (let i = 1; i <= 8; i++) {
-        const dy = i * (height + 7), dx = i * (width + 8);
-        offsets.push([0, -dy], [0, dy], [-dx, 0], [dx, 0], [-dx, -dy], [dx, -dy], [-dx, dy], [dx, dy]);
+      if (state.chart.labelDensity === "all") {
+        for (let ring = 1; ring <= 5; ring++) {
+          for (let ix = -ring; ix <= ring; ix++) for (let iy = -ring; iy <= ring; iy++) {
+            if (Math.max(Math.abs(ix), Math.abs(iy)) === ring) offsets.push([ix * (width + 7), iy * (height + 7)]);
+          }
+        }
+        offsets.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2 || a[1] - b[1]);
       }
       let fallback = null, chosen = null;
       for (const offset of offsets) {
         const x = Math.max(bounds.x + width / 2, Math.min(bounds.x + bounds.w - width / 2, candidate.x + offset[0]));
         const y = Math.max(bounds.y + height, Math.min(bounds.y + bounds.h, candidate.y + offset[1]));
         const box = { left: x - width / 2 - margin, right: x + width / 2 + margin, top: y - height - margin, bottom: y + margin };
-        const collides = placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
-        if (!fallback || (fallback.collides && !collides)) fallback = { x, y, box, collides };
-        if (!collides && !(lineSegments && lineSegments.some((segment) => labelIntersectsLine(box, segment)))) { chosen = { x, y, box }; break; }
+        const overlap = placed.reduce((sum, other) => sum + Math.max(0, Math.min(box.right, other.right) - Math.max(box.left, other.left)) * Math.max(0, Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top)), 0);
+        const lineHits = !overlap && lineSegments ? lineSegments.reduce((sum, segment) => sum + Number(labelIntersectsLine(box, segment)), 0) : 0;
+        const distance = Math.hypot(x - candidate.x, y - candidate.y);
+        const score = (overlap ? 1e9 + overlap * 10000 : 0) + lineHits * 100 + distance;
+        if (!fallback || score < fallback.score) fallback = { x, y, box, score };
+        if (!overlap && !lineHits) { chosen = { x, y, box }; break; }
       }
       chosen ||= state.chart.labelDensity === "all" ? fallback : null;
       if (!chosen) return;
       const { x, y, box } = chosen;
       placed.push(box);
       const color = state.chart.valueLabelsSeriesColor && candidate.color ? candidate.color : fg;
+      if (state.chart.labelDensity === "all" && Number.isFinite(candidate.anchorX) && Number.isFinite(candidate.anchorY)) {
+        const endX = Math.max(x - width / 2 - 2, Math.min(x + width / 2 + 2, candidate.anchorX));
+        const endY = Math.max(y - height, Math.min(y + 2, candidate.anchorY));
+        if (Math.hypot(endX - candidate.anchorX, endY - candidate.anchorY) > Math.max(25, markerRadius() + 12)) leaders.push(`<line class="value-label-leader" x1="${candidate.anchorX}" y1="${candidate.anchorY}" x2="${endX}" y2="${endY}" stroke="${esc(candidate.color || fg)}" stroke-width="0.8" opacity="0.65"/>`);
+      }
       if (lineSegments || (state.chart.valueLabelsSeriesColor && candidate.color && candidate.inside)) backgrounds.push(`<rect class="value-label-background" x="${x - width / 2 - 2}" y="${y - height}" width="${width + 4}" height="${height + 2}" fill="${esc(state.style.dark ? "#161819" : state.style.background)}"/>`);
       texts.push(`<text class="value-label" x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="650" fill="${esc(color)}">${esc(text)}</text>`);
     });
-    return backgrounds.join("") + texts.join("");
+    return leaders.join("") + backgrounds.join("") + texts.join("");
   }
 
   function labelFontSize(key) {
@@ -3953,7 +3966,7 @@
     const atStart = index === 0;
     const atEnd = index === pointCount - 1;
     const x = atStart ? point[0] + 6 : atEnd ? point[0] - 6 : point[0];
-    return { x, y, text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13], [12, 0], [-12, 0]] };
+    return { x, y, anchorX: point[0], anchorY: point[1], text: format(point[2]), offsets: [[0, 0], [0, -13], [0, 13], [12, 0], [-12, 0]] };
   }
 
   let legendMeasureContext;
@@ -4133,7 +4146,7 @@
           if (state.chart.showSymbols || pointsOnly) appendLabelMarkers(labelLines, points);
           marks = `${area}${band}${pointsOnly ? "" : `<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>`}${points.map((point, index) => point && (state.chart.showSymbols || pointsOnly) ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
         }
-        if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), color: colors[gi % colors.length], offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg, state.chart.type === "bar" ? null : labelLines);
+        if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, ...(state.chart.type === "bar" ? {} : { anchorX: point[0], anchorY: point[1] }), text: format(point[2]), color: colors[gi % colors.length], offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg, state.chart.type === "bar" ? null : labelLines);
         const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
         let lastTick = -Infinity;
         const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
@@ -4274,7 +4287,7 @@
       const barWidth = step * 0.65 / Math.max(1, barSeries.length);
       const offset = type === "bar" ? (barIndex - (barSeries.length - 1) / 2) * barWidth : 0;
       const points = values.map((value, index) => value === null ? null : [plot.x + (index + 0.5) * step + offset, plot.y + plot.h - scaleRange(value, min, max, plot.h), value, index]);
-      if (state.chart.showLabels) points.forEach((point) => { if (point) labels.push({ x: point[0], y: point[1] - 8, text: formatDual(point[2], axis), color, offsets: [[0, 0], [0, -13], [0, 13]] }); });
+      if (state.chart.showLabels) points.forEach((point) => { if (point) labels.push({ x: point[0], y: point[1] - 8, ...(type === "bar" ? {} : { anchorX: point[0], anchorY: point[1] }), text: formatDual(point[2], axis), color, offsets: [[0, 0], [0, -13], [0, 13]] }); });
       if (type === "bar") {
         return points.map((point) => point ? `<rect x="${point[0] - barWidth / 2}" y="${Math.min(zeroY, point[1])}" width="${barWidth}" height="${Math.abs(point[1] - zeroY)}" rx="${state.style.rounded}" fill="${color}" opacity="0.85"><title>${esc(primary[point[3]].x)} / ${esc(name)}: ${formatDual(point[2], axis)}</title></rect>` : "").join("");
       }
@@ -4614,7 +4627,7 @@
       const x = plot.x + scaleRange(tx(row.x), tx(minX), tx(maxX), plot.w);
       const y = plot.y + plot.h - scaleRange(ty(row.y), ty(minY), ty(maxY), plot.h);
       const radius = (row.size === null || !state.chart.scatterSize ? 5 : Math.max(2, maxSize ? Math.sqrt(row.size / maxSize) * 18 : 0)) * markerRadius() / 4;
-      if (state.chart.showLabels) labels.push({ x: x + 12, y: y - radius - 4, text: format(row.y), color: colors[groups.indexOf(row.group) % colors.length], offsets: [[0, 0], [-24, 0], [0, 15], [0, -15], [20, 12]] });
+      if (state.chart.showLabels) labels.push({ x: x + 12, y: y - radius - 4, anchorX: x, anchorY: y, text: format(row.y), color: colors[groups.indexOf(row.group) % colors.length], offsets: [[0, 0], [-24, 0], [0, 15], [0, -15], [20, 12]] });
       const description = `${row.label ? `${row.label}: ` : ""}${format(row.x)} / ${format(row.y)}${row.group ? ` (${row.group})` : ""}${row.size !== null ? `, ${format(row.size)}` : ""}`;
       const color = colors[groups.indexOf(row.group) % colors.length];
       const bar = confidenceEnabled() ? confidenceErrorBar(x, plot.y + plot.h - scaleRange(ty(row.lower), ty(minY), ty(maxY), plot.h), plot.y + plot.h - scaleRange(ty(row.upper), ty(minY), ty(maxY), plot.h), color) : "";
