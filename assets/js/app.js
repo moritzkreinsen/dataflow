@@ -123,6 +123,8 @@
   Object.assign(translations.en, { scatterTrend: "Linear trend line", trendNone: "None", trendOverall: "All data", trendGroups: "Per group", trendLogError: "Linear trend lines require linear axes.", trendLabel: "Linear regression", trendSlope: "Slope", trendInsufficient: "A trend line requires at least two points with different X values." });
   Object.assign(translations.de, { backgroundComparison: "Vergleich im Hintergrund", backgroundComparisonHint: "Für eine einzelne Datenreihe ohne Stapelung; fehlende Vergleichswerte bleiben leer.", backgroundComparisonError: "Für den Hintergrund eine andere numerische Spalte und Summe oder Durchschnitt wählen." });
   Object.assign(translations.en, { backgroundComparison: "Background comparison", backgroundComparisonHint: "For a single, unstacked series; missing comparison values remain empty.", backgroundComparisonError: "Choose a different numeric background column and sum or average aggregation." });
+  Object.assign(translations.de, { stackTotals: "Gesamtsumme je Säule anzeigen", stackTotalsHint: "Summe der Originalwerte; auch bei einer 100-%-Stapelung." });
+  Object.assign(translations.en, { stackTotals: "Show total for each column", stackTotalsHint: "Sum of the original values, including for 100% stacks." });
   Object.assign(translations.de, { lollipop: "Punktbalken (Lollipop)" });
   Object.assign(translations.en, { lollipop: "Lollipop bars" });
   Object.assign(translations.de, { areaStackMode: "Flächendarstellung", areaOverlay: "Überlagert", areaStacked: "Gestapelt", areaPercent: "Auf 100 % gestapelt", areaStackNegative: "Gestapelte Flächen benötigen nichtnegative Werte.", areaStackEmpty: "Für gestapelte Flächen werden vollständige Datenreihen benötigt; für 100 % muss mindestens eine Summe größer als null sein.", areaStackHint: "Bei fehlenden Werten bleibt der gesamte Zeitpunkt als Lücke. Konfidenzbänder sind nur bei überlagerten Flächen verfügbar." });
@@ -626,6 +628,7 @@
       horizontal: false,
       stacked: false,
       stackedPercent: false,
+      showStackTotals: false,
       showLegend: true,
       showGrid: true,
       gridHorizontal: null,
@@ -1554,6 +1557,7 @@
     }
     if (type === "bar" && !state.chart.smallMultiples) controls.push(toggle("chart.horizontal", t("horizontalBars")));
     if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples) controls.push(toggle("chart.stacked", t("stackSeries")), toggle("chart.stackedPercent", t("stackPercent")));
+    if (type === "bar" && !state.chart.horizontal && !state.chart.smallMultiples && isStackedSeries()) controls.push(toggle("chart.showStackTotals", t("stackTotals")), `<p class="hint">${esc(t("stackTotalsHint"))}</p>`);
     if (["bar", "barHorizontal"].includes(type) && !state.chart.smallMultiples && !state.chart.stacked && !state.chart.stackedPercent) controls.push(toggle("chart.lollipop", t("lollipop")));
     if ((["bar", "barHorizontal", "line", "area", "dot", "dual", "seats"].includes(type) && !(state.chart.smallMultiples && ["bar", "barHorizontal", "line", "area"].includes(type))) || (type === "pie" && state.chart.smallMultiples) || (type === "scatter" && state.chart.scatterGroup)) controls.push(toggle("chart.showLegend", t("showLegend")));
     if (["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(...["Horizontal", "Vertical"].map((direction) => `<label class="toggle-line"><span>${esc(t(`grid${direction}`))}</span><input type="checkbox" data-grid-direction="${direction.toLowerCase()}"${gridEnabled(direction.toLowerCase()) ? " checked" : ""}></label>`));
@@ -1911,6 +1915,7 @@
           input.dataset.bind === "chart.heatmapPalette" ||
           input.dataset.bind === "chart.seriesLayout" ||
           input.dataset.bind === "chart.group" ||
+          input.dataset.bind === "chart.horizontal" ||
           input.dataset.bind === "chart.stacked" ||
           input.dataset.bind === "chart.stackedPercent" ||
           input.dataset.bind === "chart.lollipop" ||
@@ -3541,7 +3546,8 @@
       w: width - pad * 2 - 38 - yAxisTitleSpace,
       h: height - pad - 46 - xAxisTitleSpace - legendHeight
     };
-    const labelHeadroom = (type === "line" || (type === "area" && !areaLayers.length)) ? valueLabelHeadroom(groups.length, plot.h) : 0;
+    const stackTotals = type === "bar" && !horizontal && isStackedSeries() && state.chart.showStackTotals;
+    const labelHeadroom = stackTotals ? labelFontSize("valueFontSize") * 2 + 8 : (type === "line" || (type === "area" && !areaLayers.length)) ? valueLabelHeadroom(groups.length, plot.h) : 0;
     plot.y += labelHeadroom;
     plot.h -= labelHeadroom;
     const labelBounds = { ...plot, y: plot.y - labelHeadroom, h: plot.h + labelHeadroom };
@@ -3568,7 +3574,7 @@
     const zeroLine = !showZero ? "" : horizontal ? `<line x1="${zero}" x2="${zero}" y1="${plot.y}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.45"/>` : `<line x1="${plot.x}" x2="${plot.x + plot.w}" y1="${zero}" y2="${zero}" stroke="${fg}" opacity="0.45"/>`;
 
     let body = "";
-    if (type === "bar") body = state.chart.horizontal ? horizontalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked) : verticalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked);
+    if (type === "bar") body = state.chart.horizontal ? horizontalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked) : verticalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked, matrix, labelBounds);
     if (type === "barHorizontal") body = horizontalBars(xValues, groups, displayMatrix, plot, min, max, colors, fg, percentStacked);
     if (type === "line" || type === "area") body = areaLayers.length ? stackedAreaChart(xValues, groups, areaLayers, plot, min, max, colors, fg) : lineChart(type, xValues, groups, matrix, plot, min, max, colors, fg, labelBounds);
     if (hasBackground) body = backgroundBars(xValues, backgroundValues, plot, min, max, colors[1 % colors.length], horizontal) + body;
@@ -3801,17 +3807,18 @@
   }
 
   function labelLayer(candidates, bounds, fg, lineSegments = null) {
-    if (state.chart.labelDensity === "none") return "";
     const placed = [], leaders = [], backgrounds = [], texts = [];
     const margin = 3;
     const fontSize = labelFontSize("valueFontSize");
     candidates.forEach((candidate) => {
+      if (state.chart.labelDensity === "none" && !candidate.always) return;
       const text = String(candidate.text ?? "");
       const width = Math.max(12, text.length * fontSize * 0.56);
       const height = fontSize * 1.1;
       const allOffsets = candidate.offsets || [[0, 0]];
-      const offsets = state.chart.labelDensity === "all" ? [...allOffsets] : [allOffsets[0]];
-      const verticalFirst = state.chart.labelDensity === "all" && Number.isFinite(candidate.anchorX) && Number.isFinite(candidate.anchorY);
+      const searchAll = state.chart.labelDensity === "all" || candidate.forceSearch;
+      const offsets = searchAll ? [...allOffsets] : [allOffsets[0]];
+      const verticalFirst = searchAll && Number.isFinite(candidate.anchorX) && Number.isFinite(candidate.anchorY);
       const baseX = verticalFirst ? candidate.anchorX : candidate.x;
       const baseY = verticalFirst ? candidate.anchorY - (candidate.anchorRadius ?? markerRadius()) - 6 : candidate.y;
       if (verticalFirst) {
@@ -3819,7 +3826,7 @@
         const rows = Math.ceil(bounds.h / (height + 7));
         for (let row = 0; row <= rows; row++) offsets.push([0, -row * (height + 7)]);
         for (let col = 1; col <= Math.min(12, Math.ceil(bounds.w / (width + 7))); col++) for (let row = 0; row <= rows; row++) offsets.push([-col * (width + 7), -row * (height + 7)], [col * (width + 7), -row * (height + 7)]);
-      } else if (state.chart.labelDensity === "all") {
+      } else if (searchAll) {
         for (let ring = 1; ring <= 5; ring++) {
           for (let ix = -ring; ix <= ring; ix++) for (let iy = -ring; iy <= ring; iy++) {
             if (Math.max(Math.abs(ix), Math.abs(iy)) === ring) offsets.push([ix * (width + 7), iy * (height + 7)]);
@@ -3840,18 +3847,18 @@
         if (!fallback || score < fallback.score) fallback = { x, y, box, score };
         if (!overlap && !lineHits) { chosen = { x, y, box }; break; }
       }
-      chosen ||= state.chart.labelDensity === "all" ? fallback : null;
+      chosen ||= searchAll && !candidate.avoidOverlap ? fallback : null;
       if (!chosen) return;
       const { x, y, box } = chosen;
       placed.push(box);
       const color = state.chart.valueLabelsSeriesColor && candidate.color ? candidate.color : fg;
-      if (state.chart.labelDensity === "all" && Number.isFinite(candidate.anchorX) && Number.isFinite(candidate.anchorY)) {
+      if (searchAll && Number.isFinite(candidate.anchorX) && Number.isFinite(candidate.anchorY)) {
         const endX = Math.max(x - width / 2 - 2, Math.min(x + width / 2 + 2, candidate.anchorX));
         const endY = Math.max(y - height, Math.min(y + 2, candidate.anchorY));
         if (Math.hypot(endX - candidate.anchorX, endY - candidate.anchorY) > Math.max(25, markerRadius() + 12)) leaders.push({ x1: candidate.anchorX, y1: candidate.anchorY, x2: endX, y2: endY, color: candidate.color || fg });
       }
       if (state.chart.valueLabelBackground !== false && state.chart.type !== "heatmap") backgrounds.push(`<rect class="value-label-background" x="${x - width / 2 - 2}" y="${y - height}" width="${width + 4}" height="${height + 2}" fill="${esc(state.style.dark ? "#161819" : state.style.background)}"/>`);
-      texts.push(`<text class="value-label" x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="650" fill="${esc(color)}">${esc(text)}</text>`);
+      texts.push(`<text class="value-label${candidate.total ? " stack-total-label" : ""}" x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="650" fill="${esc(color)}">${esc(text)}</text>`);
     });
     return leaders.map((leader) => labelLeaderPieces(leader, placed)).join("") + backgrounds.join("") + texts.join("");
   }
@@ -3901,7 +3908,7 @@
     return categoryGrid(plot, positions.length, direction, positions);
   }
 
-  function verticalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent) {
+  function verticalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent, originalMatrix = matrix, labelBounds = plot) {
     const step = plot.w / Math.max(1, xValues.length);
     const gap = Math.min(18, step * 0.22);
     const lollipop = state.chart.lollipop && !state.chart.smallMultiples && !isStackedSeries();
@@ -3928,11 +3935,18 @@
         if (state.chart.showLabels) {
           const inside = !lollipop && h >= 22;
           const labelY = lollipop ? endY + (value < 0 ? 17 : -9) : inside ? y + Math.min(h - 6, h / 2 + 4) : Math.max(plot.y + 11, y - 4);
-          labels.push({ x: x + barW * (backgroundComparisonEnabled() ? 0.28 : 0.5), y: labelY, text: percent ? `${format(value)} %` : format(value), color: colors[gi % colors.length], inside, offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
+          const centerX = x + barW * (backgroundComparisonEnabled() ? 0.28 : 0.5);
+          labels.push({ x: centerX, y: labelY, text: percent ? `${format(value)} %` : format(value), color: colors[gi % colors.length], inside, forceSearch: stacked, avoidOverlap: stacked, ...(!inside && stacked ? { anchorX: centerX, anchorY: (startY + endY) / 2, anchorRadius: 0 } : {}), offsets: inside ? [[0, 0]] : [[0, 0], [0, -13], [0, 13]] });
         }
       });
+      const values = originalMatrix.map((row) => row[xi]).filter(Number.isFinite);
+      if (isStackedSeries() && state.chart.showStackTotals && values.length) {
+        const x = plot.x + step * (xi + 0.5);
+        const y = plot.y + plot.h - scaleRange(positive, min, max, plot.h) - 7;
+        labels.unshift({ x, y, text: format(values.reduce((sum, value) => sum + value, 0)), total: true, always: true, forceSearch: true, avoidOverlap: true });
+      }
     });
-    return out + labelLayer(labels, plot, fg);
+    return out + labelLayer(labels, labelBounds, fg);
   }
 
   function horizontalBars(xValues, groups, matrix, plot, min, max, colors, fg, percent) {
