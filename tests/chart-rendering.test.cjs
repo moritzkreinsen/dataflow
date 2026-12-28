@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, stackedBarSegment, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format, bubbleHeatmapData, labelLayer, labelIntersectsLine, configuredTicks, niceTicks, axisTickFormatter }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, stackedBarSegment, verticalBars, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format, bubbleHeatmapData, labelLayer, labelIntersectsLine, configuredTicks, niceTicks, axisTickFormatter }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}), querySelector: () => null }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -60,6 +60,28 @@ for (const type of ["interval", "arrow", "bullet", "bar", "barHorizontal", "line
   const svg = renderChart();
   assert.match(svg, /<svg/);
   assert.doesNotMatch(svg, /(?:NaN|Infinity|undefined)/, `${type} contains invalid geometry`);
+}
+{
+  const saved = JSON.parse(JSON.stringify(state.chart));
+  Object.assign(state.chart, { type: "bar", stacked: true, stackedPercent: false, showLabels: true, showStackTotals: true, labelDensity: "all", valueFontSize: 11, valueLabelBackground: true });
+  const svg = context.chartTest.verticalBars(["18"], ["Blue", "Red", "Yellow", "Green"], [[7], [10], [0], [0]], { x: 0, y: 30, w: 80, h: 300 }, 0, 100, ["#00f", "#f00", "#ff0", "#0f0"], "#111", false, [[7], [10], [0], [0]], { x: 0, y: 0, w: 80, h: 330 });
+  const labels = [...svg.matchAll(/<text class="value-label(?: stack-total-label)?" x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)<\/text>/g)].map((m) => ({ x: +m[1], y: +m[2], value: m[3] }));
+  const blue = labels.find((label) => label.value === "7"), red = labels.find((label) => label.value === "10"), total = labels.find((label) => label.value === "17");
+  assert.ok(blue && red && total);
+  assert.equal(blue.x, red.x);
+  assert.equal(red.x, total.x);
+  assert.ok(blue.y > red.y && red.y > total.y, "segment values and total follow stack order");
+  assert.ok(blue.y > 309 && blue.y < 330, "blue label lies inside its segment");
+  assert.ok(red.y > 279 && red.y < 309, "red label lies inside its segment");
+  assert.equal(labels.filter((label) => label.value === "0").length, 2);
+  const tight = context.chartTest.verticalBars(["18"], ["Blue", "Red", "Yellow", "Green"], [[7], [10], [0], [0]], { x: 0, y: 30, w: 80, h: 100 }, 0, 100, ["#00f", "#f00", "#ff0", "#0f0"], "#111", false, [[7], [10], [0], [0]], { x: 0, y: 0, w: 80, h: 130 });
+  const tightLabels = [...tight.matchAll(/<text class="value-label(?: stack-total-label)?" x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)<\/text>/g)].map((m) => ({ x: +m[1], y: +m[2], value: m[3] }));
+  const tightBlue = tightLabels.find((label) => label.value === "7"), tightRed = tightLabels.find((label) => label.value === "10"), tightTotal = tightLabels.find((label) => label.value === "17");
+  assert.ok(tightBlue && tightRed && tightTotal);
+  assert.equal(tightBlue.x, tightRed.x);
+  assert.equal(tightRed.x, tightTotal.x);
+  assert.ok(tightBlue.y > tightRed.y && tightRed.y > tightTotal.y, "displaced labels remain ordered");
+  Object.assign(state.chart, saved);
 }
 {
   const savedRadius = state.style.rounded;
