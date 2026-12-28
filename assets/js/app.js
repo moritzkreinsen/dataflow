@@ -57,6 +57,8 @@
   Object.assign(translations.en, { numberFormat: "Number format", decimalPlaces: "Decimal places", valuePrefix: "Prefix", valueSuffix: "Suffix / unit", customRange: "Custom axis range", axisMin: "Minimum", axisMax: "Maximum", axisRangeHint: "Leave blank for automatic limits.", invalidRange: "The axis range must be valid and include all displayed values." });
   Object.assign(translations.de, { primaryType: "Darstellung linke Achse", secondaryType: "Darstellung rechte Achse", seriesPoints: "Punkte", dualExplain: "Die beiden Reihen verwenden jeweils ihre eigene Y-Achse." });
   Object.assign(translations.en, { primaryType: "Left axis display", secondaryType: "Right axis display", seriesPoints: "Points", dualExplain: "Each series uses its own Y axis." });
+  Object.assign(translations.de, { pointChart: "Punktdiagramm" });
+  Object.assign(translations.en, { pointChart: "Point chart" });
   Object.assign(translations.de, { leftUnit: "Einheit linke Achse", rightUnit: "Einheit rechte Achse" });
   Object.assign(translations.en, { leftUnit: "Left axis unit", rightUnit: "Right axis unit" });
   Object.assign(translations.de, { extraSeries: "Weitere Reihen", addSeries: "Reihe hinzufügen", removeSeries: "Reihe entfernen", seriesColumn: "Wertespalte", seriesType: "Darstellung", seriesAxis: "Achse", axisLeft: "Links", axisRight: "Rechts", noMoreSeries: "Keine weitere numerische Spalte verfügbar." });
@@ -454,6 +456,7 @@
     const year = de ? "Jahr" : "Year", population = de ? "Bevölkerung" : "Population", region = de ? "Region" : "Region";
     const timeRows = names.flatMap((name, i) => [2019, 2020, 2021, 2022, 2023].map((value, j) => ({ [year]: String(value), [region]: name, [population]: 85 + i * 17 + j * (i + 2) })));
     add(de ? "Bevölkerungsentwicklung nach Region" : "Population change by region", de ? "Fiktiver Index; jede Region wird separat dargestellt." : "Fictional index; each region is shown separately.", [year, region, population], timeRows, { type: "line", x: year, y: population, group: region, smallMultiples: true, multipleColumns: 2, multipleScale: "shared" });
+    add(de ? "Bevölkerungsindex nach Jahr" : "Population index by year", de ? "Fiktive Beobachtungen einzelner Regionen ohne Verbindungslinien." : "Fictional observations by region without connecting lines.", [year, region, population], timeRows, { type: "line", linePointsOnly: true, x: year, y: population, group: region, showLegend: true });
     const energySource = de ? "Energiequelle" : "Energy source", generation = de ? "Erzeugung (GWh)" : "Generation (GWh)";
     const energyNames = de ? ["Wind", "Solar", "Wasserkraft"] : ["Wind", "Solar", "Hydropower"];
     const energyRows = energyNames.flatMap((name, i) => [2020, 2021, 2022, 2023, 2024].map((value, j) => ({ [year]: String(value), [energySource]: name, [generation]: [[45, 50, 56, 64, 71], [15, 21, 28, 36, 45], [31, 33, 30, 32, 34]][i][j] })));
@@ -626,6 +629,7 @@
       showLabels: false,
       valueLabelsSeriesColor: false,
       showSymbols: true,
+      linePointsOnly: false,
       waterfallTotal: true,
       xAxisLabelMode: "none",
       xAxisLabel: "",
@@ -1258,6 +1262,7 @@
           ${typeButton("barHorizontal", t("horizontalBar"), iconHorizontalBars())}
           ${typeButton("splitBars", t("splitBars"), iconHorizontalBars())}
           ${typeButton("line", t("line"), iconLine())}
+          ${typeButton("linePoints", t("pointChart"), iconScatter())}
           ${typeButton("area", t("area"), iconArea())}
           ${typeButton("dot", t("dot"), iconDot())}
           ${typeButton("scatter", t("scatter"), iconScatter())}
@@ -1543,7 +1548,7 @@
     if (type === "splitBars") controls.push(toggle("chart.showLabels", t("showValues")));
     if (["bar", "barHorizontal", "line", "area", "dot", "scatter", "dual", "waterfall", "heatmap", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.showLabels", t("showValues")));
     if (["bar", "barHorizontal", "splitBars", "line", "area", "dot", "scatter", "dual", "waterfall", "interval", "arrow", "bullet"].includes(type)) controls.push(toggle("chart.valueLabelsSeriesColor", t("valueLabelsSeriesColor")));
-    if (["line", "area"].includes(type)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
+    if (["line", "area"].includes(type) && !(type === "line" && state.chart.linePointsOnly)) controls.push(toggle("chart.curve", t("smoothLines")), toggle("chart.showSymbols", t("showSymbols")));
     if (type === "waterfall") controls.push(toggle("chart.waterfallTotal", t("waterfallTotal")));
     if (type === "pie") controls.push(toggle("chart.donut", t("donut")));
     if (type === "table") controls.push(`<label>${esc(t("tableFontSize"))}<input type="number" min="8" max="32" step="1" data-bind="chart.tableFontSize" value="${esc(state.chart.tableFontSize ?? 12)}"></label>`, toggle("chart.tableSearchable", t("searchable")), toggle("chart.tablePagination", t("pagination")), toggle("chart.tableStickyFirst", t("stickyFirstColumn")), toggle("chart.tableCompact", t("compactTable")), toggle("chart.tableSortable", t("sortableColumns")), toggle("chart.tableHighlightFirst", t("highlightFirstRow")), toggle("chart.tableMobileCards", t("mobileCards")));
@@ -1810,7 +1815,8 @@
   }
 
   function typeButton(type, label, icon) {
-    return `<button class="type-button ${state.chart.type === type ? "active" : ""}" data-type="${type}">${icon}<span>${label}</span></button>`;
+    const active = type === "linePoints" ? state.chart.type === "line" && state.chart.linePointsOnly : state.chart.type === type && (type !== "line" || !state.chart.linePointsOnly);
+    return `<button class="type-button ${active ? "active" : ""}" data-type="${type}">${icon}<span>${label}</span></button>`;
   }
 
   function option(value, label, selected) {
@@ -2135,7 +2141,9 @@
 
     document.querySelectorAll("[data-type]").forEach((button) => {
       button.addEventListener("click", () => {
-        state.chart.type = button.dataset.type;
+        const selected = button.dataset.type;
+        state.chart.type = selected === "linePoints" ? "line" : selected;
+        if (selected === "line" || selected === "linePoints") state.chart.linePointsOnly = selected === "linePoints";
         normalizeChartColumns();
         updateAndSave(true);
       });
@@ -3590,7 +3598,7 @@
       return `${gridEnabled("horizontal") ? `<line class="grid-horizontal" x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${fg}" opacity="0.12"/>` : ""}<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" font-size="${labelFontSize("axisFontSize")}" fill="${fg}" opacity="0.62">${format(value)}</text>`;
     }).join("");
     const transformed = matrix.map((row) => row.map((value) => value === null ? null : Math.log10(value) - logMin));
-    const labels = [];
+    const labels = [], lineSegments = [];
     const step = plot.w / Math.max(1, xValues.length);
     const body = groups.map((group, gi) => {
       const points = transformed[gi].map((value, xi) => value === null ? null : [xPosition(xValues, xi, plot), plot.y + plot.h - value / (logMax - logMin) * plot.h, matrix[gi][xi]]);
@@ -3598,11 +3606,13 @@
       points.forEach((point) => { if (point) segments[segments.length - 1].push(point); else segments.push([]); });
       const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
       if (state.chart.showLabels) points.forEach((point, i) => { if (point) labels.push({ ...lineLabelCandidate(point, i, points.length, gi, groups.length), color: colors[gi % colors.length] }); });
-      const markers = state.chart.showSymbols ? points.map((point, index) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(point[2])}</title></circle>` : "").join("") : "";
+      const markers = state.chart.showSymbols || state.chart.linePointsOnly ? points.map((point, index) => point ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])} / ${esc(group)}: ${format(point[2])}</title></circle>` : "").join("") : "";
       const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length], true) : "";
-      return `${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>${markers}`;
+      if (!state.chart.linePointsOnly) segments.forEach((segment) => appendLabelLineSegments(lineSegments, segment));
+      if (state.chart.showSymbols || state.chart.linePointsOnly) appendLabelMarkers(lineSegments, points);
+      return `${band}${state.chart.linePointsOnly ? "" : `<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>`}${markers}`;
     }).join("");
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${xCategoryGrid(plot, xValues)}${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg)}${legend(groups, colors, width, height, fg, false, legendAxisStart(plot, yTitle, [format(min), format(max)]))}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${xCategoryGrid(plot, xValues)}${grid}${axisLabels(xValues, plot, fg, muted, xTitle, yTitle)}${body}${labelLayer(labels, plot, fg, lineSegments)}${legend(groups, colors, width, height, fg, false, legendAxisStart(plot, yTitle, [format(min), format(max)]))}</svg>`;
   }
 
   function configuredAxisRange(min, max, key = "axis") {
@@ -3676,31 +3686,73 @@
     return Math.max(0, Math.ceil((rotated ? maxLength * size * 0.32 : size) - 11));
   }
 
-  function labelLayer(candidates, bounds, fg) {
+  function appendLabelLineSegments(target, points) {
+    for (let i = 0; i + 1 < points.length; i++) {
+      const a = points[i], b = points[i + 1];
+      if (!state.chart.curve || points.length < 3) { target.push([a, b]); continue; }
+      const cx = (a[0] + b[0]) / 2;
+      let previous = a;
+      for (let j = 1; j <= 12; j++) {
+        const t = j / 12, u = 1 - t;
+        const next = [u ** 3 * a[0] + 3 * u ** 2 * t * cx + 3 * u * t ** 2 * cx + t ** 3 * b[0], u ** 3 * a[1] + 3 * u ** 2 * t * a[1] + 3 * u * t ** 2 * b[1] + t ** 3 * b[1]];
+        target.push([previous, next]); previous = next;
+      }
+    }
+  }
+
+  function appendLabelMarkers(target, points) {
+    const r = markerRadius() + 2;
+    points.filter(Boolean).forEach((point) => {
+      target.push([[point[0] - r, point[1]], [point[0] + r, point[1]]]);
+      target.push([[point[0], point[1] - r], [point[0], point[1] + r]]);
+    });
+  }
+
+  function labelIntersectsLine(box, segment) {
+    const [a, b] = segment, dx = b[0] - a[0], dy = b[1] - a[1];
+    let start = 0, end = 1;
+    for (const [p, q] of [[-dx, a[0] - box.left], [dx, box.right - a[0]], [-dy, a[1] - box.top], [dy, box.bottom - a[1]]]) {
+      if (p === 0) { if (q < 0) return false; continue; }
+      const r = q / p;
+      if (p < 0) start = Math.max(start, r); else end = Math.min(end, r);
+      if (start > end) return false;
+    }
+    return true;
+  }
+
+  function labelLayer(candidates, bounds, fg, lineSegments = null) {
     if (state.chart.labelDensity === "none") return "";
-    const placed = [];
+    const placed = [], backgrounds = [], texts = [];
     const margin = 3;
     const fontSize = labelFontSize("valueFontSize");
-    return candidates.map((candidate) => {
+    candidates.forEach((candidate) => {
       const text = String(candidate.text ?? "");
       const width = Math.max(12, text.length * fontSize * 0.56);
       const height = fontSize * 1.1;
       const allOffsets = candidate.offsets || [[0, 0]];
-      const offsets = state.chart.labelDensity === "all" ? allOffsets : [allOffsets[0]];
+      const offsets = state.chart.labelDensity === "all" ? [...allOffsets] : [allOffsets[0]];
+      if (state.chart.labelDensity === "all") for (let i = 1; i <= 8; i++) {
+        const dy = i * (height + 7), dx = i * (width + 8);
+        offsets.push([0, -dy], [0, dy], [-dx, 0], [dx, 0], [-dx, -dy], [dx, -dy], [-dx, dy], [dx, dy]);
+      }
+      let fallback = null, chosen = null;
       for (const offset of offsets) {
         const x = Math.max(bounds.x + width / 2, Math.min(bounds.x + bounds.w - width / 2, candidate.x + offset[0]));
         const y = Math.max(bounds.y + height, Math.min(bounds.y + bounds.h, candidate.y + offset[1]));
         const box = { left: x - width / 2 - margin, right: x + width / 2 + margin, top: y - height - margin, bottom: y + margin };
         const collides = placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
-        if (!collides) {
-          placed.push(box);
-          const color = state.chart.valueLabelsSeriesColor && candidate.color ? candidate.color : fg;
-          const background = state.chart.valueLabelsSeriesColor && candidate.color && candidate.inside ? `<rect class="value-label-background" x="${x - width / 2 - 2}" y="${y - height}" width="${width + 4}" height="${height + 2}" fill="${esc(state.style.dark ? "#161819" : state.style.background)}" opacity="0.96"/>` : "";
-          return `${background}<text class="value-label" x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="650" fill="${esc(color)}">${esc(text)}</text>`;
-        }
+        if (!fallback || (fallback.collides && !collides)) fallback = { x, y, box, collides };
+        if (!collides && !(lineSegments && lineSegments.some((segment) => labelIntersectsLine(box, segment)))) { chosen = { x, y, box }; break; }
       }
-      return "";
-    }).join("");
+      chosen ||= state.chart.labelDensity === "all" ? fallback : null;
+      if (!chosen) return;
+      const { x, y, box } = chosen;
+      placed.push(box);
+      const color = state.chart.valueLabelsSeriesColor && candidate.color ? candidate.color : fg;
+      if (lineSegments || (state.chart.valueLabelsSeriesColor && candidate.color && candidate.inside)) backgrounds.push(`<rect class="value-label-background" x="${x - width / 2 - 2}" y="${y - height}" width="${width + 4}" height="${height + 2}" fill="${esc(state.style.dark ? "#161819" : state.style.background)}"/>`);
+      texts.push(`<text class="value-label" x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="650" fill="${esc(color)}">${esc(text)}</text>`);
+    });
+    return backgrounds.join("") + texts.join("");
   }
 
   function labelFontSize(key) {
@@ -3821,7 +3873,7 @@
 
   function lineChart(type, xValues, groups, matrix, plot, min, max, colors, fg) {
     const step = plot.w / Math.max(1, xValues.length);
-    const labels = [];
+    const labels = [], lineSegments = [], pointsOnly = type === "line" && state.chart.linePointsOnly;
     const intervals = confidenceMatrix(xValues, groups);
     const lines = groups.map((group, gi) => {
       const points = matrix[gi].map((value, xi) => {
@@ -3840,12 +3892,14 @@
       const d = paths.join(" ");
       const zeroY = plot.y + plot.h - scaleRange(0, min, max, plot.h);
       const area = type === "area" ? segments.filter((segment) => segment.length).map((segment, i) => `<path d="${paths[i]} L${segment[segment.length - 1][0]},${zeroY} L${segment[0][0]},${zeroY} Z" fill="${colors[gi % colors.length]}" opacity="0.16"/>`).join("") : "";
-      const dots = state.chart.showSymbols ? points.filter(Boolean).map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(p[2])}</title></circle>`).join("") : "";
+      const dots = state.chart.showSymbols || pointsOnly ? points.filter(Boolean).map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(group)}: ${format(p[2])}</title></circle>`).join("") : "";
       if (state.chart.showLabels) points.forEach((point, index) => { if (point) labels.push({ ...lineLabelCandidate(point, index, points.length, gi, groups.length), color: colors[gi % colors.length] }); });
       const band = intervals[gi] ? confidencePath(intervals[gi], xValues, plot, min, max, colors[gi % colors.length]) : "";
-      return `${area}${band}<path d="${d}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+      if (!pointsOnly) segments.forEach((segment) => appendLabelLineSegments(lineSegments, segment));
+      if (state.chart.showSymbols || pointsOnly) appendLabelMarkers(lineSegments, points);
+      return `${area}${band}${pointsOnly ? "" : `<path d="${d}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}" stroke-linecap="round" stroke-linejoin="round"/>`}${dots}`;
     }).join("");
-    return lines + labelLayer(labels, plot, fg);
+    return lines + labelLayer(labels, plot, fg, lineSegments);
   }
 
   function stackedAreaChart(xValues, groups, layers, plot, min, max, colors, fg) {
@@ -3878,7 +3932,7 @@
       markerLayers.push(markers);
       return paths;
     }).join("");
-    return areas + markerLayers.join("") + labelLayer(labels, plot, fg);
+    return areas + markerLayers.join("") + labelLayer(labels, plot, fg, []);
   }
 
   function smoothLinePath(points) {
@@ -4064,6 +4118,7 @@
         marks = `${categoryGridForValues(inner, xValues, "horizontal")}${gridLinesRange(inner, min, max, fg, "x")}<line x1="${zero}" x2="${zero}" y1="${inner.y}" y2="${inner.y + inner.h}" stroke="${fg}" opacity="0.3"/>${marks}`;
       } else {
         const step = inner.w / Math.max(1, xValues.length);
+        const labelLines = [];
         const zero = logarithmic ? inner.y + inner.h : inner.y + inner.h - scaleRange(0, min, max, inner.h);
         const points = values.map((value, index) => value === null ? null : [xPosition(xValues, index, inner), inner.y + inner.h - (logarithmic ? scaleRange(Math.log10(value), Math.log10(min), Math.log10(max), inner.h) : scaleRange(value, min, max, inner.h)), value]);
         if (state.chart.type === "bar") marks = points.map((point, index) => point ? `<rect x="${point[0] - step * 0.3}" y="${Math.min(zero, point[1])}" width="${Math.max(1, step * 0.6)}" height="${Math.abs(zero - point[1])}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></rect>` : "").join("");
@@ -4073,9 +4128,12 @@
           const path = segments.filter((segment) => segment.length).map((segment) => state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" ")).join(" ");
           const area = state.chart.type === "area" ? segments.filter((segment) => segment.length).map((segment) => { const line = state.chart.curve ? smoothLinePath(segment) : segment.map((point, index) => `${index ? "L" : "M"}${point[0]},${point[1]}`).join(" "); return `<path d="${line} L${segment[segment.length - 1][0]},${zero} L${segment[0][0]},${zero} Z" fill="${colors[gi % colors.length]}" opacity="0.18"/>`; }).join("") : "";
           const band = intervals[gi] ? confidencePath(intervals[gi], xValues, inner, min, max, colors[gi % colors.length], logarithmic) : "";
-          marks = `${area}${band}<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>${points.map((point, index) => point && state.chart.showSymbols ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
+          const pointsOnly = state.chart.type === "line" && state.chart.linePointsOnly;
+          if (!pointsOnly) segments.forEach((segment) => appendLabelLineSegments(labelLines, segment));
+          if (state.chart.showSymbols || pointsOnly) appendLabelMarkers(labelLines, points);
+          marks = `${area}${band}${pointsOnly ? "" : `<path d="${path}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="${lineWidth()}"/>`}${points.map((point, index) => point && (state.chart.showSymbols || pointsOnly) ? `<circle cx="${point[0]}" cy="${point[1]}" r="${markerRadius()}" fill="${colors[gi % colors.length]}"><title>${esc(xValues[index])}: ${format(point[2])}</title></circle>` : "").join("")}`;
         }
-        if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), color: colors[gi % colors.length], offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg);
+        if (state.chart.showLabels) marks += labelLayer(points.filter(Boolean).map((point) => ({ x: point[0], y: point[1] - 7, text: format(point[2]), color: colors[gi % colors.length], offsets: [[0, 0], [0, -13], [0, 13]] })), inner, fg, state.chart.type === "bar" ? null : labelLines);
         const stride = Math.max(1, Math.ceil(xValues.length / Math.max(1, Math.floor(inner.w / 50))));
         let lastTick = -Infinity;
         const dated = ["line", "area"].includes(state.chart.type) && state.chart.xScaleMode === "date";
@@ -4236,7 +4294,7 @@
     const leftLabel = yTitle ? `<text x="${leftX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${leftX} ${plot.y + plot.h / 2})">${esc(yTitle)}</text>` : "";
     const rightX = width - 16 + Math.min(0, axisGap("y2"));
     const rightLabel = y2Title ? `<text x="${rightX}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(90 ${rightX} ${plot.y + plot.h / 2})">${esc(y2Title)}</text>` : "";
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${categoryGridForValues(plot, primary.map((row) => row.x), "vertical")}${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg)}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg, false, yTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [formatDual(minPrimary, 0), formatDual(maxPrimary, 0)]))}</svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(state.meta.title)}">${categoryGridForValues(plot, primary.map((row) => row.x), "vertical")}${grid}${xAxis}${layers.join("")}${labelLayer(labels, plot, fg, [])}${categoryLabels}${xLabel}${leftLabel}${rightLabel}${legend(seriesConfig.map((entry) => entry.column), colors, width, height, fg, false, yTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [formatDual(minPrimary, 0), formatDual(maxPrimary, 0)]))}</svg>`;
   }
 
   function dualLine(points, color, fg, label, showValues) {
@@ -4575,7 +4633,7 @@
       <line x1="${plot.x}" y1="${plot.y}" x2="${plot.x}" y2="${plot.y + plot.h}" stroke="${fg}" opacity="0.25"/>
       ${xAxisTitle ? `<text x="${plot.x + plot.w / 2}" y="${plot.y + plot.h + 42 + axisGap("x")}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}">${esc(xAxisTitle)}</text>` : ""}
       ${yAxisTitle ? `<text x="${18 - Math.min(0, axisGap("y"))}" y="${plot.y + plot.h / 2}" text-anchor="middle" font-size="${labelFontSize("axisFontSize")}" font-weight="650" fill="${fg}" transform="rotate(-90 ${18 - Math.min(0, axisGap("y"))} ${plot.y + plot.h / 2})">${esc(yAxisTitle)}</text>` : ""}
-      ${trends}${points}${labelLayer(labels, plot, fg)}${showLegend ? legend(groups, colors, width, height, fg, false, yAxisTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [scatterTick(minY), scatterTick(maxY)])) : ""}
+      ${trends}${points}${labelLayer(labels, plot, fg, [])}${showLegend ? legend(groups, colors, width, height, fg, false, yAxisTitle ? 18 - Math.min(0, axisGap("y")) - labelFontSize("axisFontSize") / 2 : legendAxisStart(plot, "", [scatterTick(minY), scatterTick(maxY)])) : ""}
     </svg>`;
   }
 
