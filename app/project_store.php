@@ -86,12 +86,28 @@ function dataflow_token(): string
 
 function dataflow_valid_token(string $token): bool
 {
-    return (bool) preg_match('/^[A-Za-z0-9_-]{20,80}$/', $token);
+    return (bool) preg_match('/\A[A-Za-z0-9_-]{20,80}\z/', $token);
 }
 
 function dataflow_project_path(string $token): string
 {
     return dataflow_project_dir() . '/' . $token . '.json';
+}
+
+function dataflow_with_project_lock(callable $operation)
+{
+    dataflow_ensure_project_dir();
+    $lock = fopen(dataflow_project_dir() . '/.projects.lock', 'c');
+    if ($lock === false || !flock($lock, LOCK_EX)) {
+        throw new RuntimeException('Could not lock project storage.');
+    }
+    try {
+        dataflow_migrate_legacy_projects();
+        return $operation();
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
 }
 
 function dataflow_read_project(string $token): ?array
@@ -100,38 +116,55 @@ function dataflow_read_project(string $token): ?array
         return null;
     }
 
-    dataflow_migrate_legacy_projects();
-    $path = dataflow_project_path($token);
-    if (!is_file($path)) {
-        return null;
-    }
-
-    $json = file_get_contents($path);
-    $data = json_decode($json ?: '', true);
-
-    return is_array($data) ? $data : null;
+    return dataflow_with_project_lock(function () use ($token): ?array {
+        $path = dataflow_project_path($token);
+        if (!is_file($path)) return null;
+        $json = file_get_contents($path);
+        $data = json_decode($json ?: '', true);
+        return is_array($data) ? $data : null;
+    });
 }
 
-function dataflow_write_project(string $token, array $project): void
+function dataflow_write_project(string $token, array $project, bool $mustExist = false): void
 {
     if (!dataflow_valid_token($token)) {
         throw new RuntimeException('Invalid project token.');
     }
 
-    dataflow_migrate_legacy_projects();
-    dataflow_ensure_project_dir();
+    dataflow_with_project_lock(function () use ($token, $project, $mustExist): void {
+        if ($mustExist && !is_file(dataflow_project_path($token))) {
+            throw new RuntimeException('Project not found.');
+        }
+        $project['token'] = $token;
+        $project['updatedAt'] = gmdate('c');
+        if (empty($project['createdAt'])) {
+            $project['createdAt'] = gmdate('c');
+        }
 
-    $project['token'] = $token;
-    $project['updatedAt'] = gmdate('c');
-    if (empty($project['createdAt'])) {
-        $project['createdAt'] = gmdate('c');
-    }
+        $encoded = json_encode($project, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($encoded === false) {
+            throw new RuntimeException('Could not encode project.');
+        }
 
-    $encoded = json_encode($project, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if ($encoded === false) {
-        throw new RuntimeException('Could not encode project.');
-    }
+        if (file_put_contents(dataflow_project_path($token), $encoded, LOCK_EX) === false) {
+            throw new RuntimeException('Could not save project.');
+        }
+    });
+}
 
-    file_put_contents(dataflow_project_path($token), $encoded, LOCK_EX);
+function dataflow_delete_project(string $token): bool
+{
+    if (!dataflow_valid_token($token)) throw new RuntimeException('Invalid project token.');
+    return dataflow_with_project_lock(function () use ($token): bool {
+        $paths = array_unique([dataflow_project_path($token), dataflow_legacy_project_dir() . '/' . $token . '.json']);
+        $found = false;
+        foreach ($paths as $path) {
+            if (is_file($path) || is_link($path)) {
+                $found = true;
+                if (!unlink($path)) throw new RuntimeException('Could not delete project.');
+            }
+        }
+        return $found;
+    });
 }
 

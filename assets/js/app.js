@@ -105,6 +105,8 @@
   Object.assign(translations.en, { duplicateProject: "Duplicate project", duplicateFailed: "Could not duplicate project: ", duplicatePopup: "Please allow a new browser tab to duplicate the project." });
   Object.assign(translations.de, { projectBackup: "Projektdatei", downloadProject: "Projektdatei herunterladen", importProject: "Projektdatei importieren", projectBackupHint: "Enthält Daten und Einstellungen. Passwortgeschützte Daten bleiben verschlüsselt; Titel und Einstellungen sind lesbar.", projectImportHint: "Eine exportierte Projektdatei als neues Projekt mit eigenem Link öffnen.", projectImportConfirm: "Ein neues Projekt wird geöffnet. Hast du den Link des aktuellen Projekts gespeichert?", projectBackupInvalid: "Die Projektdatei ist ungültig oder wird nicht unterstützt.", projectBackupError: "Die Projektdatei konnte nicht verarbeitet werden: " });
   Object.assign(translations.en, { projectBackup: "Project file", downloadProject: "Download project file", importProject: "Import project file", projectBackupHint: "Contains data and settings. Password-protected data remains encrypted; titles and settings are readable.", projectImportHint: "Open an exported project file as a new project with its own link.", projectImportConfirm: "A new project will open. Have you saved the current project's link?", projectBackupInvalid: "The project file is invalid or unsupported.", projectBackupError: "Could not process the project file: " });
+  Object.assign(translations.de, { downloadProject: "Projekt herunterladen", downloadArchive: "ZIP herunterladen", archiveWarning: "Die Projektdatei bleibt verschlüsselt, aber die enthaltenen Exportdateien sind unverschlüsselt und lesbar. Fortfahren?", archiveError: "Das ZIP-Archiv konnte nicht erstellt werden: ", deleteProject: "Projekt löschen", deleteConfirm: "Dieses Projekt und seine gespeicherten Daten unwiderruflich vom Server löschen? Der Projektlink funktioniert danach nicht mehr.", deleteError: "Das Projekt konnte nicht gelöscht werden: " });
+  Object.assign(translations.en, { downloadProject: "Download project", downloadArchive: "Download ZIP", archiveWarning: "The project file remains encrypted, but the included exports are unencrypted and readable. Continue?", archiveError: "Could not create ZIP archive: ", deleteProject: "Delete project", deleteConfirm: "Permanently delete this project and its saved data from the server? The project link will no longer work.", deleteError: "Could not delete project: " });
   Object.assign(translations.de, { gridHorizontal: "Horizontale Gitternetzlinien", gridVertical: "Vertikale Gitternetzlinien" });
   Object.assign(translations.en, { gridHorizontal: "Horizontal grid lines", gridVertical: "Vertical grid lines" });
   Object.assign(translations.de, { axisSettings: "Achsenskalierung", valueAxisSettings: "Wertachse", leftAxisSettings: "Linke Wertachse", rightAxisSettings: "Rechte Wertachse", tickValues: "Eigene Achsenmarkierungen", tickHint: "Leer: automatisch. Werte durch Semikolon trennen, z. B. 0; 0,25; 0,5.", invalidTicks: "Achsenmarkierungen müssen gültig, aufsteigend und innerhalb des Achsenbereichs sein.", dateAxisSettings: "Datumsachse", dateTickHint: "Leer: automatisch. ISO-Daten durch Semikolon trennen, z. B. 2020-01-01; 2021-01-01." });
@@ -1811,8 +1813,8 @@
         <h2 class="panel-title">${esc(t("privacy"))}</h2>
         <p class="hint">${esc(t("privacyHint", { domain: currentDomain() }))}</p>
       </div>
-      <div class="panel"><h2 class="panel-title">${esc(t("projectBackup"))}</h2><p class="hint">${esc(t("projectBackupHint"))}</p><button type="button" data-download-project>${esc(t("downloadProject"))}</button></div>
-      <div class="duplicate-project"><button type="button" class="duplicate-button" data-duplicate-project>${esc(t("duplicateProject"))}</button></div>
+      <div class="panel"><h2 class="panel-title">${esc(t("projectBackup"))}</h2><div class="small-actions"><button type="button" data-download-project>${esc(t("downloadProject"))}</button><button type="button" data-download-archive>${esc(t("downloadArchive"))}</button></div></div>
+      <div class="duplicate-project"><button type="button" class="duplicate-button" data-duplicate-project>${esc(t("duplicateProject"))}</button><button type="button" class="duplicate-button" data-delete-project ${token ? "" : "disabled"}>${esc(t("deleteProject"))}</button></div>
     `;
   }
 
@@ -2526,6 +2528,10 @@
     if (duplicateButton) duplicateButton.addEventListener("click", duplicateProject);
     const backupButton = document.querySelector("[data-download-project]");
     if (backupButton) backupButton.addEventListener("click", () => downloadProjectBackup().catch((error) => window.alert(t("projectBackupError") + error.message)));
+    const archiveButton = document.querySelector("[data-download-archive]");
+    if (archiveButton) archiveButton.addEventListener("click", () => downloadProjectArchive().catch((error) => window.alert(t("archiveError") + error.message)));
+    const deleteButton = document.querySelector("[data-delete-project]");
+    if (deleteButton) deleteButton.addEventListener("click", deleteProject);
 
     const homeButton = document.querySelector("[data-go-home]");
     if (homeButton) {
@@ -2677,7 +2683,9 @@
     });
   }
 
+  let deletingProject = false;
   function queueSave() {
+    if (deletingProject) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => saveProject(false), 650);
   }
@@ -2721,6 +2729,41 @@
     downloadBlob(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" }), safeName("dataflow-project") + ".json");
   }
 
+  async function downloadProjectArchive() {
+    if (state.security.encrypted && !window.confirm(t("archiveWarning"))) return;
+    const backup = await projectBackupPayload();
+    const canvas = await exportCanvas();
+    const png = await new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Canvas encoding failed")), "image/png"));
+    const scale = pngExportDimensions().scale;
+    const width = canvas.width / scale * 0.75, height = canvas.height / scale * 0.75;
+    const pdf = new window.jspdf.jsPDF({ orientation: width > height ? "landscape" : "portrait", unit: "pt", format: [width, height], compress: true });
+    pdf.addImage(canvas, "PNG", 0, 0, width, height);
+    const files = {
+      "project.json": window.fflate.strToU8(JSON.stringify(backup, null, 2)),
+      "visualization.png": new Uint8Array(await png.arrayBuffer()),
+      "visualization.pdf": new Uint8Array(await pdf.output("blob").arrayBuffer()),
+      "visualization.tex": window.fflate.strToU8(await tikzSource())
+    };
+    const svg = document.querySelector(".chart-host svg");
+    if (svg) files["visualization.svg"] = window.fflate.strToU8(visualizationSvgForExport(svg));
+    downloadBlob(new Blob([window.fflate.zipSync(files)], { type: "application/zip" }), safeName("dataflow-project") + ".zip");
+  }
+
+  async function deleteProject() {
+    if (!token || deletingProject || !window.confirm(t("deleteConfirm"))) return;
+    deletingProject = true;
+    clearTimeout(saveTimer);
+    try {
+      const response = await fetch(apiUrl("?action=delete"), { method: "POST", headers: { "Content-Type": "application/json", "X-Dataflow-Request": "delete" }, body: JSON.stringify({ token }) });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) throw new Error(payload.error || "Delete failed");
+      location.href = appBase;
+    } catch (error) {
+      deletingProject = false;
+      window.alert(t("deleteError") + error.message);
+    }
+  }
+
   function parseProjectBackup(text) {
     const invalid = () => new Error(t("projectBackupInvalid"));
     let backup;
@@ -2762,6 +2805,8 @@
         const payload = await response.json();
         if (!payload.ok) throw new Error(payload.error || "Create failed");
         token = payload.token;
+        const deleteButton = document.querySelector("[data-delete-project]");
+        if (deleteButton) deleteButton.disabled = false;
         if (!location.search.includes("p=") && !location.pathname.includes("/p/")) {
           history.replaceState(null, "", `${appBase}p/${token}`);
         }

@@ -60,6 +60,16 @@ the file, whether the project is locked or unlocked, and the same password is
 needed after import. Its title and presentation settings remain readable. Store
 the file and password securely; the password cannot be recovered from it.
 
+A ZIP download additionally contains PNG, PDF and TikZ exports, and SVG when
+available for the visualisation. These exports are not encrypted even when the
+project file is password-protected. The application asks for confirmation before
+creating such an archive.
+
+The Publish step can also permanently delete the project from the active and
+legacy project storage directories after confirmation. A stale browser cannot
+recreate it by saving. Previously downloaded files and independent server or
+hosting-provider backups are not removed by this action.
+
 ## Visualisations
 
 The Visualize tab only presents options that fit the selected visualisation.
