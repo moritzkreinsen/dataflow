@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
-  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format, bubbleHeatmapData, labelLayer, labelIntersectsLine }; ");
+  .replace("  loadProject();", "  globalThis.chartTest = { state, groupedData, comparisonRows, renderChart, renderTableViz, legend, legendAxisStart, categoryAxisValues, demos, mergeDefaults, chartColors, shadePalette, dateValue, temporalData, xPosition, scatterRows, scatterRegressions, backgroundComparisonValues, stackedAreaData, splitData, splitChartHeight, pngExportDimensions, heatmapColor, heatmapTextColor, heatmapAxisValues, validHeatmapStops, format, bubbleHeatmapData, labelLayer, labelIntersectsLine, configuredTicks, niceTicks, axisTickFormatter }; ");
 const context = { window: {}, navigator: { languages: ["en"] }, document: { getElementById: () => ({}), querySelector: () => null }, console, Intl, URL, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "app.js" });
 const { state, groupedData, comparisonRows, renderChart, demos, mergeDefaults, chartColors, shadePalette } = context.chartTest;
@@ -221,7 +221,8 @@ assert.doesNotMatch(scatter, /Missing X|Missing Y|NaN|Infinity/);
 assert.match(scatter, /North/);
 assert.match(scatter, /South/);
 assert.match(scatter, /r="18"/);
-assert.ok((scatter.match(/<line /g) || []).length >= 10);
+assert.ok((scatter.match(/class="grid-horizontal"/g) || []).length >= 2);
+assert.ok((scatter.match(/class="grid-vertical"/g) || []).length >= 2);
 state.data.rows[0].Size = -1;
 assert.match(renderChart(), /empty-state/);
 state.data.rows[0].Size = 25;
@@ -899,11 +900,14 @@ for (let i = 0; i < denseBoxes.length; i++) for (let j = i + 1; j < denseBoxes.l
   const a = denseBoxes[i], b = denseBoxes[j];
   assert.ok(!(a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y), `Dense labels ${i} and ${j} overlap`);
 }
-const leaders = [...denseSvg.matchAll(/class="value-label-leader" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g)];
+const leaders = [...denseSvg.matchAll(/class="value-label-leader" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)" data-anchor-x="([\d.]+)" data-anchor-y="([\d.]+)"/g)];
 assert.ok(leaders.length > 0);
 assert.ok(denseSvg.lastIndexOf('class="value-label-leader"') < denseSvg.indexOf('class="value-label-background"'));
 const markerPoints = [...denseSvg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => [+m[1], +m[2]]);
-leaders.forEach((leader) => assert.ok(markerPoints.some(([x, y]) => Math.abs(x - +leader[1]) < 1e-8 && Math.abs(y - +leader[2]) < 1e-8)));
+leaders.forEach((leader) => {
+  assert.ok(markerPoints.some(([x, y]) => Math.abs(x - +leader[5]) < 1e-8 && Math.abs(y - +leader[6]) < 1e-8));
+  denseBoxes.forEach((box) => assert.equal(context.chartTest.labelIntersectsLine({ left: box.x + 0.1, right: box.x + box.w - 0.1, top: box.y + 0.1, bottom: box.y + box.h - 0.1 }, [[+leader[1], +leader[2]], [+leader[3], +leader[4]]]), false));
+});
 state.data.rows = Array.from({ length: 8 }, (_, s) => Array.from({ length: 20 }, (_, i) => ({ Year: String(2000 + i), Series: `S${s}`, Value: Number((0.2 + 0.1 * Math.sin(i + s)).toFixed(3)) }))).flat();
 const veryDenseSvg = renderChart();
 assert.equal((veryDenseSvg.match(/class="value-label"/g) || []).length, 160);
@@ -915,4 +919,32 @@ for (let i = 0; i < veryDenseBoxes.length; i++) for (let j = i + 1; j < veryDens
   if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) veryDenseOverlaps++;
 }
 assert.equal(veryDenseOverlaps, 0, `Unexpected dense-label overlaps: ${veryDenseOverlaps}`);
+Object.assign(state, mergeDefaults({}), { language: "en" });
+Object.assign(state.chart, { type: "line", labelDensity: "all", valueLabelBackground: true });
+const stackedCandidates = [160, 162, 164, 166].map((y, i) => ({ x: 50, y: y - 10, anchorX: 50, anchorY: y, text: String(i + 1) }));
+const stackedLabels = context.chartTest.labelLayer(stackedCandidates, { x: 0, y: 0, w: 100, h: 200 }, "#111", [[[0, 140], [100, 140]]]);
+const stackedTexts = [...stackedLabels.matchAll(/class="value-label" x="([\d.]+)" y="([\d.]+)"[^>]*>(\d+)<\/text>/g)];
+assert.equal(stackedTexts.length, 4);
+stackedTexts.forEach((m, i) => { assert.equal(+m[1], 50); assert.ok(+m[2] < stackedCandidates[i].anchorY); });
+const stackedBoxes = [...stackedLabels.matchAll(/class="value-label-background" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)];
+stackedBoxes.forEach((m) => assert.equal(context.chartTest.labelIntersectsLine({ left: +m[1], top: +m[2], right: +m[1] + +m[3], bottom: +m[2] + +m[4] }, [[0, 140], [100, 140]]), false));
+state.chart.valueLabelBackground = false;
+assert.doesNotMatch(context.chartTest.labelLayer(stackedCandidates, { x: 0, y: 0, w: 100, h: 200 }, "#111", []), /value-label-background/);
+const numericTicks = (min, max) => Array.from(context.chartTest.niceTicks(min, max), (tick) => tick.value);
+assert.deepEqual(numericTicks(0, 9), [0, 2, 4, 6, 8]);
+assert.deepEqual(numericTicks(0, 20), [0, 5, 10, 15, 20]);
+assert.deepEqual(numericTicks(-4, 6), [-4, -2, 0, 2, 4, 6]);
+assert.deepEqual(numericTicks(0, 0.0009), [0, 0.0002, 0.0004, 0.0006, 0.0008]);
+const tinyTicks = context.chartTest.niceTicks(0, 0.0009), tinyFormat = context.chartTest.axisTickFormatter(tinyTicks);
+assert.equal(tinyFormat(0.0002), "0.0002");
+state.chart.axisTickMode = "step"; state.chart.axisTickStep = "5";
+assert.deepEqual(Array.from(context.chartTest.configuredTicks("axisTicks", 0, 21), (tick) => tick.value), [0, 5, 10, 15, 20]);
+state.chart.axisTickStep = "0";
+assert.equal(context.chartTest.configuredTicks("axisTicks", 0, 21), null);
+state.chart.axisTickMode = "uniform";
+assert.equal(context.chartTest.configuredTicks("axisTicks", 0, 21), undefined);
+state.chart.axisTickMode = null; state.chart.axisTicks = "0; 3; 7";
+assert.deepEqual(Array.from(context.chartTest.configuredTicks("axisTicks", 0, 10), (tick) => tick.value), [0, 3, 7]);
+state.chart.axisTickMode = "auto";
+assert.deepEqual(Array.from(context.chartTest.configuredTicks("axisTicks", 0, 10), (tick) => tick.value), [0, 2, 4, 6, 8, 10]);
 console.log("Chart rendering regression tests passed.");

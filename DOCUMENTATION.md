@@ -64,9 +64,9 @@ legends, grids, values, and a second Y-axis.
 
 Point charts share the line chart's data, axis and series settings, but show
 markers without connecting lines. Switching between these two types preserves
-the settings. Value labels are drawn above the series with a background for
-legibility. The all-values mode searches additional positions and retains every
-label; labels moved far from their points get subtle connecting lines. These
+the settings. Value labels have an optional background for legibility. The
+all-values mode prefers vertical stacks above points, searches additional
+positions and retains every label; labels moved far from their points get subtle connecting lines. These
 are included in PNG, SVG and TikZ exports. Extremely dense charts may still
 require a larger output size to avoid overlaps.
 
@@ -118,7 +118,9 @@ assigned to the left or right axis. The axes can have separate unit suffixes;
 series sharing an axis should use compatible units. Missing observations are omitted rather
 than treated as zero. Other numerical charts offer precision, prefix and suffix
 settings. Numeric value axes, both scatter axes, both dual-axis scales and date
-axes support custom bounds and semicolon-separated tick values. Blank fields
+axes support custom bounds and semicolon-separated tick values. Numeric axes
+also offer automatically rounded intervals, the previous evenly spaced ticks,
+and a fixed step size. Existing manual tick settings remain in effect. Blank fields
 use automatic values. Numeric bounds must include all displayed values; date
 bounds must include all observations. Ticks must be strictly increasing and
 inside their axis range. For categorical axes, choose the first and last
@@ -315,6 +317,8 @@ The publishing panel offers a margin from 0 to 100 pixels and a scale factor
 from 1 to 4. The default margin is 32 pixels and the default scale is 1. The
 displayed output dimensions include the margin and scale factor. Scaling
 increases the pixel dimensions of the complete image, including its text.
+Unused space at the left of SVG charts is trimmed in exports while preserving
+visible content and stroke clearance; the chosen margin is then added outside it.
 Table and metric-card images are rendered locally in the browser with the
 bundled html2canvas 1.4.1 library, distributed under its MIT license in
 `assets/vendor/html2canvas/LICENSE`. No rendering service receives the data.
