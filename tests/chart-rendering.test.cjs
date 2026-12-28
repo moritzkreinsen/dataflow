@@ -955,7 +955,12 @@ const stackedCandidates = [160, 162, 164, 166].map((y, i) => ({ x: 50, y: y - 10
 const stackedLabels = context.chartTest.labelLayer(stackedCandidates, { x: 0, y: 0, w: 100, h: 200 }, "#111", [[[0, 140], [100, 140]]]);
 const stackedTexts = [...stackedLabels.matchAll(/class="value-label" x="([\d.]+)" y="([\d.]+)"[^>]*>(\d+)<\/text>/g)];
 assert.equal(stackedTexts.length, 4);
-stackedTexts.forEach((m, i) => { assert.equal(+m[1], 50); assert.ok(+m[2] < stackedCandidates[i].anchorY); });
+stackedTexts.forEach((m) => { assert.equal(+m[1], 50); assert.ok(+m[2] < stackedCandidates[Number(m[3]) - 1].anchorY); });
+const orderedY = Object.fromEntries(stackedTexts.map((m) => [m[3], +m[2]]));
+assert.ok(orderedY[1] < orderedY[2] && orderedY[2] < orderedY[3] && orderedY[3] < orderedY[4], "labels follow the vertical order of their points");
+const reversedLabels = context.chartTest.labelLayer([...stackedCandidates].reverse(), { x: 0, y: 0, w: 100, h: 200 }, "#111", [[[0, 140], [100, 140]]]);
+const reversedY = Object.fromEntries([...reversedLabels.matchAll(/class="value-label" x="([\d.]+)" y="([\d.]+)"[^>]*>(\d+)<\/text>/g)].map((m) => [m[3], +m[2]]));
+assert.deepEqual(reversedY, orderedY, "series input order does not change label ordering");
 const stackedBoxes = [...stackedLabels.matchAll(/class="value-label-background" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)];
 stackedBoxes.forEach((m) => assert.equal(context.chartTest.labelIntersectsLine({ left: +m[1], top: +m[2], right: +m[1] + +m[3], bottom: +m[2] + +m[4] }, [[0, 140], [100, 140]]), false));
 state.chart.valueLabelBackground = false;

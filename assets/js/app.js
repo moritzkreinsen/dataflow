@@ -3806,11 +3806,27 @@
     return spans.map(([a, b]) => `<line class="value-label-leader" x1="${leader.x1 + dx * a}" y1="${leader.y1 + dy * a}" x2="${leader.x1 + dx * b}" y2="${leader.y1 + dy * b}" data-anchor-x="${leader.x1}" data-anchor-y="${leader.y1}" stroke="${esc(leader.color)}" stroke-width="0.8" opacity="0.65"/>`).join("");
   }
 
-  function labelLayer(candidates, bounds, fg, lineSegments = null) {
+  function labelLayer(candidates, bounds, fg, lineSegments = null, preferValueOrder = true) {
     const placed = [], leaders = [], backgrounds = [], texts = [];
     const margin = 3;
     const fontSize = labelFontSize("valueFontSize");
-    candidates.forEach((candidate) => {
+    const orderedPoints = preferValueOrder && state.chart.labelDensity === "all" && ["line", "area", "scatter", "dual"].includes(state.chart.type);
+    let hasOverlap = false;
+    const placementCandidates = [...candidates];
+    if (orderedPoints) {
+      const positions = new Map();
+      candidates.forEach((candidate, index) => {
+        if (!Number.isFinite(candidate.anchorX) || !Number.isFinite(candidate.anchorY)) return;
+        const key = candidate.anchorX.toFixed(2);
+        if (!positions.has(key)) positions.set(key, []);
+        positions.get(key).push(index);
+      });
+      positions.forEach((indices) => {
+        const sorted = indices.map((index) => candidates[index]).sort((a, b) => b.anchorY - a.anchorY);
+        indices.forEach((index, i) => { placementCandidates[index] = sorted[i]; });
+      });
+    }
+    placementCandidates.forEach((candidate) => {
       if (state.chart.labelDensity === "none" && !candidate.always) return;
       const text = String(candidate.text ?? "");
       const width = Math.max(12, text.length * fontSize * 0.56);
@@ -3841,16 +3857,18 @@
         if (verticalFirst && y > baseY) continue;
         const box = { left: x - width / 2 - margin, right: x + width / 2 + margin, top: y - height - margin, bottom: y + margin };
         const overlap = placed.reduce((sum, other) => sum + Math.max(0, Math.min(box.right, other.right) - Math.max(box.left, other.left)) * Math.max(0, Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top)), 0);
+        const orderConflicts = orderedPoints && verticalFirst ? placed.reduce((sum, other) => sum + Number(Number.isFinite(other.anchorX) && Math.abs(other.anchorX - candidate.anchorX) < 0.01 && other.anchorY > candidate.anchorY && box.left < other.right && box.right > other.left && box.bottom > other.top), 0) : 0;
         const lineHits = !overlap && lineSegments ? lineSegments.reduce((sum, segment) => sum + Number(labelIntersectsLine(box, segment)), 0) : 0;
         const distance = Math.hypot(x - baseX, y - baseY);
-        const score = (overlap ? 1e9 + overlap * 10000 : 0) + lineHits * 100 + distance;
-        if (!fallback || score < fallback.score) fallback = { x, y, box, score };
-        if (!overlap && !lineHits) { chosen = { x, y, box }; break; }
+        const score = (overlap ? 1e12 + overlap * 10000 : 0) + orderConflicts * 1e9 + lineHits * 100 + distance;
+        if (!fallback || score < fallback.score) fallback = { x, y, box, score, overlap };
+        if (!overlap && !lineHits && !orderConflicts) { chosen = { x, y, box }; break; }
       }
       chosen ||= searchAll && !candidate.avoidOverlap ? fallback : null;
       if (!chosen) return;
+      if (chosen.overlap) hasOverlap = true;
       const { x, y, box } = chosen;
-      placed.push(box);
+      placed.push({ ...box, anchorX: candidate.anchorX, anchorY: candidate.anchorY });
       const color = state.chart.valueLabelsSeriesColor && candidate.color ? candidate.color : fg;
       if (searchAll && Number.isFinite(candidate.anchorX) && Number.isFinite(candidate.anchorY)) {
         const endX = Math.max(x - width / 2 - 2, Math.min(x + width / 2 + 2, candidate.anchorX));
@@ -3860,6 +3878,7 @@
       if (state.chart.valueLabelBackground !== false && state.chart.type !== "heatmap") backgrounds.push(`<rect class="value-label-background" x="${x - width / 2 - 2}" y="${y - height}" width="${width + 4}" height="${height + 2}" fill="${esc(state.style.dark ? "#161819" : state.style.background)}"/>`);
       texts.push(`<text class="value-label${candidate.total ? " stack-total-label" : ""}" x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="650" fill="${esc(color)}">${esc(text)}</text>`);
     });
+    if (orderedPoints && hasOverlap) return labelLayer(candidates, bounds, fg, lineSegments, false);
     return leaders.map((leader) => labelLeaderPieces(leader, placed)).join("") + backgrounds.join("") + texts.join("");
   }
 
