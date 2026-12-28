@@ -50,6 +50,16 @@ project URL. Encryption protects stored data at rest; it does not turn the URL
 into an access-control system and does not protect a browser where the user has
 already decrypted the project.
 
+### Project files
+
+The Publish step can download a versioned JSON project file containing the
+project's data and settings, including locally uploaded fonts. Import that file
+from the Data step to create a separate project with a new link; the original
+project is not overwritten. An encrypted project's data remains encrypted in
+the file, whether the project is locked or unlocked, and the same password is
+needed after import. Its title and presentation settings remain readable. Store
+the file and password securely; the password cannot be recovered from it.
+
 ## Visualisations
 
 The Visualize tab only presents options that fit the selected visualisation.

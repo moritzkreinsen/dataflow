@@ -97,6 +97,8 @@
   Object.assign(translations.en, { matrixHeatmap: "Matrix heatmap", matrixRow: "Row label", matrixColumn: "Column label", matrixColor: "Color value", matrixText: "Text label", matrixMode: "Color mapping", matrixNumeric: "Numeric color scale", matrixCategories: "Categories", matrixDirect: "Hex colors", matrixLower: "Lower triangle only", matrixAngle: "Rotate column labels", matrixCellSize: "Cell size (px)", matrixColorAssignments: "Category colors", matrixInvalid: "Select valid row label, column label and color value columns.", matrixDuplicate: "Each row and column combination must occur only once.", matrixInvalidColor: "Color values must match the selected color mapping.", matrixTooLarge: "The matrix is too large for the selected cell or font size." });
   Object.assign(translations.de, { duplicateProject: "Projekt duplizieren", duplicateFailed: "Projekt konnte nicht dupliziert werden: ", duplicatePopup: "Bitte erlaube ein neues Browser-Tab, um das Projekt zu duplizieren." });
   Object.assign(translations.en, { duplicateProject: "Duplicate project", duplicateFailed: "Could not duplicate project: ", duplicatePopup: "Please allow a new browser tab to duplicate the project." });
+  Object.assign(translations.de, { projectBackup: "Projektdatei", downloadProject: "Projektdatei herunterladen", importProject: "Projektdatei importieren", projectBackupHint: "Enthält Daten und Einstellungen. Passwortgeschützte Daten bleiben verschlüsselt; Titel und Einstellungen sind lesbar.", projectImportHint: "Eine exportierte Projektdatei als neues Projekt mit eigenem Link öffnen.", projectImportConfirm: "Ein neues Projekt wird geöffnet. Hast du den Link des aktuellen Projekts gespeichert?", projectBackupInvalid: "Die Projektdatei ist ungültig oder wird nicht unterstützt.", projectBackupError: "Die Projektdatei konnte nicht verarbeitet werden: " });
+  Object.assign(translations.en, { projectBackup: "Project file", downloadProject: "Download project file", importProject: "Import project file", projectBackupHint: "Contains data and settings. Password-protected data remains encrypted; titles and settings are readable.", projectImportHint: "Open an exported project file as a new project with its own link.", projectImportConfirm: "A new project will open. Have you saved the current project's link?", projectBackupInvalid: "The project file is invalid or unsupported.", projectBackupError: "Could not process the project file: " });
   Object.assign(translations.de, { gridHorizontal: "Horizontale Gitternetzlinien", gridVertical: "Vertikale Gitternetzlinien" });
   Object.assign(translations.en, { gridHorizontal: "Horizontal grid lines", gridVertical: "Vertical grid lines" });
   Object.assign(translations.de, { axisSettings: "Achsenskalierung", valueAxisSettings: "Wertachse", leftAxisSettings: "Linke Wertachse", rightAxisSettings: "Rechte Wertachse", tickValues: "Eigene Achsenmarkierungen", tickHint: "Leer: automatisch. Werte durch Semikolon trennen, z. B. 0; 0,25; 0,5.", invalidTicks: "Achsenmarkierungen müssen gültig, aufsteigend und innerhalb des Achsenbereichs sein.", dateAxisSettings: "Datumsachse", dateTickHint: "Leer: automatisch. ISO-Daten durch Semikolon trennen, z. B. 2020-01-01; 2021-01-01." });
@@ -1151,6 +1153,11 @@
         </div>
       </div>
       <div class="panel">
+        <h2 class="panel-title">${esc(t("projectBackup"))}</h2>
+        <p class="hint">${esc(t("projectImportHint"))}</p>
+        <label class="file-select">${esc(t("importProject"))}<input type="file" data-import-project accept=".json,application/json"></label>
+      </div>
+      <div class="panel">
         <label>${esc(t("pasteData"))}
           <textarea data-paste placeholder="${esc(t("pasteExample"))}"></textarea>
         </label>
@@ -1688,6 +1695,7 @@
         <h2 class="panel-title">${esc(t("privacy"))}</h2>
         <p class="hint">${esc(t("privacyHint", { domain: currentDomain() }))}</p>
       </div>
+      <div class="panel"><h2 class="panel-title">${esc(t("projectBackup"))}</h2><p class="hint">${esc(t("projectBackupHint"))}</p><button type="button" data-download-project>${esc(t("downloadProject"))}</button></div>
       <div class="duplicate-project"><button type="button" class="duplicate-button" data-duplicate-project>${esc(t("duplicateProject"))}</button></div>
     `;
   }
@@ -2186,6 +2194,18 @@
       });
     }
 
+    const projectInput = document.querySelector("[data-import-project]");
+    if (projectInput) projectInput.addEventListener("change", () => {
+      const file = projectInput.files && projectInput.files[0];
+      if (!file) return;
+      if ((state.data.rows.length || state.security.encrypted) && !window.confirm(t("projectImportConfirm"))) { projectInput.value = ""; return; }
+      const reader = new FileReader();
+      reader.onload = () => importProjectBackup(String(reader.result || "")).catch((error) => window.alert(t("projectBackupError") + error.message));
+      reader.onerror = () => window.alert(t("projectBackupInvalid"));
+      reader.readAsText(file);
+      projectInput.value = "";
+    });
+
     const dropzone = document.querySelector("[data-dropzone]");
     if (dropzone) {
       ["dragenter", "dragover"].forEach((eventName) => dropzone.addEventListener(eventName, (event) => {
@@ -2379,6 +2399,8 @@
     if (saveNow) saveNow.addEventListener("click", () => saveProject(true));
     const duplicateButton = document.querySelector("[data-duplicate-project]");
     if (duplicateButton) duplicateButton.addEventListener("click", duplicateProject);
+    const backupButton = document.querySelector("[data-download-project]");
+    if (backupButton) backupButton.addEventListener("click", () => downloadProjectBackup().catch((error) => window.alert(t("projectBackupError") + error.message)));
 
     const homeButton = document.querySelector("[data-go-home]");
     if (homeButton) {
@@ -2559,6 +2581,48 @@
     }
   }
 
+  async function projectBackupPayload() {
+    const project = clone(state);
+    if (project.security.encrypted) {
+      if (sessionPassword) project.security = await encryptRows(sessionPassword, project.data);
+      if (!project.security.ciphertext) throw new Error(t("projectBackupInvalid"));
+      project.data = { rows: [], columns: [] };
+    }
+    return { format: "dataflow-project", formatVersion: 1, project };
+  }
+
+  async function downloadProjectBackup() {
+    const backup = await projectBackupPayload();
+    downloadBlob(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" }), safeName("dataflow-project") + ".json");
+  }
+
+  function parseProjectBackup(text) {
+    const invalid = () => new Error(t("projectBackupInvalid"));
+    let backup;
+    try { backup = JSON.parse(text); } catch (_) { throw invalid(); }
+    const project = backup && backup.project;
+    const object = (value) => value && typeof value === "object" && !Array.isArray(value);
+    if (!object(backup) || backup.format !== "dataflow-project" || backup.formatVersion !== 1 || !object(project) || !object(project.meta) || !object(project.chart) || !object(project.style) || !object(project.data) || !Array.isArray(project.data.rows) || !Array.isArray(project.data.columns) || !object(project.security) || typeof project.security.encrypted !== "boolean") throw invalid();
+    if (project.data.columns.some((column) => typeof column !== "string") || project.data.rows.some((row) => !object(row))) throw invalid();
+    if (project.security.encrypted) {
+      const security = project.security;
+      if (security.kdf !== "PBKDF2-SHA-256" || !Number.isSafeInteger(security.iterations) || security.iterations < 1 || security.iterations > 2000000 || typeof security.salt !== "string" || typeof security.iv !== "string" || typeof security.ciphertext !== "string") throw invalid();
+      try { if (base64ToBytes(security.salt).length !== 16 || base64ToBytes(security.iv).length !== 12 || base64ToBytes(security.ciphertext).length < 16) throw invalid(); } catch (_) { throw invalid(); }
+      if (project.data.rows.length || project.data.columns.length || Object.keys(project.data).some((key) => key !== "rows" && key !== "columns")) throw invalid();
+    }
+    return project;
+  }
+
+  async function importProjectBackup(text) {
+    const project = parseProjectBackup(text);
+    const response = await fetch(apiUrl("?action=create"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(project) });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok || !/^[A-Za-z0-9_-]{20,128}$/.test(payload.token || "")) throw new Error(payload.error || t("projectBackupInvalid"));
+    const url = new URL(appBase, location.href);
+    url.searchParams.set("p", payload.token);
+    location.href = url.href;
+  }
+
   async function saveProject() {
     if (boot.embed) return;
     saving = true;
@@ -2624,6 +2688,7 @@
 
   function deepMerge(target, source) {
     Object.keys(source).forEach((key) => {
+      if (["__proto__", "prototype", "constructor"].includes(key)) return;
       if (source[key] && typeof source[key] === "object" && !Array.isArray(source[key])) {
         target[key] = deepMerge(target[key] || {}, source[key]);
       } else {
