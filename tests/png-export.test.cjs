@@ -6,12 +6,12 @@ const vm = require("node:vm");
 const source = fs.readFileSync(path.join(__dirname, "../assets/js/app.js"), "utf8")
   .replace("  loadProject();", "  globalThis.exportTest = { state, pngExportDimensions, visualizationSvgForExport, downloadPng }; ");
 let lastCanvas;
-const svg = { cloneNode: () => ({ attrs: {}, setAttribute(name, value) { this.attrs[name] = value; } }) };
+const svg = { cloneNode: () => ({ attrs: {}, getAttribute(name) { return this.attrs[name] ?? svg.getAttribute?.(name) ?? null; }, setAttribute(name, value) { this.attrs[name] = value; } }) };
 const context = {
   window: {}, navigator: { languages: ["en"] }, console, Intl, Blob, setTimeout, clearTimeout,
   URL: class extends URL { static createObjectURL() { return "blob:test"; } static revokeObjectURL() {} },
   Image: class { set src(value) { this.onload(); } },
-  XMLSerializer: class { serializeToString(node) { return `<svg x="${node.attrs.x}" y="${node.attrs.y}" width="${node.attrs.width}" height="${node.attrs.height}"></svg>`; } },
+  XMLSerializer: class { serializeToString(node) { return `<svg x="${node.attrs.x}" y="${node.attrs.y}" width="${node.attrs.width}" height="${node.attrs.height}" viewBox="${node.attrs.viewBox || ""}"></svg>`; } },
   document: {
     getElementById: () => ({}),
     querySelector: (selector) => selector === ".chart-host svg" ? svg : null,
@@ -38,6 +38,13 @@ assert.ok(zeroMargin.pixelHeight < defaultSize.pixelHeight);
 svg.getAttribute = (name) => name === "viewBox" ? "0 0 860 540" : null;
 assert.equal(pngExportDimensions().chartHeight, 540 * 796 / 860);
 assert.match(visualizationSvgForExport(svg), /height="499\.8139534883721"/);
+svg.getBBox = () => ({ x: 62, width: 750 });
+assert.equal(pngExportDimensions().chartLeftInset, 60);
+assert.equal(pngExportDimensions().chartHeight, 540 * 796 / 800);
+assert.match(visualizationSvgForExport(svg), /viewBox="60 0 800 540"/);
+svg.getBBox = () => ({ x: -5, width: 750 });
+assert.equal(pngExportDimensions().chartLeftInset, 0);
+delete svg.getBBox;
 delete svg.getAttribute;
 state.chart.type = "matrixHeatmap";
 svg.getAttribute = (name) => name === "viewBox" ? "0 0 1600 1500" : null;
